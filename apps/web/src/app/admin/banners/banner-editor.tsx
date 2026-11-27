@@ -55,6 +55,15 @@ function fromLocalInput(value: string): string | null {
 
 export function BannerEditor({ initial }: { initial: readonly BannerItem[] }) {
   const router = useRouter();
+  /*
+   * **목록을 손에 드는 것이 여기서는 맞다.** 바꿀 때마다 창구가 **그 줄을 돌려주고**
+   * 그것으로 갈아 끼우므로(아래 setBanners(data)) 화면이 서버와 어긋나지 않는다.
+   * 이 화면에는 서버만 아는 값(집계·파생)이 없다 — 전부 운영자가 적은 것이다.
+   *
+   * 쿠폰판은 그 조건이 깨져서 고장이었다(발급 수가 서버에서만 는다). **이 목록에
+   * 그런 값이 들어오는 날** 같은 고장이 난다 — 그때는 거울을 지우고 refresh 가 준
+   * 것을 그려야 한다.
+   */
   const [banners, setBanners] = useState<readonly BannerItem[]>(initial);
   /*
    * 지우기 버튼은 자기 줄과 함께 사라진다. 챙기지 않으면 초점이 body 로

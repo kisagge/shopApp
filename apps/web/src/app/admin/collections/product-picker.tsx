@@ -21,6 +21,18 @@ export function ProductPicker({
   busy: boolean;
   onSave: (products: readonly PickedProduct[]) => void;
 }) {
+  /*
+   * **여기서 손에 드는 것은 일부러다.**
+   *
+   * 쿠폰판(coupons/coupon-board)에서는 같은 모양이 고장이었다 — 서버에서만 바뀌는
+   * 값(발급 수)을 그리는데 상태가 서버를 가렸다. 여기는 반대다: 이 목록은 **저장
+   * 전의 편집 버퍼**이고, 내려온 `picked` 는 "서버에 들어 있는 것" 이다. 둘을
+   * 비교해 저장할 것이 있는지 가른다(아래 dirty).
+   *
+   * refresh 를 따라가게 만들면 **옆에서 무언가 저장될 때마다 고르던 것이 지워진다.**
+   * 가름은 이것이다 — 서버만 아는 값을 그리면 따라가야 하고, 사람이 적는 중인
+   * 값이면 손에 들어야 한다. 두 길 다 검사로 못 박았다(admin-product-picker).
+   */
   const [list, setList] = useState<readonly PickedProduct[]>(picked);
   /*
    * 빼기 버튼은 자기 줄과 함께 사라진다. 챙기지 않으면 초점이 body 로

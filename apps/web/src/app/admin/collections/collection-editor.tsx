@@ -8,6 +8,11 @@ import type { CollectionItem, PickedProduct } from './types';
 
 export function CollectionEditor({ initial }: { initial: readonly CollectionItem[] }) {
   const router = useRouter();
+  /*
+   * 배너 편집기와 같은 까닭으로 손에 든다 — 바꿀 때마다 창구가 그 줄을 돌려주고,
+   * 이 화면에는 서버만 아는 값이 없다. 그 조건이 깨지면(기획전에 조회 수 같은 값이
+   * 붙으면) 쿠폰판과 같은 고장이 된다.
+   */
   const [items, setItems] = useState<readonly CollectionItem[]>(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);

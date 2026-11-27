@@ -27,14 +27,17 @@ const product = (id: string, name: string, over: Partial<PickedProduct> = {}): P
 
 const open = (over: { picked?: PickedProduct[]; busy?: boolean } = {}) => {
   const onSave = vi.fn();
-  render(
+  const { rerender } = render(
     <ProductPicker
       picked={over.picked ?? [product('p-1', '레더 코트')]}
       busy={over.busy ?? false}
       onSave={onSave}
     />,
   );
-  return { onSave };
+  /** 서버에서 다시 읽혀 새 `picked` 가 내려오는 것 — 저장 뒤, 또는 옆 카드가 저장했을 때 */
+  const reread = (next: PickedProduct[]) =>
+    rerender(<ProductPicker picked={next} busy={false} onSave={onSave} />);
+  return { onSave, reread };
 };
 
 const results = (...rows: [string, string][]) =>
@@ -150,6 +153,40 @@ describe('담긴 목록', () => {
     open({ picked });
 
     expect(screen.getByRole('button', { name: '저장됨' })).toBeDisabled();
+  });
+
+  /*
+   * **다시 읽히는 쪽을 아무도 안 봤다.** 이 조각은 저장 전 상태를 손에 들고
+   * (`useState(picked)`) 내려온 `picked` 와 **비교해서** "저장할 것이 있다" 를
+   * 가른다. 쿠폰판에서 고친 거울과 같은 모양이지만 여기서는 **일부러** 그렇다 —
+   * 적던 것을 refresh 가 지워 버리면 운영자는 고르던 열 개를 잃는다.
+   *
+   * 그래서 두 길을 함께 못 박는다: 저장이 끝나 새 값이 내려오면 **조용해지고**,
+   * 편집 중에 내려오면 **적던 것을 지키는** 것.
+   */
+  it('저장이 끝나 새 값이 내려오면 저장할 것이 없어진다', async () => {
+    const { reread } = open({ picked });
+
+    await userEvent.click(screen.getByRole('button', { name: '램스울 니트 을(를) 앞으로' }));
+    expect(screen.getByRole('button', { name: '상품 저장' })).toBeEnabled();
+
+    // 부모가 저장하고 화면을 다시 읽었다 — 바뀐 차례 그대로 내려온다
+    reread([product('p-2', '램스울 니트'), product('p-1', '레더 코트')]);
+
+    expect(screen.getByRole('button', { name: '저장됨' })).toBeDisabled();
+  });
+
+  it('편집 중에 다시 읽혀도 적던 것을 지킨다 — 고르던 것을 잃지 않는다', async () => {
+    const { reread } = open({ picked });
+
+    await userEvent.click(screen.getByRole('button', { name: '램스울 니트 빼기' }));
+    expect(screen.getByRole('button', { name: '상품 저장' })).toBeEnabled();
+
+    // 옆에서 무언가 저장되어 화면이 다시 읽혔다. 내 편집과는 상관없는 일이다.
+    reread([product('p-1', '레더 코트'), product('p-2', '램스울 니트'), product('p-3', '울 머플러')]);
+
+    expect(screen.queryByRole('button', { name: '램스울 니트 빼기' })).toBeNull();
+    expect(screen.getByRole('button', { name: '상품 저장' })).toBeEnabled();
   });
 
   it('순서를 바꾸면 바뀐 차례를 통째로 넘긴다', async () => {
