@@ -439,6 +439,95 @@ describe('두 번 눌러도 한 번만 나간다', () => {
 });
 
 /**
+ * **받아 낸 실패는 사람에게 말한다.**
+ *
+ * 위 규칙은 창구마다 `catch` 가 **있는지**만 본다. 그런데 받아 놓고 입을 다물면 사람이 겪는
+ * 일은 끊긴 것과 거의 같다 — 단추는 눌림이 풀려 멀쩡해 보이고, 한 일은 일어나지 않았고,
+ * 까닭은 어디에도 없다. **눌린 사람은 자기가 잘못 눌렀다고 생각한다.**
+ *
+ * `pending` 만 푸는 catch 가 특히 그렇다(끝은 맺었으니 위 규칙은 통과한다). 이 저장소가 거듭
+ * 고쳐 온 모양이고 — 상품 고르기의 찾기가 셋을 똑같은 침묵으로 답했고, 재입고·찜하기·리뷰
+ * 지우기가 그랬다 — **고친 자리에서만 지켜지고 있었다.**
+ *
+ * 말하는 길은 이름을 가리지 않는다(`setError`·`setFormError`·`setUploadError`·`setFailed`·
+ * `setMessage`·`kind: 'error'`). **던지거나 부른 쪽에 값으로 넘기는 것도 말하는 것이다** —
+ * `pay-order` 는 `{ kind: 'windowFailed' }` 를 돌려주고 `repay-button` 이 그것을 글로 바꾼다.
+ * 그래서 `return <값>` 은 통과시키고, **맨 `return;` 과 아무 말 없는 몸통은 잡는다** —
+ * `pending` 만 푸는 catch 도 거기 걸린다.
+ */
+const QUIET_CATCH_EXEMPT: Readonly<Record<string, string>> = {
+  '/components/error-reporter.tsx':
+    '요청 실패를 받는 자리가 아니다 — 오류를 글로 적다가(JSON.stringify) 순환 참조로 던질 때의 되돌림이다. 여기서 또 말하면 오류 보고가 오류를 낸다.',
+  '/components/cart-sync.tsx':
+    '기기 사이 장바구니 병합이다. 사람이 누른 일이 아니고 로컬 장바구니는 그대로이며 다음 방문에 다시 시도한다 — 아무 일도 안 했는데 경고가 뜨는 편이 더 나쁘다.',
+};
+
+/** catch 의 몸통들. 글자열·주석을 건너뛰며 중괄호를 센다 — 위 괄호 셈과 같은 규율이다 */
+function catchBodies(code: string): { at: number; body: string }[] {
+  const out: { at: number; body: string }[] = [];
+  for (const m of code.matchAll(/\bcatch\b\s*(\([^)]*\))?\s*\{/g)) {
+    const open = m.index + m[0].length - 1;
+    let depth = 0;
+    let i = open;
+    while (i < code.length) {
+      const two = code.slice(i, i + 2);
+      if (two === '//') { const at = code.indexOf('\n', i); i = at === -1 ? code.length : at + 1; continue; }
+      if (two === '/*') { const at = code.indexOf('*/', i); i = at === -1 ? code.length : at + 2; continue; }
+      const ch = code[i]!;
+      if (ch === '"' || ch === "'" || ch === '`') {
+        i += 1;
+        while (i < code.length && code[i] !== ch) i += code[i] === '\\' ? 2 : 1;
+        i += 1;
+        continue;
+      }
+      if (ch === '{') depth += 1;
+      if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) { out.push({ at: open, body: code.slice(open + 1, i) }); break; }
+      }
+      i += 1;
+    }
+  }
+  return out;
+}
+
+const TELLS =
+  /set\w*(Error|Message|Status|Failed|Failure|Problem)\b|'error'|"error"|toast|alert\(|onError|\bthrow\b|reject|\breturn\s+\S/;
+
+/** 주석은 말이 아니다 — 사람에게 보이지 않는다 */
+const withoutComments = (body: string): string =>
+  body.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+
+const quietCatches = (code: string): string[] =>
+  catchBodies(code)
+    .map(({ at, body }) => ({ line: code.slice(0, at).split('\n').length, body: withoutComments(body) }))
+    .filter(({ body }) => !TELLS.test(body))
+    .map(({ line, body }) => `${line}행: ${body.split('\n')[0]?.trim() || '(비어 있다)'}`);
+
+describe('받아 낸 실패는 사람에게 말한다', () => {
+  it('면제 목록에 사라진 파일이 없다', () => {
+    const paths = new Set(FETCHERS.map((f) => f.path));
+    for (const path of Object.keys(QUIET_CATCH_EXEMPT)) expect(paths, path).toContain(path);
+  });
+
+  it('면제마다 까닭이 적혀 있다 — 이름만 적은 면제는 그냥 구멍이다', () => {
+    for (const [path, why] of Object.entries(QUIET_CATCH_EXEMPT)) {
+      expect(why.length, path).toBeGreaterThan(30);
+    }
+  });
+
+  it.each(FETCHERS.filter((f) => !(f.path in QUIET_CATCH_EXEMPT)).map((f) => [f.path, f.code]))(
+    '%s 는 받아 낸 실패를 말한다',
+    (_path, code) => {
+      expect(
+        quietCatches(code),
+        '입을 다무는 catch 가 있다 — 눌린 사람은 아무 일도 안 일어난 까닭을 모른 채 자기가 잘못 눌렀다고 생각한다',
+      ).toEqual([]);
+    },
+  );
+});
+
+/**
  * **서버가 답한 실패를 "네트워크 오류" 로 적지 않는다.**
  *
  * catch 가 있어도 틀릴 수 있다. `await response.json()` 을 `!response.ok` 보다 **먼저** 부르면,
