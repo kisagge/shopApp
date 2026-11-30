@@ -40,9 +40,17 @@ export async function POST(
       action: 'coupon.issue',
       targetType: 'coupon',
       targetId: id,
-      // 누구에게 줬는지가 아니라 **몇 명에게 줬는지**를 남긴다. 명단을 통째로
-      // 박아 두면 감사 로그가 개인 정보 저장소가 된다.
-      after: { requested: parsed.data.userIds.length, ...summary },
+      /*
+       * 누구에게 줬는지가 아니라 **몇 명에게 줬는지**를 남긴다. 명단을 통째로
+       * 박아 두면 감사 로그가 개인 정보 저장소가 된다 — 그 로그를 보는 모든
+       * 운영진이 손님 명단을 보게 된다.
+       *
+       * **그래서 펼치지 않고 두 칸을 이름으로 적는다.** `...summary` 로 두면
+       * 지키는 것이 요약의 생김새에 달린다 — 지금은 수 둘뿐이지만(IssueSummary)
+       * 화면에 이름을 보여 주려고 거기에 명단을 더하는 날, 이 로그는 아무도
+       * 모르게 명단을 담기 시작한다. 여기서 적는 것만 남는다.
+       */
+      after: { requested: parsed.data.userIds.length, issued: summary.issued, skipped: summary.skipped },
       request,
     });
 
