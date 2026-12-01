@@ -597,6 +597,8 @@ model Product {
   optionGroups ProductOptionGroup[]
   variants     ProductVariant[]
   reviews      Review[]
+  /// AI 리뷰 요약. 리뷰가 적으면 없다
+  reviewDigest ReviewDigest?
   wishedBy     WishlistItem[]
   collections  CollectionItem[]
 
@@ -1323,6 +1325,8 @@ model Review {
 
   reports  ReviewReport[]
   helpfuls ReviewHelpful[]
+  /// AI 1차 판정. 표시만 한다 — 글을 내리거나 숨기는 것은 사람이다
+  verdict  ReviewVerdict?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -1342,6 +1346,93 @@ model Review {
   @@index([productId, rating])
   @@index([userId])
   @@map("reviews")
+}
+
+// ─────────────────────────────────────────── 리뷰 AI (요약 · 1차 판정)
+
+/// 상품의 AI 리뷰 요약. 상품 하나에 하나.
+///
+/// **재료는 판정이 OK 인 리뷰뿐이다.** 광고 문구·개인정보·주입 시도가 공개 요약과 근거 발췌로
+/// 나가지 않게 하려는 것이다. 리뷰 목록 자체는 그대로다 — 요약은 손님 글이 아니라 AI 가 쓴 글이다.
+model ReviewDigest {
+  productId String  @id
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  /// { ko, en, ja } 각각 { pros, cons, size } — 점마다 { text, reviewIds[] }.
+  /// 모든 점은 근거 리뷰를 가리키고, 그 id 가 입력에 있었는지는 저장 전에 코드가 확인했다.
+  body Json
+
+  /// 만들 때의 상품 reviewCount. 지금 값과 다르면 낡았다
+  sourceReviewCount Int
+  /// 입력으로 쓴 리뷰들. 그중 하나가 고쳐지거나 지워지거나 의심 판정을 받으면 낡았다
+  inputReviewIds    String[]
+
+  /// 실제로 응답한 모델(response.model). 거절되면 다른 모델이 이어받을 수 있어 요청한 모델과 다를 수 있다
+  model         String
+  promptVersion String
+  generatedAt   DateTime
+
+  /// 마지막 시도가 실패했으면 그 사유. **실패해도 body 는 그대로 둔다** — 낡은 요약이 없는 요약보다 낫다
+  lastError     String?
+  lastAttemptAt DateTime
+
+  @@map("review_digests")
+}
+
+/// 리뷰 하나의 AI 1차 판정. **표시만 한다.**
+///
+/// 실패도 행으로 남긴다. 남기지 않으면 계속 실패하는 리뷰가 매 실행의 앞자리를 차지해 다른
+/// 리뷰가 판정을 못 받고, 관리자도 무엇이 실패하는지 볼 수 없다.
+model ReviewVerdict {
+  reviewId String @id
+  review   Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  /// 'judged' | 'failed'
+  status    String
+  /// 연속 실패 횟수. 3 이상이면 promptVersion 이 바뀔 때까지 건너뛴다. 성공하면 0 으로 돌아간다
+  attempts  Int     @default(0)
+  lastError String?
+
+  /// status 가 judged 일 때만 있다. OK 또는 ReportReason 의 OTHER 를 뺀 넷과 같은 이름
+  /// (SPAM·ABUSE·PRIVACY·IRRELEVANT) — 관리자가 기존 신고 사유와 바로 대응시킬 수 있게
+  label    String?
+  /// 판정 근거. 리뷰 본문의 부분 문자열이어야 한다(OK 면 빈 값)
+  evidence String?
+  reason   String?
+
+  /// 판정할 때의 리뷰 editedAt. 지금 값과 다르면 다시 판정한다.
+  /// updatedAt 은 도움돼요 표가 오갈 때도 바뀌어 쓸 수 없다
+  reviewEditedAt DateTime?
+  model          String?
+  promptVersion  String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([label])
+  @@index([status])
+  @@map("review_verdicts")
+}
+
+/// AI 호출 한 번의 기록 — 토큰·지연·결과. 관리자 화면이 비용과 지연을 여기서 센다.
+model AiCallLog {
+  id            String   @id @default(cuid())
+  /// 'verdict' | 'digest' | 'eval-grader'
+  kind          String
+  /// reviewId 또는 productId. eval 이면 사례 id
+  targetId      String
+  /// 실제로 응답한 모델
+  model         String
+  promptVersion String
+  inputTokens   Int
+  outputTokens  Int
+  latencyMs     Int
+  /// 'ok' | 'refusal' | 'max_tokens' | 'invalid' | 'error'
+  outcome       String
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("ai_call_logs")
 }
 
 /// 도움이 됐다고 누른 기록.
