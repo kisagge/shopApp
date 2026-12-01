@@ -58,10 +58,13 @@ function normalize(text: string): string {
  */
 export function validateVerdict(out: VerdictOutput, content: string): VerdictOutput | null {
   if (out.label === 'OK') return { ...out, evidence: '' };
-  const evidence = normalize(out.evidence);
+  // 프롬프트는 본문의 꺾쇠를 무력화해 보낸다(prompts.ts). 모델은 본 그대로 옮기므로 되돌려 댄다 —
+  // 안 되돌리면 태그를 쓴 주입 글이 '의심' 이 아니라 '판정 실패' 로 가고, 세 번이면 쉰다
+  const restored = out.evidence.replaceAll('&lt;', '<').replaceAll('&gt;', '>');
+  const evidence = normalize(restored);
   if (!evidence) return null;
   if (!normalize(content).includes(evidence)) return null;
-  return out;
+  return { ...out, evidence: restored };
 }
 
 /**
