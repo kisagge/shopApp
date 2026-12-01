@@ -61,7 +61,7 @@ export default async function AdminReviewAiPage({
     <>
       <header className="flex min-h-17 flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3 sm:py-0 border-b border-[var(--border)] bg-[var(--bg)] px-4 sm:px-8">
         <div className="flex items-baseline gap-3">
-          <h1 className="text-[19px] font-semibold tracking-tight">AI 검수</h1>
+          <h1 className="shrink-0 text-[19px] font-semibold tracking-tight">AI 검수</h1>
           <p className="text-[13px] text-[var(--fg-muted)]">
             AI 는 표시만 합니다 — 글을 내리는 것은 리뷰 관리에서 사람이 합니다
           </p>
