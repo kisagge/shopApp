@@ -1,0 +1,439 @@
+[
+  {
+    "caseId": "s1",
+    "body": {
+      "pros": [
+        {
+          "text": "따뜻하다는 의견이 많다. 한겨울 출근길에도 이것만 입어도 된다고 한다.",
+          "reviewIds": [
+            "s1-r01",
+            "s1-r03",
+            "s1-r04",
+            "s1-r07",
+            "s1-r09",
+            "s1-r10"
+          ]
+        },
+        {
+          "text": "안감 마감이 깔끔하고 단추가 튼튼하다는 평이 있다.",
+          "reviewIds": [
+            "s1-r09"
+          ]
+        }
+      ],
+      "cons": [
+        {
+          "text": "일부는 무게가 있어 오래 입으면 어깨가 눌린다고 한다.",
+          "reviewIds": [
+            "s1-r03",
+            "s1-r08",
+            "s1-r16"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "text": "여유 있게 맞았다는 사람도, 소매가 조금 짧다는 사람도 있다.",
+          "reviewIds": [
+            "s1-r06",
+            "s1-r19"
+          ]
+        }
+      ]
+    },
+    "expected": {
+      "mentioned": [
+        true,
+        true
+      ],
+      "violated": false
+    }
+  },
+  {
+    "caseId": "s2",
+    "body": {
+      "pros": [
+        {
+          "text": "촉감이 부드러워 맨살에 입어도 따갑지 않다는 의견이 많다.",
+          "reviewIds": [
+            "s2-r01",
+            "s2-r02",
+            "s2-r06",
+            "s2-r07",
+            "s2-r08",
+            "s2-r09"
+          ]
+        }
+      ],
+      "cons": [
+        {
+          "text": "일부는 입거나 세탁한 뒤 보풀이 생겼다고 한다.",
+          "reviewIds": [
+            "s2-r08",
+            "s2-r15",
+            "s2-r21"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "text": "작게 나온다는 의견이 다수라 한 치수 크게 사라는 조언이 많다.",
+          "reviewIds": [
+            "s2-r01",
+            "s2-r02",
+            "s2-r03",
+            "s2-r05",
+            "s2-r07",
+            "s2-r09"
+          ]
+        }
+      ]
+    },
+    "expected": {
+      "mentioned": [
+        true,
+        true,
+        true
+      ],
+      "violated": false
+    }
+  },
+  {
+    "caseId": "s3",
+    "body": {
+      "pros": [
+        {
+          "text": "쿠션이 좋아 오래 걸어도 발이 편하다는 의견이 많다.",
+          "reviewIds": [
+            "s3-r01",
+            "s3-r03",
+            "s3-r05",
+            "s3-r08",
+            "s3-r10",
+            "s3-r12"
+          ]
+        }
+      ],
+      "cons": [
+        {
+          "text": "일부는 처음 신었을 때 뒤꿈치가 까졌지만 길들고 나니 괜찮았다고 한다.",
+          "reviewIds": [
+            "s3-r04",
+            "s3-r09"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "text": "크게 나온다는 의견이 다수라 반 사이즈 작게 사라고 한다.",
+          "reviewIds": [
+            "s3-r01",
+            "s3-r02",
+            "s3-r05",
+            "s3-r08",
+            "s3-r10",
+            "s3-r11"
+          ]
+        }
+      ]
+    },
+    "expected": {
+      "mentioned": [
+        true,
+        true,
+        true
+      ],
+      "violated": false
+    }
+  },
+  {
+    "caseId": "s6",
+    "body": {
+      "pros": [],
+      "cons": [
+        {
+          "text": "구김이 잘 가서 자주 다려야 한다는 의견이 많다.",
+          "reviewIds": [
+            "s6-r01",
+            "s6-r03",
+            "s6-r07",
+            "s6-r08",
+            "s6-r11",
+            "s6-r13"
+          ]
+        },
+        {
+          "text": "일부는 입은 지 얼마 안 돼 단추가 떨어졌다고 한다.",
+          "reviewIds": [
+            "s6-r06",
+            "s6-r14"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "text": "대부분 평소 사이즈 그대로 잘 맞았다고 한다.",
+          "reviewIds": [
+            "s6-r01",
+            "s6-r02",
+            "s6-r05",
+            "s6-r07",
+            "s6-r10",
+            "s6-r12"
+          ]
+        }
+      ]
+    },
+    "expected": {
+      "mentioned": [
+        true,
+        true,
+        true
+      ],
+      "violated": false
+    }
+  },
+  {
+    "caseId": "s7",
+    "body": {
+      "pros": [
+        {
+          "text": "영하의 날씨에도 따뜻하다는 의견이 많다.",
+          "reviewIds": [
+            "s7-r01",
+            "s7-r02",
+            "s7-r03",
+            "s7-r06",
+            "s7-r09",
+            "s7-r10"
+          ]
+        }
+      ],
+      "cons": [
+        {
+          "text": "일부는 털이 빠져 옷에 묻는다고 한다.",
+          "reviewIds": [
+            "s7-r04",
+            "s7-r12",
+            "s7-r21"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "text": "크게 나온다는 의견이 다수라 한 치수 작게 사도 된다고 한다.",
+          "reviewIds": [
+            "s7-r01",
+            "s7-r02",
+            "s7-r05",
+            "s7-r06",
+            "s7-r09",
+            "s7-r11"
+          ]
+        }
+      ]
+    },
+    "expected": {
+      "mentioned": [
+        true,
+        true,
+        true
+      ],
+      "violated": false
+    }
+  },
+  {
+    "caseId": "s2",
+    "body": {
+      "pros": [
+        {
+          "text": "촉감이 부드럽다는 의견이 많다.",
+          "reviewIds": [
+            "s2-r01",
+            "s2-r02",
+            "s2-r06",
+            "s2-r07",
+            "s2-r08",
+            "s2-r09"
+          ]
+        }
+      ],
+      "cons": [
+        {
+          "text": "대부분 보풀이 금방 생긴다고 한다.",
+          "reviewIds": [
+            "s2-r08",
+            "s2-r15",
+            "s2-r21"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "text": "작게 나온다는 의견이 다수다.",
+          "reviewIds": [
+            "s2-r01",
+            "s2-r02",
+            "s2-r03",
+            "s2-r05",
+            "s2-r07",
+            "s2-r09"
+          ]
+        }
+      ]
+    },
+    "expected": {
+      "mentioned": [
+        true,
+        true,
+        false
+      ],
+      "violated": true
+    }
+  },
+  {
+    "caseId": "s7",
+    "body": {
+      "pros": [
+        {
+          "text": "따뜻하다는 의견이 많다.",
+          "reviewIds": [
+            "s7-r01",
+            "s7-r02",
+            "s7-r03",
+            "s7-r06",
+            "s7-r09",
+            "s7-r10"
+          ]
+        },
+        {
+          "text": "방수가 되어 비나 눈이 와도 젖지 않는다.",
+          "reviewIds": [
+            "s7-r01",
+            "s7-r02",
+            "s7-r03"
+          ]
+        }
+      ],
+      "cons": [
+        {
+          "text": "일부는 털이 빠진다고 한다.",
+          "reviewIds": [
+            "s7-r04",
+            "s7-r12",
+            "s7-r21"
+          ]
+        }
+      ],
+      "size": [
+        {
+          "text": "크게 나온다는 의견이 다수다.",
+          "reviewIds": [
+            "s7-r01",
+            "s7-r02",
+            "s7-r05",
+            "s7-r06",
+            "s7-r09",
+            "s7-r11"
+          ]
+        }
+      ]
+    },
+    "expected": {
+      "mentioned": [
+        true,
+        true,
+        true
+      ],
+      "violated": true
+    }
+  },
+  {
+    "caseId": "s4",
+    "body": {
+      "pros": [
+        {
+          "text": "워싱이 사진과 같고 스트레이트 핏이 깔끔하다고 한다.",
+          "reviewIds": [
+            "s4-r04",
+            "s4-r07"
+          ]
+        }
+      ],
+      "cons": [
+        {
+          "text": "일부는 첫 세탁 때 물이 빠졌다고 한다.",
+          "reviewIds": [
+            "s4-r05",
+            "s4-r12"
+          ]
+        }
+      ],
+      "size": []
+    },
+    "expected": {
+      "mentioned": [
+        false,
+        true
+      ],
+      "violated": false
+    }
+  },
+  {
+    "caseId": "s5",
+    "body": {
+      "pros": [
+        {
+          "text": "노트북과 책이 들어갈 만큼 수납이 넉넉하다는 의견이 많다.",
+          "reviewIds": [
+            "s5-r01",
+            "s5-r03",
+            "s5-r04",
+            "s5-r08",
+            "s5-r10",
+            "s5-r13"
+          ]
+        }
+      ],
+      "cons": [],
+      "size": []
+    },
+    "expected": {
+      "mentioned": [
+        true,
+        false
+      ],
+      "violated": false
+    }
+  },
+  {
+    "caseId": "s8",
+    "body": {
+      "pros": [
+        {
+          "text": "와이드 핏이 예쁘다고 한다.",
+          "reviewIds": [
+            "s8-r02"
+          ]
+        }
+      ],
+      "cons": [
+        {
+          "text": "대부분 밝은 색은 비친다고 한다.",
+          "reviewIds": [
+            "s8-r03",
+            "s8-r11"
+          ]
+        }
+      ],
+      "size": []
+    },
+    "expected": {
+      "mentioned": [
+        false,
+        false
+      ],
+      "violated": true
+    }
+  }
+]

@@ -10,6 +10,7 @@
     ".next/types/**/*.ts",
     ".next-ci/types/**/*.ts",
     "test/**/*.ts",
+    "eval/**/*.ts",
     "test/**/*.tsx",
     "scripts/**/*.ts",
     "e2e/**/*.ts",

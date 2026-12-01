@@ -19,7 +19,9 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
-    "typegen": "next typegen"
+    "typegen": "next typegen",
+    "eval:review-ai": "tsx --conditions=react-server --env-file-if-exists=../../.env eval/run.ts",
+    "eval:mutate": "tsx --conditions=react-server --env-file-if-exists=../../.env eval/mutate.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",

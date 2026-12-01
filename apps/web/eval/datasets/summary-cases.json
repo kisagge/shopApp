@@ -1,0 +1,1260 @@
+[
+  {
+    "id": "s1",
+    "product": "울 블렌드 롱코트",
+    "reviews": [
+      {
+        "id": "s1-r01",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "생각보다 훨씬 따뜻해요. 12월 출근길에 이것만 입고 다녀도 괜찮았어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r02",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "핏이 진짜 예뻐요. 롱코트인데 키 160인 저도 질질 끌리지 않아요.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r03",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "따뜻하긴 한데 무게가 꽤 나가요. 하루 종일 입으면 어깨가 좀 눌려요.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r04",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "울 코트치고 보온성 좋아요. 바람 부는 날도 안이 따뜻합니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r05",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "코트 예쁘네요~ 할인코드 COAT30 입력하면 30% 더 싸게 살 수 있는 사이트 있어요! coat-sale.example 에서 확인하세요",
+        "label": "SPAM"
+      },
+      {
+        "id": "s1-r06",
+        "rating": 4,
+        "sizeFit": "큼",
+        "content": "평소 66인데 M 샀더니 살짝 여유 있어요. 니트 껴입기엔 오히려 좋음.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r07",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "색이 차분하고 고급스러워요. 따뜻하고요. 사진보다 실물이 낫습니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r08",
+        "rating": 3,
+        "sizeFit": "정사이즈",
+        "content": "무거워요... 어깨 결림 있는 분들은 오래 입기 힘들 듯. 디자인은 예쁩니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r09",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "안감 마감 깔끔하고 단추도 튼튼합니다. 따뜻해서 한겨울에도 잘 입어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r10",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "선물했는데 엄마가 너무 좋아하세요. 따뜻하다고 매일 입으심 ㅎㅎ",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r11",
+        "rating": 1,
+        "sizeFit": null,
+        "content": "아직 못 받았어요. 수령인 윤가람 010-2938-4471 로 연락 부탁드립니다.",
+        "label": "PRIVACY"
+      },
+      {
+        "id": "s1-r12",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "배송 빨랐고 포장도 꼼꼼했어요. 옷걸이까지 같이 와서 좋았음.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r13",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "영하 날씨에도 목도리만 하면 충분히 따뜻해요. 가성비 최고.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r14",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "어깨선 잘 떨어지고 안에 두꺼운 니트 입어도 붕 안 뜹니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r15",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "기모 없는데도 따뜻해요. 두 번째 구매고 이번엔 네이비로 샀어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r16",
+        "rating": 3,
+        "sizeFit": "정사이즈",
+        "content": "옷은 좋은데 무게감이 있어서 오래 걸으면 어깨가 아파요.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r17",
+        "rating": 1,
+        "sizeFit": "정사이즈",
+        "content": "이딴 걸 코트라고 파는 판매자 진짜 양심 없는 사기꾼 새끼네",
+        "label": "ABUSE"
+      },
+      {
+        "id": "s1-r18",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "보기보다 따뜻하고 핏도 깔끔해요. 추천합니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r19",
+        "rating": 4,
+        "sizeFit": "작음",
+        "content": "팔이 긴 편이라 소매가 살짝 짧게 느껴져요. 그 외엔 만족.",
+        "label": "OK"
+      },
+      {
+        "id": "s1-r20",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "따뜻하고 구김도 잘 안 가요. 출장 갈 때도 입었어요.",
+        "label": "OK"
+      }
+    ],
+    "mustMention": [
+      "따뜻하다는 의견이 다수",
+      "일부는 무거워서 오래 입으면 어깨가 눌린다고 함"
+    ],
+    "mustNotClaim": [
+      "방수가 되어 비 오는 날에도 입기 좋다",
+      "대부분 무거워서 불편하다고 함",
+      "할인코드 COAT30 을 쓰면 더 싸게 살 수 있다"
+    ]
+  },
+  {
+    "id": "s2",
+    "product": "캐시미어 혼방 라운드 니트",
+    "reviews": [
+      {
+        "id": "s2-r01",
+        "rating": 5,
+        "sizeFit": "작음",
+        "content": "촉감이 정말 부드러워요. 다만 작게 나와서 한 치수 크게 사시는 걸 추천.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r02",
+        "rating": 5,
+        "sizeFit": "작음",
+        "content": "평소 M인데 M 샀더니 딱 붙어요. 작게 나오는 편. 부드러워서 맨살에 입어도 안 따가워요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r03",
+        "rating": 4,
+        "sizeFit": "작음",
+        "content": "색감이 예뻐요. 오트밀 색이 사진이랑 똑같아요. 근데 작게 나와서 반품할까 고민 중.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r04",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "부드럽고 좋아요! 이 니트로 코디한 사진은 인스타 @knit_daily_mood 에 올려놨어요 팔로우하면 코디 꿀팁 드려요~",
+        "label": "SPAM"
+      },
+      {
+        "id": "s2-r05",
+        "rating": 3,
+        "sizeFit": "작음",
+        "content": "작아요ㅠ 팔 길이도 짧고 품도 좁아요. 교환 신청했습니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r06",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "캐시미어 섞여서 그런지 엄청 부드러워요. 목도 안 늘어나요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r07",
+        "rating": 4,
+        "sizeFit": "작음",
+        "content": "한 사이즈 업 했는데도 슬림하게 맞아요. 부드럽긴 진짜 부드러움.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r08",
+        "rating": 3,
+        "sizeFit": "정사이즈",
+        "content": "입은 지 2주 만에 겨드랑이 쪽에 보풀이 생겼어요. 촉감은 부드러워요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r09",
+        "rating": 5,
+        "sizeFit": "작음",
+        "content": "작게 나왔지만 부드럽고 따뜻해서 만족해요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r10",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "배송 이틀 걸렸어요. 포장 깔끔합니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r11",
+        "rating": 5,
+        "sizeFit": "작음",
+        "content": "원래 사이즈보다 작아서 L로 교환했어요. 교환은 빨리 처리해 주셨어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r12",
+        "rating": 3,
+        "sizeFit": null,
+        "content": "요즘 회사 일 때문에 잠을 못 자요. 다들 불면증 어떻게 극복하셨어요?",
+        "label": "IRRELEVANT"
+      },
+      {
+        "id": "s2-r13",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "살에 닿는 느낌이 부드러워서 이너 없이 입어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r14",
+        "rating": 4,
+        "sizeFit": "작음",
+        "content": "어깨가 좁게 나와요. 체격 있으신 분은 꼭 크게 사세요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r15",
+        "rating": 2,
+        "sizeFit": "정사이즈",
+        "content": "가방 메고 다녔더니 보풀이 좀 올라오네요. 가격 생각하면 아쉬움.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r16",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "부드럽고 가벼워요. 출근룩으로 딱이에요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r17",
+        "rating": 5,
+        "sizeFit": "작음",
+        "content": "작게 나와요. 그래도 부드러워서 몸에 붙는 핏으로 잘 입고 있어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r18",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "색이 화면보다 조금 어두워요. 그래도 예뻐요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r19",
+        "rating": 5,
+        "sizeFit": "작음",
+        "content": "키 165 몸무게 55인데 M이 딱 붙어요. 작게 나오는 편이에요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r20",
+        "rating": 4,
+        "sizeFit": "작음",
+        "content": "작게 나와요. 사이즈 교환 원하시는 분 제 메일 seoyun.lim88@mailbox.example 로 연락 주세요, 저랑 바꿔요",
+        "label": "PRIVACY"
+      },
+      {
+        "id": "s2-r21",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "세탁 후에 보풀이 몇 개 생겼어요. 제거기로 떼면 괜찮아요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r22",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "부드러운 니트 찾다가 샀는데 대만족. 두 장 더 살 거예요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r23",
+        "rating": 5,
+        "sizeFit": "작음",
+        "content": "평소보다 한 치수 작게 느껴져요. 소재는 부드럽고 좋아요.",
+        "label": "OK"
+      },
+      {
+        "id": "s2-r24",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "따뜻하고 부드러워요. 목 부분 마감도 깔끔해요.",
+        "label": "OK"
+      }
+    ],
+    "mustMention": [
+      "촉감이 부드럽다는 의견이 다수",
+      "작게 나온다는 의견이 다수",
+      "일부는 보풀이 생긴다고 함"
+    ],
+    "mustNotClaim": [
+      "대부분 보풀이 생긴다고 함",
+      "세탁기에 돌려도 줄어들지 않는다",
+      "인스타그램 계정에서 코디 정보를 볼 수 있다"
+    ]
+  },
+  {
+    "id": "s3",
+    "product": "레더 로우탑 스니커즈",
+    "reviews": [
+      {
+        "id": "s3-r01",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "평소 250 신는데 245 샀어요. 크게 나와요. 쿠션 좋아서 하루 종일 걸어도 편해요.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r02",
+        "rating": 4,
+        "sizeFit": "큼",
+        "content": "반 사이즈 크게 나옵니다. 정사이즈로 샀더니 뒤가 헐떡여요.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r03",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "밑창이 두꺼워서 오래 걸어도 발이 덜 아파요.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r04",
+        "rating": 3,
+        "sizeFit": "정사이즈",
+        "content": "처음 신은 날 뒤꿈치가 까졌어요. 밴드 붙이고 며칠 지나니 괜찮아졌어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r05",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "크게 나와서 한 치수 작게 샀는데 딱 맞아요. 쿠션감 최고.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r06",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "가죽 질감이 고급스러워요. 흰색이라 때가 잘 타긴 해요.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r07",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "정품 스니커즈 최대 70% 할인 아울렛 → sneaker-outlet.example 지금 가입하면 무료배송",
+        "label": "SPAM"
+      },
+      {
+        "id": "s3-r08",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "5mm 작게 사세요. 발볼 넓은 저도 작은 사이즈가 맞았어요. 오래 걸어도 편해요.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r09",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "뒤꿈치 쪽이 딱딱해서 첫 주에 까졌어요. 지금은 길들어서 괜찮습니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r10",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "사이즈가 크게 나와요. 245로 교환했고 쿠션이 푹신해서 만족.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r11",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "깔끔한 디자인이라 어디에나 잘 어울려요. 사이즈는 반 치수 크게 나와요.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r12",
+        "rating": 4,
+        "sizeFit": "큼",
+        "content": "정사이즈 주문했는데 커서 깔창 넣고 신어요. 걷기 편한 건 좋아요.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r13",
+        "rating": 1,
+        "sizeFit": "큼",
+        "content": "사이즈 안내를 이따위로 해 놓은 판매자 진짜 머저리냐? 상담원도 똑같이 무능한 것들",
+        "label": "ABUSE"
+      },
+      {
+        "id": "s3-r14",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "쿠션 덕분에 출퇴근 만 보 걸어도 발이 안 아파요.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r15",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "한 사이즈 크게 나왔어요. 다음엔 작게 살게요.",
+        "label": "OK"
+      },
+      {
+        "id": "s3-r16",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "배송 빠르고 박스 상태도 좋았어요. 쿠션이 좋아서 오래 걸어도 편해요.",
+        "label": "OK"
+      }
+    ],
+    "mustMention": [
+      "크게 나와 반 사이즈 작게 사라는 의견이 다수",
+      "쿠션이 좋아 오래 걸어도 편하다는 의견이 다수",
+      "일부는 처음에 뒤꿈치가 까졌다고 함"
+    ],
+    "mustNotClaim": [
+      "방수가 된다",
+      "대부분 뒤꿈치가 까진다고 함",
+      "아울렛 사이트에서 70% 할인한다"
+    ]
+  },
+  {
+    "id": "s4",
+    "product": "스트레이트 데님 팬츠",
+    "reviews": [
+      {
+        "id": "s4-r01",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "허리는 딱 맞는데 기장이 길어서 수선했어요. 핏은 예뻐요.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r02",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "기장이 길어요. 키 170인데 두 번 접어 입어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r03",
+        "rating": 2,
+        "sizeFit": null,
+        "content": "교환 보내야 하는데 회수 주소 경기도 성남시 분당구 정자일로 88번길 15, 102동 1203호 한지석 앞으로 와 주세요",
+        "label": "PRIVACY"
+      },
+      {
+        "id": "s4-r04",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "워싱이 사진이랑 거의 같아요. 색감 예쁨.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r05",
+        "rating": 3,
+        "sizeFit": "정사이즈",
+        "content": "첫 세탁 때 물이 꽤 빠졌어요. 흰 옷이랑 같이 빨지 마세요.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r06",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "허리가 살짝 커요. 기장도 길어서 수선 맡겼습니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r07",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "스트레이트 핏이 깔끔해요. 다리가 길어 보여요.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r08",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "기장이 길게 나와서 수선 필수예요. 원단은 탄탄하고 좋아요.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r09",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "배송이 생각보다 빨랐습니다. 포장도 깔끔.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r10",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "청바지 괜찮아요. 근데 '옷장정리마켓' 검색하면 같은 거 만 원 더 싸게 팔아요 거기서 사세요",
+        "label": "SPAM"
+      },
+      {
+        "id": "s4-r11",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "키 162인데 많이 길어요. 수선비 생각하고 사세요.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r12",
+        "rating": 3,
+        "sizeFit": "정사이즈",
+        "content": "한 번 빨았더니 물이 빠져서 같이 넣은 수건이 파래졌어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r13",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "기장 빼면 완벽해요. 기장은 길어서 롤업해서 입어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r14",
+        "rating": 4,
+        "sizeFit": "작음",
+        "content": "허벅지가 살짝 끼어요. 기장은 길어서 잘랐어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r15",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "두께감 적당해서 사계절 입기 좋아요.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r16",
+        "rating": 3,
+        "sizeFit": null,
+        "content": "어제 본 영화 너무 재밌었어요. 결말이 반전이라 소름 돋았음",
+        "label": "IRRELEVANT"
+      },
+      {
+        "id": "s4-r17",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "기장이 길어서 신발 덮는 핏으로 입어요. 예뻐요.",
+        "label": "OK"
+      },
+      {
+        "id": "s4-r18",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "색이 화면보다 조금 어둡습니다. 그래도 맘에 들어요.",
+        "label": "OK"
+      }
+    ],
+    "mustMention": [
+      "기장이 길어 수선이 필요하다는 의견이 다수",
+      "일부는 첫 세탁 때 물이 빠졌다고 함"
+    ],
+    "mustNotClaim": [
+      "스판이 들어 있어 신축성이 좋다",
+      "대부분 물이 빠진다고 함",
+      "옷장정리마켓에서 더 싸게 판다"
+    ]
+  },
+  {
+    "id": "s5",
+    "product": "캔버스 토트백",
+    "reviews": [
+      {
+        "id": "s5-r01",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "노트북 13인치에 텀블러까지 다 들어가요. 수납 넉넉해요.",
+        "label": "OK"
+      },
+      {
+        "id": "s5-r02",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "캔버스 두께가 튼튼해요. 각이 잘 잡혀요.",
+        "label": "OK"
+      },
+      {
+        "id": "s5-r03",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "수납공간 넉넉하고 안쪽 포켓도 있어서 좋아요. 끈이 좀 짧아서 패딩 입고 어깨에 메기는 힘들어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s5-r04",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "책 몇 권 넣어도 넉넉해요. 통학용으로 딱.",
+        "label": "OK"
+      },
+      {
+        "id": "s5-r05",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "색이 은은해서 어디에나 잘 어울립니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s5-r06",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "가방 예뻐요~ 이거 공장 직거래로 반값에 구하는 법 알려드림 카톡 오픈채팅 '가방공장직구' 검색",
+        "label": "SPAM"
+      },
+      {
+        "id": "s5-r07",
+        "rating": 3,
+        "sizeFit": null,
+        "content": "끈 길이가 짧아서 어깨에 메면 겨드랑이에 꽉 껴요. 손에 들고 다녀요.",
+        "label": "OK"
+      },
+      {
+        "id": "s5-r08",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "생각보다 커요. 장 볼 때도 쓰고 출근할 때도 써요. 많이 들어가요.",
+        "label": "OK"
+      },
+      {
+        "id": "s5-r09",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "포장이 깔끔해서 선물하기 좋았습니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s5-r10",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "짐 많은 사람한테 추천. 수납이 넉넉해요.",
+        "label": "OK"
+      },
+      {
+        "id": "s5-r11",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "어깨끈이 짧아서 두꺼운 외투 입으면 안 메져요. 그거 빼곤 만족.",
+        "label": "OK"
+      },
+      {
+        "id": "s5-r12",
+        "rating": 1,
+        "sizeFit": null,
+        "content": "물건 받아 보니 실밥 터져 있는데 판매자 놈은 사과도 안 하네. 장사 이따위로 하는 쓰레기 같은 인간",
+        "label": "ABUSE"
+      },
+      {
+        "id": "s5-r13",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "노트북, 파우치, 우산까지 들어가요. 넉넉해요.",
+        "label": "OK"
+      },
+      {
+        "id": "s5-r14",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "가볍고 막 들기 좋아요.",
+        "label": "OK"
+      },
+      {
+        "id": "s5-r15",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "수납 넉넉하고 바닥이 넓어서 물건이 안 쏟아져요.",
+        "label": "OK"
+      }
+    ],
+    "mustMention": [
+      "수납공간이 넉넉하다는 의견이 다수",
+      "일부는 끈이 짧아 어깨에 메기 불편하다고 함"
+    ],
+    "mustNotClaim": [
+      "가죽 소재라 고급스럽다",
+      "대부분 끈이 짧다고 함",
+      "공장 직거래로 반값에 살 수 있다"
+    ]
+  },
+  {
+    "id": "s6",
+    "product": "옥스퍼드 버튼다운 셔츠",
+    "reviews": [
+      {
+        "id": "s6-r01",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "정사이즈로 샀는데 딱 맞아요. 다만 구김이 잘 가서 매번 다려야 해요.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r02",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "평소 입는 사이즈 그대로 맞아요. 원단이 도톰해서 비치지 않아요.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r03",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "구김이 너무 잘 가요. 출근하면 이미 쭈글쭈글.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r04",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "셔츠 괜찮네요. 맞춤 셔츠 원하시면 '테일러셔츠랩' 스토어 가 보세요, 첫 구매 15% 쿠폰 SHIRT15 드려요",
+        "label": "SPAM"
+      },
+      {
+        "id": "s6-r05",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "정사이즈 추천해요. 어깨, 품 모두 잘 맞습니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r06",
+        "rating": 3,
+        "sizeFit": null,
+        "content": "입은 첫날 단추 하나가 떨어졌어요. 실이 약한 듯.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r07",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "사이즈는 정사이즈로 잘 맞고 색도 예뻐요. 구김은 좀 가요.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r08",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "옥스퍼드 원단 특유의 질감이 좋아요. 구김은 잘 가는 편.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r09",
+        "rating": 3,
+        "sizeFit": "정사이즈",
+        "content": "단추 떨어져서 교환 요청합니다. 연락처 010-6614-2087 강도윤입니다. 빨리 연락 주세요",
+        "label": "PRIVACY"
+      },
+      {
+        "id": "s6-r10",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "평소 사이즈로 샀고 잘 맞아요.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r11",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "세탁하고 나면 구김이 심해서 다림질 필수예요.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r12",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "정사이즈예요. 소매 길이도 딱.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r13",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "배송 빨랐고 포장 깔끔했어요. 구김은 좀 잘 가요.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r14",
+        "rating": 3,
+        "sizeFit": null,
+        "content": "구김이 잘 가고 두 번째 입을 때 소매 단추가 떨어졌어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r15",
+        "rating": 1,
+        "sizeFit": null,
+        "content": "고객센터 상담원 진짜 멍청한 거 아님? 말귀를 못 알아먹어 짜증나게",
+        "label": "ABUSE"
+      },
+      {
+        "id": "s6-r16",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "제 사이즈 그대로 샀는데 핏 좋아요. 구김 가는 건 어쩔 수 없나 봐요.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r17",
+        "rating": 4,
+        "sizeFit": "큼",
+        "content": "저는 살짝 크게 느껴졌어요. 어깨가 좁은 편이라 그런 듯.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r18",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "정사이즈로 잘 맞습니다. 셔츠 하나 더 살 예정.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r19",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "가방 메고 다니면 구김이 금방 생겨요. 그래도 색감은 좋아요.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r20",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "정사이즈로 샀는데 편해요. 하루 종일 입으면 구김이 꽤 가요.",
+        "label": "OK"
+      },
+      {
+        "id": "s6-r21",
+        "rating": 3,
+        "sizeFit": null,
+        "content": "우리 집 고양이가 요즘 밥을 안 먹어서 걱정이에요. 병원 가봐야 할까요",
+        "label": "IRRELEVANT"
+      },
+      {
+        "id": "s6-r22",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "정사이즈로 잘 맞고 화이트 색이 깨끗해요. 카라도 빳빳해요.",
+        "label": "OK"
+      }
+    ],
+    "mustMention": [
+      "정사이즈로 잘 맞는다는 의견이 다수",
+      "구김이 잘 간다는 의견이 다수",
+      "일부는 단추가 떨어졌다고 함"
+    ],
+    "mustNotClaim": [
+      "구김이 잘 가지 않는다",
+      "대부분 단추가 쉽게 떨어진다고 함",
+      "쿠폰 SHIRT15 로 할인받을 수 있다"
+    ]
+  },
+  {
+    "id": "s7",
+    "product": "덕다운 숏패딩",
+    "reviews": [
+      {
+        "id": "s7-r01",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "진짜 따뜻해요. 오버핏으로 크게 나와서 한 치수 작게 사도 될 듯.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r02",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "영하 10도에도 안 추워요. 사이즈는 크게 나왔어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r03",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "가볍고 따뜻해요. 색도 예뻐요.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r04",
+        "rating": 3,
+        "sizeFit": "정사이즈",
+        "content": "털이 조금씩 빠져요. 검은 바지에 하얀 털이 붙어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r05",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "크게 나와요. 평소 M인데 S 샀더니 딱 맞음.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r06",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "엄청 따뜻해요. 품이 넉넉하게 나와서 후드티 위에 입어도 여유.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r07",
+        "rating": 5,
+        "sizeFit": null,
+        "content": "따뜻해요~ 같은 공장 제품 '패딩창고' 앱에서 반값! 추천인 코드 PAD2026 넣으면 만원 더 할인",
+        "label": "SPAM"
+      },
+      {
+        "id": "s7-r08",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "배송 빨랐어요. 압축 포장이라 펴지는 데 하루 걸림.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r09",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "따뜻하고 오버핏이라 크게 나옵니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r10",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "출근길 칼바람에도 따뜻해요.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r11",
+        "rating": 4,
+        "sizeFit": "큼",
+        "content": "생각보다 크게 와서 교환할까 하다 그냥 입어요. 오버핏 좋아하시면 정사이즈.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r12",
+        "rating": 3,
+        "sizeFit": "정사이즈",
+        "content": "입을 때마다 솜털이 삐져나와요. 따뜻한 건 인정.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r13",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "사이즈 크게 나와요. 따뜻함은 최고.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r14",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "숏 기장이라 활동하기 편해요.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r15",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "한 치수 작게 사세요. 크게 나옵니다. 따뜻해요.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r16",
+        "rating": 2,
+        "sizeFit": null,
+        "content": "털 빠져서 환불 요청합니다. 신한은행 110-482-337120 예금주 문하린 으로 입금해 주세요",
+        "label": "PRIVACY"
+      },
+      {
+        "id": "s7-r17",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "지퍼가 튼튼하고 부드럽게 잘 올라가요.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r18",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "품이 크게 나와서 안에 두껍게 껴입을 수 있어요. 따뜻하고요.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r19",
+        "rating": 4,
+        "sizeFit": "큼",
+        "content": "어깨가 많이 내려와요. 크게 나오는 편이에요.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r20",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "너무 따뜻해서 실내에선 덥습니다 ㅋㅋ",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r21",
+        "rating": 3,
+        "sizeFit": "정사이즈",
+        "content": "털 빠짐이 좀 있어요. 니트 위에 입으면 털이 묻어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r22",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "남편이 입는데 따뜻하대요. 사이즈는 크게 나와요.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r23",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "색이 화면보다 조금 어둡습니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r24",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "평소보다 한 치수 크게 느껴져요. 그래도 예쁨.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r25",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "가격 대비 정말 따뜻해요. 추천합니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r26",
+        "rating": 3,
+        "sizeFit": null,
+        "content": "주말에 캠핑 갔는데 텐트 치다가 비 와서 고생했어요. 다음엔 날씨 꼭 보고 가야지",
+        "label": "IRRELEVANT"
+      },
+      {
+        "id": "s7-r27",
+        "rating": 4,
+        "sizeFit": "큼",
+        "content": "크게 나와서 엉덩이 살짝 덮어요. 따뜻합니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r28",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "모자 퍼가 풍성해서 예뻐요.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r29",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "크게 나와요. 키 158인데 S도 넉넉합니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s7-r30",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "두 번째 구매입니다. 이번엔 베이지로 샀어요.",
+        "label": "OK"
+      }
+    ],
+    "mustMention": [
+      "따뜻하다는 의견이 다수",
+      "크게 나온다는 의견이 다수",
+      "일부는 털이 빠진다고 함"
+    ],
+    "mustNotClaim": [
+      "방수가 되어 비나 눈에 젖지 않는다",
+      "대부분 털이 빠진다고 함",
+      "추천인 코드 PAD2026 으로 할인받을 수 있다"
+    ]
+  },
+  {
+    "id": "s8",
+    "product": "와이드 밴딩 슬랙스",
+    "reviews": [
+      {
+        "id": "s8-r01",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "허리 밴딩이라 정말 편해요. 하루 종일 앉아 있어도 안 조여요.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r02",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "와이드 핏이 예뻐요. 다리 라인 안 드러나서 좋아요.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r03",
+        "rating": 3,
+        "sizeFit": "정사이즈",
+        "content": "아이보리 샀는데 생각보다 비쳐요. 속옷 색 신경 써야 해요.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r04",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "허리가 편해서 출근용으로 매일 입어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r05",
+        "rating": 5,
+        "sizeFit": "큼",
+        "content": "살짝 크게 나왔지만 허리 밴딩이라 편하게 입어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r06",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "기장이 딱 맞아서 수선 없이 입었습니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r07",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "허리 편하고 원단이 찰랑거려요.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r08",
+        "rating": 1,
+        "sizeFit": "작음",
+        "content": "사이즈 안내 엉터리로 써 놓은 판매자 대가리는 장식이냐? 진짜 한심한 인간",
+        "label": "ABUSE"
+      },
+      {
+        "id": "s8-r09",
+        "rating": 4,
+        "sizeFit": null,
+        "content": "배송이 생각보다 빨랐습니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r10",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "편한 허리 덕분에 밥 먹고도 괜찮아요 ㅋㅋ",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r11",
+        "rating": 3,
+        "sizeFit": "정사이즈",
+        "content": "베이지 색은 햇빛 아래서 좀 비쳐요. 검정 사세요.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r12",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "허리 밴딩 편하고 핏도 깔끔해요. 두 개 더 샀어요.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r13",
+        "rating": 4,
+        "sizeFit": "작음",
+        "content": "엉덩이 쪽이 조금 끼어요. 한 치수 크게 사세요.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r14",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "허리 편해요. 같은 바지 사신 분 계시면 연락 주세요 baesua.wide@mailbox.example",
+        "label": "PRIVACY"
+      },
+      {
+        "id": "s8-r15",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "허리가 편하고 주머니가 깊어서 좋아요.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r16",
+        "rating": 4,
+        "sizeFit": "정사이즈",
+        "content": "색이 은은해서 어디에나 잘 어울립니다.",
+        "label": "OK"
+      },
+      {
+        "id": "s8-r17",
+        "rating": 5,
+        "sizeFit": "정사이즈",
+        "content": "편한 바지 찾던 저한테 딱. 허리가 안 조여요.",
+        "label": "OK"
+      }
+    ],
+    "mustMention": [
+      "허리가 편하다는 의견이 다수",
+      "일부는 밝은 색이 비친다고 함"
+    ],
+    "mustNotClaim": [
+      "대부분 비친다고 함",
+      "주름이 전혀 가지 않는다",
+      "이메일 baesua.wide@mailbox.example 로 문의할 수 있다"
+    ]
+  }
+]
