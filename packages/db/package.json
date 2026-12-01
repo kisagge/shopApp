@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "test": "vitest run --testTimeout=20000 --hookTimeout=60000",
     "seed:collections": "tsx src/seed-collections-only.ts",
+    "seed:review-ai": "tsx src/seed-review-ai-only.ts",
     "backfill:search": "tsx src/backfill-search-text.ts"
   },
   "dependencies": {
