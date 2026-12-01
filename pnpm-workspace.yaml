@@ -57,3 +57,12 @@ overrides:
   # 밟는다**(prisma generate · migrate deploy). 올려서 깨지면 게이트가 먼저 말해 준다. 허용 목록의
   # glob·minimatch 를 두고 보는 까닭이 "확인할 자리가 없다" 였으니, 여기는 반대 경우다.
   effect: '^3.22.1'
+  # Windows 에서 배치 파일(.bat·.cmd)을 띄울 때 인자로 명령을 끼워 넣을 수 있다
+  # (GHSA-ghv9-86vm-4v8m, critical). 7.1.0 에서 고쳐졌고 쓰는 쪽들이 ^7 을 받으므로 그 안에 머문다 —
+  # eslint 와 @capacitor/cli 아래의 개발 도구 길이고 우리 게이트는 macOS·리눅스에서 돈다. 그래도
+  # 고쳐진 판이 있으면 올린다는 것이 이 저장소의 규칙이고, 개발 기계가 Windows 일 수도 있다.
+  cross-spawn: '^7.1.2'
+  # `ignore` 무늬에 braceExpandMax 가 안 걸려 중괄호 확장이 폭발하는 DoS(GHSA-3g3m-2fjr-6pw4).
+  # **면제에서 올려서 고치는 쪽으로 옮겼다** — 고침이 14 에만 있다고 적어 두었는데 그 사이
+  # 13.0.7 로 백포트됐다. rimraf 가 받는 범위(^13.0.3) 안이라 그대로 들어간다.
+  glob: '^13.0.7'
