@@ -107,6 +107,22 @@ describe('callStructured', () => {
     expect(log.mock.calls[0]![0].outcome).toBe('invalid');
   });
 
+  it('validate 가 null 이면 invalid 로 한 번만 기록한다', async () => {
+    const client = fakeClient(async () => reply());
+    const result = await callStructured(client, { ...call, validate: () => null }, log);
+
+    expect(result).toMatchObject({ ok: false, outcome: 'invalid' });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls[0]![0]).toMatchObject({ outcome: 'invalid', inputTokens: 120 });
+  });
+
+  it('validate 가 고친 값을 돌려준다', async () => {
+    const client = fakeClient(async () => reply());
+    const result = await callStructured(client, { ...call, validate: () => ({ label: 'OK' as const }) }, log);
+
+    expect(result).toMatchObject({ ok: true, value: { label: 'OK' } });
+  });
+
   it('SDK 가 던지면 error 로 돌려주고 기록한다', async () => {
     const client = fakeClient(async () => {
       throw new Anthropic.APIConnectionError({ message: '연결 끊김' });

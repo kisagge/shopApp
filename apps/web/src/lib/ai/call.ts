@@ -14,6 +14,11 @@ export interface StructuredCall<T> {
   readonly schema: z.ZodType<T>;
   readonly effort: 'low' | 'medium';
   readonly maxTokens: number;
+  /**
+   * 스키마 다음의 검증. null 이면 형식 오류(invalid)다. 기록하기 **전에** 판단해야
+   * 같은 호출이 ok 와 invalid 로 두 번 남지 않는다.
+   */
+  readonly validate?: (value: T) => T | null;
 }
 
 export type CallResult<T> =
@@ -95,5 +100,9 @@ export async function callStructured<T>(
   if (!parsed.success) {
     return finish({ ok: false, outcome: 'invalid', error: parsed.error.message });
   }
-  return finish({ ok: true, value: parsed.data, model });
+  const value = call.validate ? call.validate(parsed.data) : parsed.data;
+  if (value === null) {
+    return finish({ ok: false, outcome: 'invalid', error: '검증 규칙을 통과하지 못했다' });
+  }
+  return finish({ ok: true, value, model });
 }
