@@ -6,7 +6,8 @@ import { digestOne } from './digest';
 import { runPool } from './pool';
 import { DIGEST_PROMPT_VERSION } from './prompts';
 import {
-  DIGEST_INPUT_LIMITS, DIGEST_MIN_REVIEWS, isDigestStale, judgedLabel, pickDigestInput, type DigestState,
+  DIGEST_INPUT_LIMITS, DIGEST_MIN_REVIEWS, isDigestStale, isVerdictCurrent, judgedLabel, pickDigestInput,
+  type DigestState,
 } from './rules';
 
 export interface DigestReport {
@@ -108,10 +109,15 @@ async function isStale(digest: DigestState | null, reviewCount: number): Promise
 
 async function loadCandidates(productId: string) {
   const where = { productId, deletedAt: null, verdict: JUDGED_OK };
-  const select = { id: true, rating: true, sizeFit: true, content: true };
+  // 판정 때의 editedAt 을 함께 읽는다 — 컬럼끼리 비교라 DB 가 거를 수 없어 읽은 뒤 거른다
+  const select = {
+    id: true, rating: true, sizeFit: true, content: true, editedAt: true, verdict: { select: { reviewEditedAt: true } },
+  };
   const [recent, helpful] = await Promise.all([
     prisma.review.findMany({ where, select, orderBy: { createdAt: 'desc' }, take: DIGEST_INPUT_LIMITS.recent }),
     prisma.review.findMany({ where, select, orderBy: { helpfulCount: 'desc' }, take: DIGEST_INPUT_LIMITS.helpful }),
   ]);
-  return pickDigestInput(recent, helpful);
+  const current = (rows: typeof recent) => rows.filter((row) => row.verdict && isVerdictCurrent(row, row.verdict));
+  // pickDigestInput 이 넷만 골라 새로 만든다 — 판정 시각은 밖으로 나가지 않는다
+  return pickDigestInput(current(recent), current(helpful));
 }

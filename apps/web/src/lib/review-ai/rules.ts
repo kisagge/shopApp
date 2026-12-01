@@ -140,6 +140,16 @@ export interface DigestState {
 }
 
 /**
+ * 그 판정이 **지금 글**에 대한 것인가. OK 를 받은 뒤 글쓴이가 고쳤는데 아직 다시 판정되지
+ * 않았으면, 지금 글은 아무도 확인하지 않은 것이다 — 광고나 개인정보로 고쳤을 수 있다.
+ * 재판정은 밀릴 수 있다(한 번에 max 개, 시한). 그 사이 요약 재료로 들어가거나 근거 발췌로
+ * 보이면 안 된다.
+ */
+export function isVerdictCurrent(review: { readonly editedAt: Date | null }, verdict: { readonly reviewEditedAt: Date | null }): boolean {
+  return sameTime(review.editedAt, verdict.reviewEditedAt);
+}
+
+/**
  * 판정이 끝난 것만 라벨로 친다. 재판정에 실패하면 행에 예전 라벨이 남는데, 그 글은 지금
  * 내용으로는 아무도 확인하지 않았다. 요약 저장과 관리자 화면이 같은 기준을 쓴다.
  */

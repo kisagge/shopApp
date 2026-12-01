@@ -40,8 +40,11 @@ function fakeClient(reply: unknown, onCall?: () => Promise<void>) {
   return { client: { beta: { messages: { create: parse } } } as unknown as Anthropic, parse };
 }
 
+/** 후보 조회가 돌려주는 줄 — 판정 때의 editedAt 이 지금과 같다(고친 뒤 다시 판정됐다) */
 const candidates = (prefix: string, n: number) =>
-  Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}`, rating: 4, sizeFit: null, content: `본문 ${i}` }));
+  Array.from({ length: n }, (_, i) => ({
+    id: `${prefix}${i}`, rating: 4, sizeFit: null, content: `본문 ${i}`, editedAt: null, verdict: { reviewEditedAt: null },
+  }));
 
 /** 후보 조회(select 에 content 가 있다)와 입력 상태 조회(deletedAt 을 고른다)를 가른다 */
 function routeReviews(opts: { recent?: unknown[]; helpful?: unknown[]; inputs?: unknown[] }) {
@@ -107,7 +110,34 @@ describe('refreshDigests', () => {
     expect(candidateQuery.where).toEqual({
       productId: 'p1', deletedAt: null, verdict: { is: { status: 'judged', label: 'OK' } },
     });
-    expect(Object.keys(candidateQuery.select).sort()).toEqual(['content', 'id', 'rating', 'sizeFit']);
+    // 판정이 지금 글에 대한 것인지 보려고 editedAt 두 개를 더 읽는다. 이름·체형은 읽지 않는다
+    expect(Object.keys(candidateQuery.select).sort()).toEqual(['content', 'editedAt', 'id', 'rating', 'sizeFit', 'verdict']);
+  });
+
+  it('OK 를 받은 뒤 고쳐서 아직 다시 판정되지 않은 리뷰는 재료에서 뺀다', async () => {
+    db.product.findMany.mockResolvedValue([product('p1')]);
+    const rows = candidates('r', 6);
+    // r0 은 판정 뒤에 고쳤다 — 지금 글은 아무도 확인하지 않았다
+    rows[0] = { ...rows[0]!, editedAt: new Date('2026-11-20T00:00:00Z') as never, content: '광고로 고친 글 SALE50' };
+    routeReviews({ recent: rows });
+    const { client, parse } = fakeClient((ids: string[]) => goodBody(ids.slice(0, 1)));
+    await refreshDigests({ client, max: 5, deadline: future() });
+
+    const sent: string = parse.mock.calls[0]![0].messages[0].content;
+    expect(sent).not.toContain('r0');
+    expect(sent).not.toContain('SALE50');
+    expect(sent).toContain('r1');
+    expect(db.reviewDigest.upsert.mock.calls[0]![0].create.inputReviewIds).not.toContain('r0');
+  });
+
+  it('보내는 리뷰에는 넷만 실린다 — 판정 시각은 거르는 데만 쓴다', async () => {
+    db.product.findMany.mockResolvedValue([product('p1')]);
+    routeReviews({ recent: candidates('r', 5) });
+    const { client, parse } = fakeClient((ids: string[]) => goodBody(ids.slice(0, 1)));
+    await refreshDigests({ client, max: 5, deadline: future() });
+
+    const sent: string = parse.mock.calls[0]![0].messages[0].content;
+    expect(sent).not.toMatch(/editedAt|reviewEditedAt|verdict/);
   });
 
   it('최근 60 · 도움순 40 을 읽는다', async () => {

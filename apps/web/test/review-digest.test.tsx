@@ -31,7 +31,9 @@ const kosection = {
 const emptySection = { pros: [], cons: [], size: [] };
 const stored = { body: { ko: kosection, en: emptySection, ja: kosection }, generatedAt };
 
-const reviewRow = (id: string) => ({ id, rating: 4, content: `본문 ${id}` });
+/** 근거 조회가 돌려주는 줄 — 판정 때의 editedAt 이 지금과 같다 */
+const reviewRow = (id: string) => ({ id, rating: 4, content: `본문 ${id}`, editedAt: null, verdict: { reviewEditedAt: null } });
+const excerpt = (id: string) => ({ id, rating: 4, content: `본문 ${id}` });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -67,6 +69,17 @@ describe('getVisibleDigest', () => {
     });
   });
 
+  it('OK 를 받은 뒤 고쳐서 아직 다시 판정되지 않은 근거는 빠진다', async () => {
+    db.review.findMany.mockResolvedValue([
+      reviewRow('a'),
+      { ...reviewRow('c'), editedAt: new Date('2026-11-29T00:00:00Z'), content: '광고로 고친 글' },
+    ]);
+    const digest = await getVisibleDigest('p1', 'ko');
+
+    expect(digest!.section.cons).toEqual([]);
+    expect(digest!.excerpts['c']).toBeUndefined();
+  });
+
   it('근거 리뷰가 전부 지워졌거나 의심 판정이면 null', async () => {
     db.review.findMany.mockResolvedValue([]);
     expect(await getVisibleDigest('p1', 'ko')).toBeNull();
@@ -98,7 +111,7 @@ describe('getVisibleDigest', () => {
 describe('ReviewDigestView', () => {
   const digest = {
     section: kosection,
-    excerpts: { a: reviewRow('a'), b: reviewRow('b'), c: reviewRow('c') },
+    excerpts: { a: excerpt('a'), b: excerpt('b'), c: excerpt('c') },
     generatedAt,
   };
 

@@ -1,7 +1,7 @@
 import 'server-only';
 import { prisma } from '@shop/db';
 import { isAiConfigured } from '~/lib/ai/client';
-import { filterSectionForDisplay } from '~/lib/review-ai/rules';
+import { filterSectionForDisplay, isVerdictCurrent } from '~/lib/review-ai/rules';
 import { digestOutputSchema, type DigestLocale, type DigestSection } from '~/lib/review-ai/schema';
 
 export interface DigestExcerpt {
@@ -43,15 +43,17 @@ export async function getVisibleDigest(productId: string, locale: DigestLocale):
 
   const reviews = await prisma.review.findMany({
     where: { id: { in: ids }, productId, deletedAt: null, verdict: { is: { status: 'judged', label: 'OK' } } },
-    select: { id: true, rating: true, content: true },
+    select: { id: true, rating: true, content: true, editedAt: true, verdict: { select: { reviewEditedAt: true } } },
   });
+  // OK 를 받은 뒤 고쳐서 아직 다시 판정되지 않은 글은 근거로 보이지 않는다
+  const shown = reviews.filter((review) => review.verdict && isVerdictCurrent(review, review.verdict));
 
-  const visible = filterSectionForDisplay(section, new Set(reviews.map((review) => review.id)));
+  const visible = filterSectionForDisplay(section, new Set(shown.map((review) => review.id)));
   if (!visible) return null;
 
   return {
     section: visible,
-    excerpts: Object.fromEntries(reviews.map((review) => [review.id, review])),
+    excerpts: Object.fromEntries(shown.map((r) => [r.id, { id: r.id, rating: r.rating, content: r.content }])),
     generatedAt: stored.generatedAt,
   };
 }
