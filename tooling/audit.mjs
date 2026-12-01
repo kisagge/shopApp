@@ -11,11 +11,13 @@
  *   1. 아는 권고는 **이유와 함께** 허용 목록에 둔다 (tooling/audit-allow.json)
  *   2. 목록에 없는 권고가 뜨면 진다  ← 이게 이 검사의 전부다
  *   3. 목록에 있는데 더 이상 안 뜨면 진다 (낡은 면제를 남기지 않는다)
+ *   4. 목록에 있는데 **같은 큰 판 안에 고침이 와 있으면** 진다 (audit-fixable)
  *
  * 요청 제한·매대 조건 가드와 같은 모양이다. 빼는 것은 되지만 **왜 빼는지를
  * 적어야** 하고, 빼 둔 이유가 유효한지는 검사가 계속 확인한다.
  */
 import { execFile } from 'node:child_process';
+import { fixableWithinMajor } from './audit-fixable.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -61,7 +63,7 @@ function allowed() {
 
 const [report, allow] = [await audit(), allowed()];
 
-/** @type {Map<string, { module: string; severity: string; title: string; url: string }>} */
+/** @type {Map<string, { module: string; severity: string; title: string; url: string; fixable: string | null }>} */
 const found = new Map();
 for (const a of Object.values(report.advisories ?? {})) {
   if (!MIN_SEVERITY.includes(a.severity)) continue;
@@ -70,6 +72,11 @@ for (const a of Object.values(report.advisories ?? {})) {
     severity: a.severity,
     title: a.title,
     url: a.url,
+    // 지금 깔린 판에서 같은 큰 판으로 올리면 벗어나는가
+    fixable: fixableWithinMajor(
+      a.patched_versions,
+      (a.findings ?? []).map((f) => f.version),
+    ),
   });
 }
 
@@ -85,12 +92,26 @@ if (fresh.length > 0) {
   console.error('고칠 수 있으면 올리고, 둘 이유가 있으면 tooling/audit-allow.json 에 이유와 함께 적는다.\n');
 }
 
+/*
+ * **면제해 뒀는데 그 사이 고쳐진 것.** 권고는 계속 뜨니 "낡은 면제" 로는 안 걸린다 —
+ * 그래서 따로 본다. glob 이 그랬다(헤더에 적어 두었다).
+ */
+const fixable = [...found].filter(([id, a]) => allow.has(id) && a.fixable !== null);
+
+if (fixable.length > 0) {
+  console.error(`\n면제했는데 고칠 수 있게 된 것 ${fixable.length}건 — 적어 둔 까닭이 낡았다.\n`);
+  for (const [id, a] of fixable) {
+    console.error(`  ${a.module.padEnd(16)} ${id}  ${a.fixable} 이상으로 올리면 벗어난다`);
+  }
+  console.error('\n같은 큰 판 안의 고침이라 받는 쪽의 범위에 든다 — pnpm-workspace 의 overrides 에 적고 면제를 지운다.\n');
+}
+
 if (stale.length > 0) {
   console.error(`\n낡은 면제 ${stale.length}건 — 더 이상 뜨지 않는다. 지운다.\n`);
   for (const id of stale) console.error(`  ${id}  (${allow.get(id)})`);
   console.error('');
 }
 
-if (fresh.length > 0 || stale.length > 0) process.exit(1);
+if (fresh.length > 0 || stale.length > 0 || fixable.length > 0) process.exit(1);
 
 console.log(`의존성 권고 ${found.size}건, 전부 이유가 적힌 것입니다.`);
