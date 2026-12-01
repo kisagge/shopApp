@@ -23,6 +23,7 @@ const PAGES: readonly (readonly [string, string])[] = [
   ['쿠폰', '/admin/coupons'],
   ['리뷰', '/admin/reviews'],
   ['상품 신고', '/admin/product-reports'],
+  ['AI 검수', '/admin/review-ai'],
   ['문의', '/admin/inquiries'],
   ['공지·FAQ', '/admin/support'],
   ['약관·방침', '/admin/policies'],

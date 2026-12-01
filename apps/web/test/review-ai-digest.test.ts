@@ -23,7 +23,8 @@ const { DIGEST_PROMPT_VERSION } = await import('~/lib/review-ai/prompts');
 const section = (ids: string[]) => ({ pros: [{ text: '좋다', reviewIds: ids }], cons: [], size: [] });
 const goodBody = (ids: string[]) => ({ ko: section(ids), en: section(ids), ja: section(ids) });
 
-function fakeClient(reply: unknown | 'refusal', onCall?: () => Promise<void>) {
+/** reply 가 'refusal' 이면 거절한다 */
+function fakeClient(reply: unknown, onCall?: () => Promise<void>) {
   const parse = vi.fn(async (params: any) => {
     await onCall?.();
     if (reply === 'refusal') {

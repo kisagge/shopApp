@@ -840,6 +840,7 @@ export const en: Dictionary = {
   // The message slot holds a key. The code that throws (lib/core) doesn't know the request's
   // language — batches and webhooks call the same functions — so the server translates when it
   // builds the response (localize in api/respond). Admin-only wording stays Korean and is not here.
+  'err.ai.notConfigured': 'The AI key (ANTHROPIC_API_KEY) is not set, so this cannot run.',
   'err.order.notFound': "We couldn't find that order.",
   'err.order.alreadyProcessed': 'This order has already been handled.',
   'err.order.paymentNotFound': 'There is no payment on this order.',

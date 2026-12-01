@@ -102,7 +102,7 @@ for (const m of mutations) {
   }
 
   restore = () => writeFileSync(path, original);
-  let value: number | null = null;
+  let value: number | null;
   try {
     writeFileSync(path, mutated);
     const { scores } = await runEval(client, [PART_OF[m.metric]]);

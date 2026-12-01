@@ -41,7 +41,7 @@ describe('pickDigestInput', () => {
 
   it('이름·체형을 섞어 넣어도 키는 id·rating·sizeFit·content 뿐', () => {
     const leaky = candidate('r1', { height: 170, weight: 60, userName: '김서연' });
-    const [picked] = pickDigestInput([leaky as never], []);
+    const [picked] = pickDigestInput([leaky], []);
     expect(Object.keys(picked!).sort()).toEqual(['content', 'id', 'rating', 'sizeFit']);
   });
 

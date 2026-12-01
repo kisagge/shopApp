@@ -23,13 +23,16 @@ export function getAnthropic(): Anthropic | null {
   return new Anthropic({ apiKey });
 }
 
-/** 키가 없어 AI 일을 할 수 없다. `cronRoute` 가 상태와 코드를 그대로 실어 돌려보낸다 */
+/**
+ * 키가 없어 AI 일을 할 수 없다. 다른 도메인 오류처럼 `code`·`status`·사전 열쇠 `message` 를
+ * 가진다 — 창구는 `apiError` 로, 배치는 `cronRoute` 가 상태와 코드를 그대로 실어 돌려보낸다.
+ */
 export class AiNotConfiguredError extends Error {
   readonly status = 503;
   readonly code = 'AI_NOT_CONFIGURED';
 
   constructor() {
-    super('ANTHROPIC_API_KEY 가 설정되지 않아 AI 작업을 실행할 수 없습니다.');
+    super('err.ai.notConfigured');
     this.name = 'AiNotConfiguredError';
   }
 }

@@ -136,7 +136,11 @@ describe('관리자 실행 창구', () => {
     vi.stubEnv('ANTHROPIC_API_KEY', '');
     const res = await POST(post());
     expect(res.status).toBe(503);
-    expect((await res.json()).code).toBe('AI_NOT_CONFIGURED');
+    // 문구는 사전 열쇠가 아니라 이 요청의 말로 나간다
+    expect(await res.json()).toEqual({
+      code: 'AI_NOT_CONFIGURED',
+      message: 'AI 키(ANTHROPIC_API_KEY)가 설정되지 않아 실행할 수 없습니다.',
+    });
   });
 
   it('productId 가 문자열이 아니면 400', async () => {

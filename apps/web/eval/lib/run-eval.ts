@@ -80,7 +80,10 @@ const NO_DEADLINE = Number.MAX_SAFE_INTEGER;
 
 export async function runEval(client: Anthropic, parts: readonly EvalPart[] = ALL_PARTS): Promise<EvalRun> {
   const entries: AiCallLogEntry[] = [];
-  const log = async (entry: AiCallLogEntry) => { entries.push(entry); };
+  const log = (entry: AiCallLogEntry): Promise<void> => {
+    entries.push(entry);
+    return Promise.resolve();
+  };
   const scores: { -readonly [K in keyof EvalScores]: EvalScores[K] } = {};
   const answers: { -readonly [K in keyof EvalRun['answers']]: EvalRun['answers'][K] } = {
     moderation: {}, digests: {}, calibration: [],

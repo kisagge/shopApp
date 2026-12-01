@@ -835,6 +835,7 @@ export const ja: Dictionary = {
   // 文言の代わりに辞書キーを入れる。エラーを投げる側(lib・core)はリクエストの言語を知らない
   // ——バッチもWebhookも同じ関数を呼ぶ。翻訳はレスポンスを作るサーバーが行う(api/respond の localize)。
   // 運営画面だけの文言は韓国語のままとし、ここには置かない。
+  'err.ai.notConfigured': 'AIキー（ANTHROPIC_API_KEY）が設定されていないため実行できません。',
   'err.order.notFound': 'ご注文が見つかりません。',
   'err.order.alreadyProcessed': 'すでに処理されたご注文です。',
   'err.order.paymentNotFound': 'お支払い情報がありません。',

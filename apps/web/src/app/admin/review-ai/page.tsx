@@ -146,17 +146,17 @@ export default async function AdminReviewAiPage({
               <caption className="sr-only">판정에 실패한 리뷰 — 세 번 실패하면 프롬프트가 바뀔 때까지 쉰다</caption>
               <thead>
                 <tr className="border-b border-[var(--border)] text-[var(--fg-secondary)]">
-                  <th scope="col" className="py-2 font-medium">상품</th>
-                  <th scope="col" className="py-2 font-medium">시도</th>
-                  <th scope="col" className="py-2 font-medium">마지막 오류</th>
+                  <th scope="col" className="px-3 py-2 text-left font-medium">상품</th>
+                  <th scope="col" className="px-3 py-2 text-left font-medium">시도</th>
+                  <th scope="col" className="px-3 py-2 text-left font-medium">마지막 오류</th>
                 </tr>
               </thead>
               <tbody>
                 {failed.map((row) => (
                   <tr key={row.reviewId} className="border-b border-[var(--border)]">
-                    <td className="py-2">{row.productName}</td>
-                    <td className="py-2">{row.attempts}회</td>
-                    <td className="py-2 text-[var(--fg-secondary)]">{row.lastError}</td>
+                    <td className="px-3 py-2">{row.productName}</td>
+                    <td className="px-3 py-2">{row.attempts}회</td>
+                    <td className="px-3 py-2 text-[var(--fg-secondary)]">{row.lastError}</td>
                   </tr>
                 ))}
               </tbody>
