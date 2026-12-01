@@ -1,5 +1,5 @@
 import 'server-only';
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import type { z } from 'zod';
 import { AI_MODEL } from './client';
@@ -19,6 +19,12 @@ export interface StructuredCall<T> {
    * 같은 호출이 ok 와 invalid 로 두 번 남지 않는다.
    */
   readonly validate?: (value: T) => T | null;
+  /**
+   * 이 시각(ms)까지 끝내야 한다. 주면 남은 시간에 여유를 더해 호출을 끊고 다시 시도하지 않는다 —
+   * SDK 기본은 10분·재시도 2회라, 시한 직전에 시작한 호출이 함수의 maxDuration 을 넘기면 Vercel 이
+   * 함수를 죽여 감사 기록과 응답이 사라진다. 없으면(eval) SDK 기본값을 쓴다.
+   */
+  readonly deadline?: number;
 }
 
 export type CallResult<T> =
@@ -28,14 +34,19 @@ export type CallResult<T> =
 /** 거절되면 서버가 다른 모델로 이어 준다. 베타 기능이라 베타 경로로 부른다 */
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
+/** 시한 뒤에 하던 호출을 마칠 여유. 크론 예산 45초 + 10초가 maxDuration 60초 안에 든다 */
+export const CALL_GRACE_MS = 10_000;
+
 /**
  * 구조화 출력으로 한 번 부른다. **실패를 던지지 않고 결과로 돌려준다.**
  *
  * 판정 한 묶음에서 하나가 넘어져도 나머지는 계속 돌아야 한다. 그래서 거절·잘림·형식 오류·
  * SDK 오류를 모두 값으로 바꾸고, 바꾼 사실을 `log` 로 남긴다.
  *
- * **모델 출력을 믿지 않는다.** SDK 가 스키마로 파싱해 주지만 한 번 더 zod 로 검증한다 —
- * 잘린 응답이나 파서의 관대함이 값을 반쯤 채워 넘기는 일을 여기서 끊는다.
+ * **parse 가 아니라 create 로 받고 직접 읽는다.** SDK 의 parse 는 잘린 JSON 에서 던지는데, 그러면
+ * stop_reason 을 볼 기회도 사용량을 읽을 기회도 없이 '형식 오류, 토큰 0' 으로 남는다. 잘림은 출력
+ * 한도의 문제이고 형식 오류와 고치는 법이 다르다. 그래서 stop_reason 을 **먼저** 보고, 텍스트를
+ * 직접 JSON 으로 읽어 zod 로 검증한다.
  *
  * `log` 를 받는 이유: 운영은 DB 에 남기고 eval 은 결과 파일에 모은다. 같은 함수가 둘 다를
  * 섬겨야 eval 이 운영 경로를 그대로 잰다.
@@ -70,7 +81,10 @@ export async function callStructured<T>(
 
   let response;
   try {
-    response = await client.beta.messages.parse({
+    const options = call.deadline === undefined
+      ? undefined
+      : { timeout: Math.max(call.deadline - Date.now(), 0) + CALL_GRACE_MS, maxRetries: 0 };
+    response = await client.beta.messages.create({
       model: AI_MODEL,
       max_tokens: call.maxTokens,
       betas: [FALLBACK_BETA],
@@ -78,11 +92,10 @@ export async function callStructured<T>(
       system: call.system,
       messages: [{ role: 'user', content: call.user }],
       output_config: { effort: call.effort, format: betaZodOutputFormat(call.schema) },
-    });
+    }, options);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    // SDK 의 API 오류(연결 포함)는 error, 응답을 파싱하다 넘어진 것은 형식 오류다
-    return finish({ ok: false, outcome: error instanceof Anthropic.APIError ? 'error' : 'invalid', error: message });
+    // 시간 초과·연결·API 오류 모두 여기 — 응답을 받지 못한 것이다
+    return finish({ ok: false, outcome: 'error', error: error instanceof Error ? error.message : String(error) });
   }
 
   model = response.model;
@@ -96,7 +109,14 @@ export async function callStructured<T>(
     return finish({ ok: false, outcome: 'max_tokens', error: '출력이 max_tokens 에서 잘렸다' });
   }
 
-  const parsed = call.schema.safeParse(response.parsed_output);
+  const text = response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('');
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return finish({ ok: false, outcome: 'invalid', error: 'JSON 이 아니다' });
+  }
+  const parsed = call.schema.safeParse(json);
   if (!parsed.success) {
     return finish({ ok: false, outcome: 'invalid', error: parsed.error.message });
   }

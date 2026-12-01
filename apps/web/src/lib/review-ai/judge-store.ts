@@ -55,7 +55,7 @@ export async function judgePending(opts: {
   const { deferred } = await runPool(targets, opts.concurrency ?? 4, opts.deadline, async (review) => {
     const prior = review.verdict as VerdictState | null;
     try {
-      const result = await judgeOne(opts.client, review, recordAiCall);
+      const result = await judgeOne(opts.client, review, recordAiCall, { deadline: opts.deadline });
       if (result.ok) {
         const data = {
           status: 'judged',

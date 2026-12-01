@@ -25,16 +25,19 @@ const goodBody = (ids: string[]) => ({ ko: section(ids), en: section(ids), ja: s
 
 /** reply 가 'refusal' 이면 거절한다 */
 function fakeClient(reply: unknown, onCall?: () => Promise<void>) {
-  const parse = vi.fn(async (params: any) => {
+  const parse = vi.fn(async (params: any, _options?: any) => {
     await onCall?.();
     if (reply === 'refusal') {
-      return { model: 'claude-opus-5-5', stop_reason: 'refusal', parsed_output: null, usage: { input_tokens: 1, output_tokens: 0 } };
+      return { model: 'claude-opus-5-5', stop_reason: 'refusal', content: [], usage: { input_tokens: 1, output_tokens: 0 } };
     }
     const ids = [...params.messages[0].content.matchAll(/<review id="([^"]+)"/g)].map((m: RegExpMatchArray) => m[1]!);
     const body = typeof reply === 'function' ? (reply as (ids: string[]) => unknown)(ids) : reply;
-    return { model: 'claude-opus-5-5', stop_reason: 'end_turn', parsed_output: body, usage: { input_tokens: 100, output_tokens: 50 } };
+    return {
+      model: 'claude-opus-5-5', stop_reason: 'end_turn',
+      content: [{ type: 'text', text: JSON.stringify(body) }], usage: { input_tokens: 100, output_tokens: 50 },
+    };
   });
-  return { client: { beta: { messages: { parse } } } as unknown as Anthropic, parse };
+  return { client: { beta: { messages: { create: parse } } } as unknown as Anthropic, parse };
 }
 
 const candidates = (prefix: string, n: number) =>
@@ -71,6 +74,7 @@ describe('digestOne', () => {
     expect(result).toMatchObject({ ok: true, droppedIds: 3, totalIds: 6 });
     if (result.ok) expect(result.body.ko.pros[0]!.reviewIds).toEqual(['r0']);
     expect(parse.mock.calls[0]![0].output_config.effort).toBe('medium');
+    expect(parse.mock.calls[0]![0].max_tokens).toBe(16000);
   });
 });
 
@@ -212,6 +216,15 @@ describe('refreshDigests', () => {
 
     expect(parse).toHaveBeenCalledTimes(4);
     expect(peak).toBe(2);
+  });
+
+  it('시한을 호출까지 넘긴다', async () => {
+    db.product.findMany.mockResolvedValue([product('p1')]);
+    routeReviews({ recent: candidates('r', 5) });
+    const { client, parse } = fakeClient((ids: string[]) => goodBody(ids.slice(0, 1)));
+    await refreshDigests({ client, max: 5, deadline: Date.now() + 5_000 });
+
+    expect(parse.mock.calls[0]![1]).toMatchObject({ maxRetries: 0 });
   });
 
   it('시간이 다 됐으면 부르지 않고 미룬다', async () => {

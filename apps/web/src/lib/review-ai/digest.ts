@@ -28,6 +28,7 @@ export async function digestOne(
   productId: string,
   reviews: readonly DigestCandidate[],
   log: (entry: AiCallLogEntry) => Promise<void>,
+  opts: { readonly deadline?: number } = {},
 ): Promise<DigestResult> {
   const inputIds = new Set(reviews.map((review) => review.id));
   let counts = { droppedIds: 0, totalIds: 0 };
@@ -40,13 +41,15 @@ export async function digestOne(
     user: buildDigestUser(reviews),
     schema: digestOutputSchema,
     effort: 'medium',
-    maxTokens: 8000,
+    // 세 언어 × 세 묶음에 생각 토큰까지 — 잘리면 그날 요약이 없다
+    maxTokens: 16000,
     validate: (body) => {
       const checked = validateDigest(body, inputIds);
       if (!checked) return null;
       counts = { droppedIds: checked.droppedIds, totalIds: checked.totalIds };
       return checked.body;
     },
+    ...opts,
   }, log);
 
   return result.ok ? { ok: true, body: result.value, model: result.model, ...counts } : result;

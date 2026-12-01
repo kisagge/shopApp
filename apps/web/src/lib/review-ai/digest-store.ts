@@ -60,7 +60,7 @@ export async function refreshDigests(opts: {
     const reviews = await loadCandidates(product.id);
     if (reviews.length < DIGEST_MIN_REVIEWS) return;
 
-    const result = await digestOne(opts.client, product.id, reviews, recordAiCall);
+    const result = await digestOne(opts.client, product.id, reviews, recordAiCall, { deadline: opts.deadline });
     const now = new Date();
     if (!result.ok) {
       failed += 1;

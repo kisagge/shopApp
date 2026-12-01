@@ -27,19 +27,25 @@ const call = {
   maxTokens: 512,
 };
 
-function fakeClient(parse: (...a: any[]) => any) {
-  return { beta: { messages: { parse: vi.fn(parse) } } } as unknown as Anthropic & {
-    beta: { messages: { parse: ReturnType<typeof vi.fn> } };
+/**
+ * SDK 의 create 가 실제로 돌려주는 모양 — 구조화 출력은 텍스트 블록 하나에 JSON 으로 온다.
+ * 잘리면 JSON 이 반쯤이다. 예전 검사는 parse 의 parsed_output 을 흉내 냈는데, 실제 parse 는
+ * 잘린 JSON 에서 던져서 그 흉내가 일어나지 않는 모양을 지키고 있었다.
+ */
+function fakeClient(create: (...a: any[]) => any) {
+  return { beta: { messages: { create: vi.fn(create) } } } as unknown as Anthropic & {
+    beta: { messages: { create: ReturnType<typeof vi.fn> } };
   };
 }
 
-function reply(over: Record<string, unknown> = {}) {
+function reply(over: { text?: string; output?: unknown } & Record<string, unknown> = {}) {
+  const { text, output, ...rest } = over;
   return {
     model: 'claude-opus-5-5',
     stop_reason: 'end_turn',
-    parsed_output: { label: 'SPAM' },
+    content: [{ type: 'text', text: text ?? JSON.stringify(output ?? { label: 'SPAM' }) }],
     usage: { input_tokens: 120, output_tokens: 30 },
-    ...over,
+    ...rest,
   };
 }
 
@@ -59,7 +65,7 @@ describe('callStructured', () => {
     const client = fakeClient(async () => reply());
     await callStructured(client, call, log);
 
-    const sent = client.beta.messages.parse.mock.calls[0]![0];
+    const sent = client.beta.messages.create.mock.calls[0]![0];
     expect(sent.model).toBe('claude-opus-5-5');
     expect(sent.output_config.effort).toBe('low');
     expect(sent.fallbacks).toBe('default');
@@ -67,6 +73,7 @@ describe('callStructured', () => {
     expect(sent.max_tokens).toBe(512);
     expect(sent.system).toBe('시스템');
     expect(sent.messages).toEqual([{ role: 'user', content: '사용자' }]);
+    expect(sent.output_config.format.type).toBe('json_schema');
   });
 
   it('성공: 값과 response.model 을 돌려주고 ok 로 기록한다', async () => {
@@ -84,23 +91,53 @@ describe('callStructured', () => {
   });
 
   it('refusal 이면 ok:false, outcome refusal', async () => {
-    const client = fakeClient(async () => reply({ stop_reason: 'refusal', parsed_output: null }));
+    const client = fakeClient(async () => reply({ stop_reason: 'refusal', content: [] }));
     const result = await callStructured(client, call, log);
 
     expect(result).toMatchObject({ ok: false, outcome: 'refusal' });
     expect(log.mock.calls[0]![0].outcome).toBe('refusal');
   });
 
-  it('max_tokens 면 ok:false, outcome max_tokens', async () => {
-    const client = fakeClient(async () => reply({ stop_reason: 'max_tokens' }));
+  it('잘리면 JSON 이 반쯤이어도 max_tokens 로, 쓴 토큰과 함께 기록한다', async () => {
+    const client = fakeClient(async () => reply({ stop_reason: 'max_tokens', text: '{"label": "SP', usage: { input_tokens: 900, output_tokens: 512 } }));
     const result = await callStructured(client, call, log);
 
     expect(result).toMatchObject({ ok: false, outcome: 'max_tokens' });
-    expect(log.mock.calls[0]![0].outcome).toBe('max_tokens');
+    expect(log.mock.calls[0]![0]).toMatchObject({ outcome: 'max_tokens', inputTokens: 900, outputTokens: 512 });
+  });
+
+  it('JSON 이 아니면 invalid 로, 쓴 토큰과 함께 기록한다', async () => {
+    const client = fakeClient(async () => reply({ text: '분류: SPAM' }));
+    const result = await callStructured(client, call, log);
+
+    expect(result).toMatchObject({ ok: false, outcome: 'invalid' });
+    expect(log.mock.calls[0]![0]).toMatchObject({ outcome: 'invalid', inputTokens: 120 });
+  });
+
+  it('시한을 주면 남은 시간에 여유를 더해 끊고, 다시 시도하지 않는다', async () => {
+    const client = fakeClient(async () => reply());
+    await callStructured(client, { ...call, deadline: Date.now() + 5_000 }, log);
+
+    const options = client.beta.messages.create.mock.calls[0]![1];
+    expect(options.maxRetries).toBe(0);
+    expect(options.timeout).toBeGreaterThan(14_000);
+    expect(options.timeout).toBeLessThanOrEqual(15_000);
+  });
+
+  it('시한이 지났어도 여유만큼은 준다 — 음수 시한으로 부르지 않는다', async () => {
+    const client = fakeClient(async () => reply());
+    await callStructured(client, { ...call, deadline: Date.now() - 60_000 }, log);
+    expect(client.beta.messages.create.mock.calls[0]![1].timeout).toBe(10_000);
+  });
+
+  it('시한이 없으면 SDK 기본값을 쓴다', async () => {
+    const client = fakeClient(async () => reply());
+    await callStructured(client, call, log);
+    expect(client.beta.messages.create.mock.calls[0]![1]).toBeUndefined();
   });
 
   it('스키마에 안 맞으면 invalid', async () => {
-    const client = fakeClient(async () => reply({ parsed_output: { label: 'MAYBE' } }));
+    const client = fakeClient(async () => reply({ output: { label: 'MAYBE' } }));
     const result = await callStructured(client, call, log);
 
     expect(result).toMatchObject({ ok: false, outcome: 'invalid' });

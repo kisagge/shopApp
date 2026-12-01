@@ -24,17 +24,20 @@ type Reply = { label: string; evidence: string; reason: string } | 'refusal' | '
 
 /** 리뷰 id → 응답. 요청 본문의 id 로 고른다 */
 function fakeClient(replies: Record<string, Reply>, onCall?: () => Promise<void>) {
-  const parse = vi.fn(async (params: any) => {
+  const create = vi.fn(async (params: any, _options?: any) => {
     const id = /<review id="([^"]+)"/.exec(params.messages[0].content)![1]!;
     await onCall?.();
     const reply = replies[id]!;
     if (reply === 'throw') throw new Error('터졌다');
     if (reply === 'refusal') {
-      return { model: 'claude-opus-5-5', stop_reason: 'refusal', parsed_output: null, usage: { input_tokens: 1, output_tokens: 0 } };
+      return { model: 'claude-opus-5-5', stop_reason: 'refusal', content: [], usage: { input_tokens: 1, output_tokens: 0 } };
     }
-    return { model: 'claude-opus-5-5', stop_reason: 'end_turn', parsed_output: reply, usage: { input_tokens: 10, output_tokens: 5 } };
+    return {
+      model: 'claude-opus-5-5', stop_reason: 'end_turn',
+      content: [{ type: 'text', text: JSON.stringify(reply) }], usage: { input_tokens: 10, output_tokens: 5 },
+    };
   });
-  return { client: { beta: { messages: { parse } } } as unknown as Anthropic, parse };
+  return { client: { beta: { messages: { create } } } as unknown as Anthropic, parse: create };
 }
 
 function row(id: string, content: string, verdict: Record<string, unknown> | null = null) {
@@ -80,6 +83,8 @@ describe('judgeOne', () => {
 
     expect(result).toMatchObject({ ok: true, verdict: { label: 'SPAM', evidence: 'SALE50' } });
     expect(parse.mock.calls[0]![0].output_config.effort).toBe('low');
+    // 생각이 늘 켜져 있고 그 토큰도 한도에 든다 — 낮으면 판정이 잘려 세 번 실패로 쉰다
+    expect(parse.mock.calls[0]![0].max_tokens).toBe(4096);
   });
 });
 
@@ -168,6 +173,15 @@ describe('judgePending', () => {
 
     expect(parse).not.toHaveBeenCalled();
     expect(report).toEqual({ judged: 0, failed: 0, deferred: 2 });
+  });
+
+  it('시한을 호출까지 넘긴다 — 하던 호출도 시한 뒤 여유 안에서 끊긴다', async () => {
+    db.review.findMany.mockResolvedValue([row('rv1', '좋아요')]);
+    const { client, parse } = fakeClient({ rv1: ok });
+    await judgePending({ client, max: 10, deadline: Date.now() + 5_000 });
+
+    expect(parse.mock.calls[0]![1]).toMatchObject({ maxRetries: 0 });
+    expect(parse.mock.calls[0]![1].timeout).toBeLessThanOrEqual(15_000);
   });
 
   it('max 개만 한다', async () => {

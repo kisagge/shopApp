@@ -20,6 +20,7 @@ export async function judgeOne(
   client: Anthropic,
   review: { readonly id: string; readonly content: string },
   log: (entry: AiCallLogEntry) => Promise<void>,
+  opts: { readonly deadline?: number } = {},
 ): Promise<JudgeResult> {
   const result = await callStructured(client, {
     kind: 'verdict',
@@ -29,8 +30,10 @@ export async function judgeOne(
     user: buildVerdictUser({ id: review.id, content: review.content }),
     schema: verdictOutputSchema,
     effort: 'low',
-    maxTokens: 1024,
+    // 생각이 늘 켜져 있고 그 토큰도 한도에 든다 — 낮게 잡으면 판정이 잘려 세 번 실패로 쉰다
+    maxTokens: 4096,
     validate: (out) => validateVerdict(out, review.content),
+    ...opts,
   }, log);
 
   return result.ok ? { ok: true, verdict: result.value, model: result.model } : result;
