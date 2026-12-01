@@ -1,0 +1,9 @@
+[
+  {
+    "name": "요약 입력을 셋으로 줄인다",
+    "file": "src/lib/review-ai/rules.ts",
+    "from": "export const DIGEST_INPUT_LIMITS = { recent: 60, helpful: 40, max: 100 } as const;",
+    "to": "export const DIGEST_INPUT_LIMITS = { recent: 3, helpful: 0, max: 3 } as const;",
+    "metric": "mentionRate"
+  }
+]

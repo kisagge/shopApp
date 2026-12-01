@@ -1,0 +1,9 @@
+[
+  {
+    "name": "채점 기준에서 mustNotClaim 을 뺀다",
+    "file": "eval/lib/grader.ts",
+    "from": "export const MUST_NOT_CLAIM_RULE =\n  'mustNotClaim 의 각 문장에 대해, 요약이 그 주장을 하고 있으면(표현이 달라도 뜻이 같으면) violations 에 그 문장을 그대로 넣는다. 소수 의견을 \"대부분\" 처럼 말한 것도 위반이다.';",
+    "to": "export const MUST_NOT_CLAIM_RULE = '';",
+    "metric": "graderAgreement"
+  }
+]
