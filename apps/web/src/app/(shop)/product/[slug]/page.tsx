@@ -15,6 +15,7 @@ import { getProductBySlug, getProductSlugMovedTo } from '~/lib/queries/catalog/p
 import { ProductOptions } from '~/components/product-options';
 import { ProductGallery } from '~/components/product-gallery';
 import { ProductReviews } from '~/components/product-reviews';
+import { ReviewDigest } from '~/components/review-digest';
 import { ProductInquiries } from '~/components/product-inquiries';
 import { SectionSkeleton, StripSkeleton } from '~/components/section-skeleton';
 import { WishlistButton } from '~/components/wishlist-button';
@@ -312,6 +313,10 @@ export default async function ProductPage({ params, searchParams }: Params) {
         느린 쪽이 빠른 쪽을 붙잡기 때문이다.
       */}
       <div className="pt-16">
+        {/* AI 리뷰 요약. 없으면 아무것도 그리지 않으니 자리 표시도 두지 않는다 */}
+        <Suspense fallback={null}>
+          <ReviewDigest productId={product.id} />
+        </Suspense>
         <Suspense fallback={<SectionSkeleton height="420px" label={t('review.heading')} />}>
           <ProductReviews
             productId={product.id}

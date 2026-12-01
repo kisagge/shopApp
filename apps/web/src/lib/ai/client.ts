@@ -12,6 +12,11 @@ import Anthropic from '@anthropic-ai/sdk';
 /** 요약과 판정에 쓰는 모델. 실제로 응답한 모델은 응답의 model 을 읽는다(거절되면 바뀔 수 있다) */
 export const AI_MODEL = 'claude-opus-5-5';
 
+/** 키가 있는가. 화면은 클라이언트를 만들 필요 없이 이것만 본다 */
+export function isAiConfigured(): boolean {
+  return Boolean(process.env['ANTHROPIC_API_KEY']);
+}
+
 export function getAnthropic(): Anthropic | null {
   const apiKey = process.env['ANTHROPIC_API_KEY'];
   if (!apiKey) return null;

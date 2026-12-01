@@ -661,6 +661,12 @@ export const ja: Dictionary = {
   'inq.deleteMine': '自分の問い合わせを削除',
 
   'review.heading': 'レビュー',
+  'reviewDigest.heading': '購入者の声',
+  'reviewDigest.pros': '良い点',
+  'reviewDigest.cons': '気になる点',
+  'reviewDigest.size': 'サイズ',
+  'reviewDigest.evidence': { one: '根拠レビュー{count}件', other: '根拠レビュー{count}件' },
+  'reviewDigest.disclosure': 'AIがレビューを要約しました · {date}',
   'review.none': 'まだレビューがありません。ご購入後に最初の一件をどうぞ。',
   'review.breakdown': '評価の分布',
   'review.starCount': '{rating}点',

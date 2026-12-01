@@ -666,6 +666,12 @@ export const en: Dictionary = {
   'inq.deleteMine': 'Delete my question',
 
   'review.heading': 'Reviews',
+  'reviewDigest.heading': 'What buyers are saying',
+  'reviewDigest.pros': 'Liked',
+  'reviewDigest.cons': 'Could be better',
+  'reviewDigest.size': 'Size',
+  'reviewDigest.evidence': { one: '{count} source review', other: '{count} source reviews' },
+  'reviewDigest.disclosure': 'Summarized from reviews by AI · {date}',
   'review.none': 'No reviews yet. Be the first after you buy.',
   'review.breakdown': 'Rating breakdown',
   'review.starCount': '{rating} stars',

@@ -696,6 +696,13 @@ export const ko = {
 
   // ── 리뷰 ────────────────────────────────────────────────
   'review.heading': '리뷰',
+  // 리뷰 AI 요약 — 문장마다 근거 리뷰를 펼쳐 볼 수 있다
+  'reviewDigest.heading': '구매자들은 이렇게 말해요',
+  'reviewDigest.pros': '좋은 점',
+  'reviewDigest.cons': '아쉬운 점',
+  'reviewDigest.size': '사이즈',
+  'reviewDigest.evidence': { one: '근거 리뷰 {count}개', other: '근거 리뷰 {count}개' },
+  'reviewDigest.disclosure': 'AI가 리뷰를 요약했습니다 · {date}',
   'review.none': '아직 리뷰가 없습니다. 구매하신 뒤 첫 후기를 남겨 주세요.',
   'review.breakdown': '별점 분포',
   'review.starCount': '{rating}점',
