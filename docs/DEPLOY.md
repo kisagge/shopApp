@@ -132,6 +132,7 @@ openssl rand -base64 32   # CRON_SECRET
 | `NEXT_PUBLIC_APP_URL` | `https://<운영 도메인>` | Capacitor 셸이 붙을 주소 |
 | `EVENT_IP_SALT` | 랜덤 32바이트 | 이벤트 IP 해시가 고정 솔트로 약해진다 |
 | `CRON_SECRET` | 랜덤 32바이트 | **배치 라우트가 503 으로 거절한다** (열어 두지 않는다) |
+| `ANTHROPIC_API_KEY` | Claude API 키 | 리뷰 요약·1차 판정이 꺼진다. 리뷰 AI 배치와 관리자 단추는 503, 상품 화면은 요약 자리를 그리지 않는다 |
 | `S3_*` | 스토리지 값 6개 | 이미지 업로드가 503 으로 거절한다 |
 | `TOSS_SECRET_KEY` / `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 키 | **결제 화면이 막힌다.** 아래 "결제 키 없이 배포할 때" 참고 |
 
@@ -248,7 +249,7 @@ SEED_REMOTE=yes DATABASE_URL="<운영 풀링 주소>" pnpm db:seed
 
 ## 5. 크론
 
-`apps/web/vercel.json` 에 일곱 개가 정의돼 있다. **크론 표현식은 UTC 로 읽힌다** —
+`apps/web/vercel.json` 에 여덟 개가 정의돼 있다. **크론 표현식은 UTC 로 읽힌다** —
 아래 시각은 거기에 9시간을 더한 값이다.
 
 | 경로 | 주기 | 하는 일 |
@@ -258,6 +259,7 @@ SEED_REMOTE=yes DATABASE_URL="<운영 풀링 주소>" pnpm db:seed
 | `/api/cron/rollup-events` | 매일 KST 04:00 | 어제치 이벤트를 일별 집계로 접고, 90일 지난 원본을 지움 |
 | `/api/cron/auto-confirm` | 매일 KST 05:00 | 배송완료 8일 지난 주문을 구매확정하고 적립을 지급 |
 | `/api/cron/release-holds` | 매일 KST 06:00 | 결제까지 안 간 주문이 물고 있던 재고를 푼다 |
+| `/api/cron/review-ai` | 매일 KST 07:00 | 판정이 필요한 리뷰를 AI 가 판정하고, 낡은 리뷰 요약을 다시 만든다. `ANTHROPIC_API_KEY` 가 없으면 503 |
 | `/api/cron/expiry-notices` | 매일 KST 10:00 | 한 주 안에 사라질 쿠폰·적립금을 손님에게 한 번 알린다 |
 | `/api/cron/settlements` | 매달 2일 KST 05:00 | 앞 달 정산 확정 |
 
