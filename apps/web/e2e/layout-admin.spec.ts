@@ -70,6 +70,8 @@ layoutTests(test, expect, [
   ['기획전', '/admin/collections'],
   ['리뷰 신고', '/admin/reviews'],
   ['상품 신고', '/admin/product-reports'],
+  // 비용 네 칸과 실패 표가 좁은 폭에서 버티는지
+  ['AI 검수', '/admin/review-ai'],
   ['문의', '/admin/inquiries'],
   ['고객센터 글', '/admin/support'],
   ['약관·방침', '/admin/policies'],

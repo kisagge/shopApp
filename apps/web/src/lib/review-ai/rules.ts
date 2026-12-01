@@ -139,6 +139,14 @@ export interface DigestState {
   readonly generatedAt: Date;
 }
 
+/**
+ * 판정이 끝난 것만 라벨로 친다. 재판정에 실패하면 행에 예전 라벨이 남는데, 그 글은 지금
+ * 내용으로는 아무도 확인하지 않았다. 요약 저장과 관리자 화면이 같은 기준을 쓴다.
+ */
+export function judgedLabel(verdict: { readonly status: string; readonly label: string | null } | null): string | null {
+  return verdict?.status === 'judged' ? verdict.label : null;
+}
+
 /** 요약 입력이었던 리뷰의 지금 상태. 판정이 없으면 label 은 null */
 export interface DigestInputState {
   readonly id: string;

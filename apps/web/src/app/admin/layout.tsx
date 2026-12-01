@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 
 interface NavItem {
   readonly href: '/admin' | '/admin/notifications' | '/admin/orders' | '/admin/returns' | '/admin/products' | '/admin/settlements' | '/admin/audit' | '/admin/policies'
-    | '/admin/merchants' | '/admin/users' | '/admin/points' | '/admin/banners' | '/admin/reviews'
+    | '/admin/merchants' | '/admin/users' | '/admin/points' | '/admin/banners' | '/admin/reviews' | '/admin/review-ai'
     | '/admin/errors'
     | '/admin/collections' | '/admin/brands' | '/admin/categories'
     | '/admin/inquiries' | '/admin/support' | '/admin/product-reports'
@@ -48,6 +48,8 @@ const NAV: readonly NavItem[] = [
   // 리뷰가 상품 설명의 일부가 된다.
   // 가맹점도 들어온다 — 자기 상품만, 읽기만. 자세한 이유는 authz 의 review:read 에
   { href: '/admin/reviews', label: '리뷰', permission: 'review:read' },
+  // 운영진만 — 모든 가맹점의 의심 리뷰와 플랫폼 전체의 AI 비용을 보인다
+  { href: '/admin/review-ai', label: 'AI 검수', permission: 'review:moderate' },
   /*
    * 상품 신고는 가맹점에게 보이지 않는다 — 신고의 대상이 파는 쪽이고, 그 쪽이 자기 건을
    * 닫을 수 있으면 신고가 운영진에게 닿지 않는다(authz 의 product:moderate).

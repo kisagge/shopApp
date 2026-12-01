@@ -6,7 +6,7 @@ import { digestOne } from './digest';
 import { runPool } from './pool';
 import { DIGEST_PROMPT_VERSION } from './prompts';
 import {
-  DIGEST_INPUT_LIMITS, DIGEST_MIN_REVIEWS, isDigestStale, pickDigestInput, type DigestState,
+  DIGEST_INPUT_LIMITS, DIGEST_MIN_REVIEWS, isDigestStale, judgedLabel, pickDigestInput, type DigestState,
 } from './rules';
 
 export interface DigestReport {
@@ -22,11 +22,6 @@ export interface DigestReport {
  * 남는다. 그 글은 지금 내용으로는 아무도 확인하지 않았다.
  */
 const JUDGED_OK = { is: { status: 'judged', label: 'OK' } };
-
-/** 판정이 끝난 OK 만 OK 로 센다. 낡음 판단에도 같은 기준을 쓴다 */
-function okLabel(verdict: { status: string; label: string | null } | null): string | null {
-  return verdict?.status === 'judged' ? verdict.label : null;
-}
 
 /**
  * 낡은 요약을 찾아 다시 만든다.
@@ -106,7 +101,7 @@ async function isStale(digest: DigestState | null, reviewCount: number): Promise
   return isDigestStale(
     digest,
     reviewCount,
-    inputs.map((input) => ({ id: input.id, editedAt: input.editedAt, deletedAt: input.deletedAt, label: okLabel(input.verdict) })),
+    inputs.map((input) => ({ id: input.id, editedAt: input.editedAt, deletedAt: input.deletedAt, label: judgedLabel(input.verdict) })),
     DIGEST_PROMPT_VERSION,
   );
 }
