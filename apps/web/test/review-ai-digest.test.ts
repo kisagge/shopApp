@@ -151,6 +151,21 @@ describe('refreshDigests', () => {
     expect(queries.find((a) => a.orderBy.helpfulCount)!.take).toBe(40);
   });
 
+  it('요약할 수 없는 상품은 자리를 차지하지 않는다 — 상한 1 이면 그다음 상품을 한다', async () => {
+    // p1 은 OK 가 넷뿐이라 요약할 수 없다. 그 상품이 자리를 먹으면 단추(상한 3)가 "요약 0건" 을 반복한다
+    db.product.findMany.mockResolvedValue([product('p1'), product('p2')]);
+    db.review.findMany.mockImplementation(async (args: any) => {
+      if (args.select.deletedAt) return [];
+      return args.where.productId === 'p1' ? candidates('a', 4) : candidates('b', 6);
+    });
+    const { client, parse } = fakeClient((ids: string[]) => goodBody(ids.slice(0, 1)));
+    const report = await refreshDigests({ client, max: 1, deadline: future() });
+
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(db.reviewDigest.upsert.mock.calls[0]![0].where).toEqual({ productId: 'p2' });
+    expect(report.generated).toBe(1);
+  });
+
   it('OK 가 4개면 부르지 않는다', async () => {
     db.product.findMany.mockResolvedValue([product('p1')]);
     routeReviews({ recent: candidates('r', 4) });

@@ -7,7 +7,7 @@ import { runPool } from './pool';
 import { DIGEST_PROMPT_VERSION } from './prompts';
 import {
   DIGEST_INPUT_LIMITS, DIGEST_MIN_REVIEWS, isDigestStale, isVerdictCurrent, judgedLabel, pickDigestInput,
-  type DigestState,
+  type DigestCandidate, type DigestState,
 } from './rules';
 
 export interface DigestReport {
@@ -46,21 +46,25 @@ export async function refreshDigests(opts: {
     },
   });
 
-  const stale: { id: string; reviewCount: number }[] = [];
+  /*
+   * **요약할 수 있는 상품만 자리를 차지한다.** 낡았어도 OK 리뷰가 다섯에 못 미치면 건너뛴다 —
+   * 요약이 없는 상품은 늘 낡은 것으로 보이므로, 거르지 않으면 판정이 밀린 상품들이 상한(단추는 3)을
+   * 먼저 채우고 "요약 0건" 을 되풀이한다. 재료는 여기서 읽어 일에 그대로 넘긴다.
+   */
+  const ready: { id: string; reviewCount: number; reviews: DigestCandidate[] }[] = [];
   for (const product of products) {
-    if (stale.length >= opts.max) break;
-    if (await isStale(product.reviewDigest, product.reviewCount)) {
-      stale.push({ id: product.id, reviewCount: product.reviewCount });
-    }
+    if (ready.length >= opts.max) break;
+    if (!(await isStale(product.reviewDigest, product.reviewCount))) continue;
+    const reviews = await loadCandidates(product.id);
+    if (reviews.length < DIGEST_MIN_REVIEWS) continue;
+    ready.push({ id: product.id, reviewCount: product.reviewCount, reviews });
   }
 
   let generated = 0;
   let failed = 0;
 
-  const { deferred } = await runPool(stale, opts.concurrency ?? 2, opts.deadline, async (product) => {
-    const reviews = await loadCandidates(product.id);
-    if (reviews.length < DIGEST_MIN_REVIEWS) return;
-
+  const { deferred } = await runPool(ready, opts.concurrency ?? 2, opts.deadline, async (product) => {
+    const { reviews } = product;
     const result = await digestOne(opts.client, product.id, reviews, recordAiCall, { deadline: opts.deadline });
     const now = new Date();
     if (!result.ok) {
