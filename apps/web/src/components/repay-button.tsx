@@ -18,6 +18,8 @@ import { payOrder } from '~/lib/checkout/pay-order';
  * 서버가 이 단추를 붙일지 정한다(`isRepayable`). 특히 가상계좌로 계좌를
  * 이미 받은 주문에는 붙지 않는다 — 거기서 할 일은 송금이지 재결제가 아니고,
  * 다시 걸면 옛 계좌로 넣은 돈이 갈 곳을 잃는다.
+ *
+ * 못 재는 자리다 — tooling/unmeasurable.json 의 `dead-end-screen` 에 까닭을 적었다.
  */
 export function RepayButton({
   orderNo,

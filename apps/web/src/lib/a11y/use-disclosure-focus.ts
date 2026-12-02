@@ -27,6 +27,8 @@ import { useEffect, useRef } from 'react';
  *
  * 처음 그릴 때는 아무것도 하지 않는다. 화면에 폼이 닫힌 채로 여럿 있는데
  * 그때마다 초점을 옮기면 페이지를 열자마자 초점이 튄다.
+ *
+ * 못 재는 자리다 — tooling/unmeasurable.json 의 `axe-sees-still-markup` 에 까닭을 적었다.
  */
 /**
  * **판이 폼이 아닐 수도 있다.** 운영 화면의 보류·등급 같은 판은 `<div>` 나 `<section>` 이다 —

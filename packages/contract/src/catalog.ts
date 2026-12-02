@@ -24,6 +24,8 @@ import {
  *
  * 바깥 상한은 그대로 둔다. 주소에 값을 수천 개 붙여 파서를 밀어붙이는 것은
  * 사람이 아니라 장난이라, 그 자리에서는 버리는 것이 맞다.
+ *
+ * 못 재는 자리다 — tooling/unmeasurable.json 의 `shelf-over-the-cap` 에 까닭을 적었다.
  */
 const RAW_LIMIT = 200;
 

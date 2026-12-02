@@ -12,6 +12,8 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * 1. 웹뷰로 배포본을 띄운다
  * 2. 쿠키가 날아가도 로그인이 유지되게 토큰을 저장한다 (@shop/native)
  * 3. 네트워크가 없을 때 빈 화면 대신 무언가를 보여 준다 (www/index.html)
+ *
+ * 못 재는 자리다 — tooling/unmeasurable.json 의 `native-shell-build` 에 까닭을 적었다.
  */
 
 const PRODUCTION_URL = 'https://plain-shop-byjang.vercel.app';

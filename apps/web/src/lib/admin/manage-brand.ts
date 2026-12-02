@@ -214,6 +214,8 @@ export async function updateBrand(
  * · **그사이 상품 이름이 바뀐 줄은 건드리지 않는다.** 읽은 이름과 지금 이름이 같을 때만 쓴다 — 아니면
  *   옛 상품 이름으로 덮는다. 이름을 바꾼 쪽이 제 검색 문자열을 이미 적었다.
  * · 보관한 상품도 고친다. 되돌렸을 때 옛 이름으로 남아 있으면 같은 구멍이 다시 난다.
+ *
+ * 못 재는 자리다 — tooling/unmeasurable.json 의 `raw-sql-backfill` 에 까닭을 적었다.
  */
 async function refreshProductSearchText(tx: Prisma.TransactionClient, brandId: string, brandName: string): Promise<number> {
   const products = await tx.product.findMany({ where: { brandId }, select: { id: true, name: true } });

@@ -17,6 +17,8 @@ import {
  *
  * 그래서 여기서는 프로젝트의 CSS 도 폰트도 없다고 봐야 한다. 인라인 스타일과
  * 시스템 글꼴만 쓴다. 오프라인 화면(apps/mobile/www)과 같은 이유다.
+ *
+ * 못 재는 자리다 — tooling/unmeasurable.json 의 `last-resort-i18n` 에 까닭을 적었다.
  */
 
 /**

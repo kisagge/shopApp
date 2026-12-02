@@ -18,6 +18,8 @@ import { BLUR_WIDTH, BLUR_QUALITY, toBlurDataUrl } from '@shop/core';
  *
  * 지금 이 모듈을 부르는 것은 **스크립트뿐이다**(시드·사진 받기·백필). 앱의 업로드 경로는
  * `prepare.ts` 로 옮겼다 — 사진을 한 번만 열어 저장본과 자리표시를 함께 만든다.
+ *
+ * 못 재는 자리다 — tooling/unmeasurable.json 의 `script-only-blur` 에 까닭을 적었다.
  */
 export async function makeBlur(bytes: Uint8Array): Promise<string | null> {
   try {

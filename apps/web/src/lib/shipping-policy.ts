@@ -21,6 +21,8 @@ import { cachedRead, TAG, TTL } from '~/lib/cache';
  * **줄이 없거나 못 읽으면 코드의 바닥값으로 간다.** 마이그레이션과 시드 사이,
  * 혹은 DB 가 잠깐 흔들릴 때도 가게는 돌아가야 한다. 배송비를 못 읽었다고
  * 결제를 막는 것은 고칠 수 있는 문제를 못 고칠 문제로 키우는 것이다.
+ *
+ * 못 재는 자리다 — tooling/unmeasurable.json 의 `one-row-policy` 에 까닭을 적었다.
  */
 const policyRow = cachedRead(
   () =>

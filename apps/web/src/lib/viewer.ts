@@ -12,6 +12,8 @@ import { getCurrentUser, getSessionUser, type CurrentUser, type SessionUser } fr
  *
  * 요청 맥락이 없으면 비로그인으로 본다 — `getLocale` 과 같은 결이다. 다만
  * Next 가 흐름을 제어하려고 던지는 것은 그대로 넘긴다.
+ *
+ * 못 재는 자리다 — tooling/unmeasurable.json 의 `request-scope-cache` 에 까닭을 적었다.
  */
 export const getViewer = cache(async (): Promise<SessionUser | null> => {
   try {

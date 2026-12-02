@@ -20,6 +20,8 @@ import { getT } from '~/lib/i18n/server';
  * 어드민 전용 문구("기획전을 찾을 수 없습니다" 같은 것)는 그대로 둔다.
  * 운영진이 쓰는 화면은 한국어라고 정해 두었고, 그 결정은 여기서 바꿀 일이
  * 아니다.
+ *
+ * 못 재는 자리다 — tooling/unmeasurable.json 의 `route-ending-coverage` 에 까닭을 적었다.
  */
 async function fail(status: number, code: string, key: MessageKey): Promise<NextResponse> {
   return NextResponse.json({ code, message: (await getT())(key) }, { status });
