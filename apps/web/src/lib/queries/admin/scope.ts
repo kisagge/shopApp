@@ -27,6 +27,17 @@ export function assertAdminQuery(actor: Actor, permission: Permission): void {
   assertPermission(actor, permission);
 }
 
+/**
+ * 볼 범위가 없다.
+ *
+ * **둘째 잠금이고, 지금은 닿지 않는다.** 이 조건은 소속 없는 가맹점 계정인데,
+ * `hasPermission` 이 그 계정에 false 를 주므로 조회 함수 머리의 `assertAdminQuery` 가
+ * 먼저 ForbiddenError 로 막는다 — `scopeOf` 를 부르는 열 자리 전부가 그 앞에서 권한을
+ * 본다(세어 봤다). 그 순서가 바뀌는 날 이 줄이 받는다.
+ *
+ * 그래서 중앙(`apiError`)이 받는 모양(`code`·`status`)을 일부러 안 갖췄다. 모양 밖에 두는
+ * 까닭은 한곳에 적혀 있다 — test/api-error-coverage 의 "중앙을 지나지 않는 오류".
+ */
 export class ScopeError extends Error {
   constructor() {
     super('조회 권한이 없습니다.');

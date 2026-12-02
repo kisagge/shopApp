@@ -101,7 +101,13 @@ export async function POST(request: Request): Promise<Response> {
     if (error instanceof ExportTooLargeError) {
       return NextResponse.json({ code: 'EXPORT_TOO_LARGE', message: await localizedMessage(error) }, { status: 413 });
     }
-    // 소속 없는 가맹점 계정은 볼 범위가 없다 — 권한 없음과 같게 답한다
+    /*
+     * 소속 없는 가맹점 계정은 볼 범위가 없다 — 권한 없음과 같게 답한다.
+     *
+     * **지금 이 가지에 닿는 길은 없다.** 그 계정에는 `hasPermission` 이 false 를 주므로
+     * 조회 함수가 먼저 ForbiddenError 로 막는다(scope.ts 의 ScopeError 주석). 순서가
+     * 바뀌는 날을 위한 둘째 잠금이고, 그래서 지우지 않는다.
+     */
     if (error instanceof ForbiddenError || error instanceof ScopeError) {
       return await forbidden();
     }
