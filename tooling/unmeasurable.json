@@ -1,107 +1,139 @@
 {
   "//": "못 재는 자리와 그 까닭. 검사가 닿지 않는 자리는 있고, 그것 자체가 흠은 아니다 — 흠은 그 사실이 어느 파일 주석 한 줄에만 적혀 있어서, 다음 사람이 같은 자리를 다시 파고 같은 결론에 다시 도달하는 것이다. 감사 면제 목록(audit-allow.json)과 같은 규칙으로 둔다: 이름만 적지 않고 **왜 못 재는지**와 **대신 어디서 재는지**를 적는다. 목록을 지키는 네 규칙은 apps/web/test/unmeasurable.test.ts 에 있다. 비어 가는 것이 좋은 목록이고, 늘어나는 것은 재는 길이 없을 때만이다.",
-
   "jsdom-implicit-submit": {
     "where": "apps/web/src/app/admin/coupons/coupon-form.tsx",
     "tell": "jsdom 은 그 암묵적 제출을 하지 않아",
     "why": "폼 안의 글자 칸에서 Enter 를 누르면 브라우저가 그 폼을 보낸다. jsdom 은 그 암묵적 제출을 흉내 내지 않아, 막는 onKeyDown 을 통째로 지워도 단위 검사는 전부 통과한다 — 막혔는지를 보려면 진짜 브라우저가 Enter 를 눌러야 한다.",
     "instead": [
-      { "file": "apps/web/e2e/admin.spec.ts", "tell": "쿠폰 대상도 같은 창구를 쓴다" },
-      { "file": "apps/web/e2e/coupon-grant-admin.spec.ts", "tell": "엔터로 찾고, 고른 사람은 다시 찾아도 남고" }
+      {
+        "file": "apps/web/e2e/admin.spec.ts",
+        "tell": "쿠폰 대상도 같은 창구를 쓴다"
+      },
+      {
+        "file": "apps/web/e2e/coupon-grant-admin.spec.ts",
+        "tell": "엔터로 찾고, 고른 사람은 다시 찾아도 남고"
+      }
     ]
   },
-
   "request-scope-cache": {
     "where": "apps/web/src/lib/viewer.ts",
     "tell": "요청 안에서 한 번만 읽는다",
     "why": "리액트의 `cache()` 는 요청 범위 안에서만 묶어 준다. 단위 검사에는 그 범위가 없어서 두 번 부르면 두 번 읽는다(재 봤다) — 즉 `cache()` 를 벗겨도 검사는 안 진다. 묶이는지는 화면이 실제로 도는 자리에서만 드러난다.",
     "instead": [
-      { "file": "apps/web/test/viewer.test.ts", "tell": "다시 던지는 쪽과 삼키는 쪽" }
+      {
+        "file": "apps/web/test/viewer.test.ts",
+        "tell": "다시 던지는 쪽과 삼키는 쪽"
+      }
     ],
     "accepted": "한 요청에 세션을 몇 번 읽는지는 아무 그물도 안 잰다. 틀린 값이 나오는 종류의 고장이 아니라 느려지는 종류라서, 받아들이고 둔다 — 같은 이유로 `shipping-policy` 의 묶음도 재지 않는다."
   },
-
   "native-shell-build": {
     "where": "apps/mobile/capacitor.config.ts",
     "tell": "웹뷰로 배포본을 띄운다",
-    "why": "게이트에 네이티브 단계가 없다. 이 설정을 실제로 쓰는 것은 `cap sync` 와 Xcode·Android Studio 빌드인데, 둘 다 문지기가 부르지 않는다 — 셸이 뜨는지, 토큰 저장이 기기에서 도는지는 사람이 기계에서 본다.",
+    "why": "게이트가 `cap sync` 는 밟는다(3초다 — 설정과 플러그인 목록을 네이티브 프로젝트에 다시 쓰는 파일 작업이라 SDK 도 네트워크도 필요 없다). **밟지 않는 것은 그 뒤다**: Xcode·Gradle 빌드와, 셸이 기기에서 실제로 뜨는지. 둘은 기계와 서명에 달려 있어 문지기에 넣을 수 없다 — 웹뷰가 토큰을 키체인에 두고 돌아오는지 같은 것은 거기서만 드러난다.",
     "instead": [
-      { "file": "apps/web/test/native-shell-config.test.ts", "tell": "평문을 허용하지 않는다" }
+      {
+        "file": "apps/web/test/native-shell-config.test.ts",
+        "tell": "평문을 허용하지 않는다"
+      },
+      {
+        "file": "tooling/ci-local.sh",
+        "tell": "네이티브 셸도 문지기가 밟는다"
+      }
     ],
-    "accepted": "설정의 안전 속성은 글로 읽어 지키지만 빌드가 도는지는 재지 않는다. 같은 까닭으로 `cap sync` 만 지나는 의존성 권고 하나가 면제에 남아 있다(tooling/audit-allow.json 의 glob)."
+    "accepted": "빌드가 되는지와 기기에서 도는지는 사람이 Xcode·Android Studio 로 본다. **이 자리가 좁아진 적이 있다**: 예전에는 동기화도 못 재는 것으로 적혀 있었고, 그것을 까닭으로 node-tar 권고 열일곱이 면제에 있었다. 재 보니 동기화는 게이트에 넣을 수 있었고 — tar 가 그 길을 지나므로 — 올려서 지웠다. 남은 `glob` 면제의 까닭은 이것이 아니다(그 코드가 도는 명령을 우리가 부르지 않는다, tooling/audit-allow.json)."
   },
-
   "route-ending-coverage": {
     "where": "apps/web/src/lib/api/respond.ts",
     "tell": "라우트가 돌려주는 공통 오류 응답",
     "why": "창구는 import 가 아니라 주소로 밟히므로 단위 커버리지에 안 잡힌다. 그래서 라우트의 `catch` 는 거의 다 \"안 돈 줄\" 로 세어지는데, 말미를 만드는 자리는 실제로 이 한 곳이다 — `catch` 의 안 돈 줄 수로 빈 자리를 고르면 그 대부분이 이 한 곳을 가리키는 거짓이다.",
     "instead": [
-      { "file": "apps/web/test/api-error-coverage.test.ts", "tell": "라우트의 말미는 한 곳에서 만든다" }
+      {
+        "file": "apps/web/test/api-error-coverage.test.ts",
+        "tell": "라우트의 말미는 한 곳에서 만든다"
+      }
     ]
   },
-
   "axe-sees-still-markup": {
     "where": "apps/web/src/lib/a11y/use-disclosure-focus.ts",
     "tell": "axe 는 **정지한 화면의 마크업**을 보지",
     "why": "자동 접근성 훑기가 구조적으로 못 잡는다. axe 는 정지한 화면의 마크업을 보지, 누른 뒤 초점이 어디로 갔는지는 보지 않는다 — 초점이 `<body>` 로 떨어져도 마크업은 멀쩡해 보인다.",
     "instead": [
-      { "file": "apps/web/test/focus-hooks.test.tsx", "tell": "훅 자체가 무엇을 하는지" },
-      { "file": "apps/web/test/disclosure-focus.test.ts", "tell": "그 모양의 컴포넌트가 그것을" }
+      {
+        "file": "apps/web/test/focus-hooks.test.tsx",
+        "tell": "훅 자체가 무엇을 하는지"
+      },
+      {
+        "file": "apps/web/test/disclosure-focus.test.ts",
+        "tell": "그 모양의 컴포넌트가 그것을"
+      }
     ]
   },
-
   "script-only-blur": {
     "where": "apps/web/src/lib/images/blur.ts",
     "tell": "지금 이 모듈을 부르는 것은 **스크립트뿐이다**",
     "why": "앱의 어느 경로도 이 모듈을 지나가지 않는다(업로드는 `prepare.ts` 로 옮겼다). 부르는 것은 시드·사진 받기·백필 스크립트뿐이라, 화면과 창구를 밟는 검사로는 한 번도 안 지나간다.",
     "instead": [
-      { "file": "apps/web/test/image-blur.test.ts", "tell": "절대 던지지 않는 것이 이 조각의 약속이다" }
+      {
+        "file": "apps/web/test/image-blur.test.ts",
+        "tell": "절대 던지지 않는 것이 이 조각의 약속이다"
+      }
     ],
     "accepted": "조각이 지키는 약속은 재지만, 그 스크립트들이 실제로 도는 자리는 게이트에 없다."
   },
-
   "one-row-policy": {
     "where": "apps/web/src/lib/shipping-policy.ts",
     "tell": "값은 운영이 정하고 규칙은 코드가 갖는다",
     "why": "**e2e 가 못 재는 자리다**(방향이 거꾸로다). 배송비 정책은 가게 전체에 한 줄뿐이라, 한 명세가 그 값을 바꾸는 동안 나란히 도는 다른 명세들이 다른 금액을 본다. 실제로 견적이 정책을 읽는 줄을 빼 보고 e2e 가 통과하는 것을 확인했다.",
     "instead": [
-      { "file": "apps/web/test/cart-quote.test.ts", "tell": "정책은 가게 전체에 하나뿐이라" }
+      {
+        "file": "apps/web/test/cart-quote.test.ts",
+        "tell": "정책은 가게 전체에 하나뿐이라"
+      }
     ]
   },
-
   "shelf-over-the-cap": {
     "where": "packages/contract/src/catalog.ts",
     "tell": "자르는 것과 버리는 것은 다르다",
     "why": "조건 개수가 상한을 넘는 일은 **매대가 상한보다 많은 값을 내놓아야** 생긴다. 흉내 낸 값으로는 그 상황을 만들 수 없고, 진짜 매대에 칩이 몇 개 뜨는지는 상품 수에 달려 있다.",
     "instead": [
-      { "file": "apps/web/e2e/brand-and-filters.spec.ts", "tell": "칩을 전부 눌러도 조건이 사라지지 않는다" }
+      {
+        "file": "apps/web/e2e/brand-and-filters.spec.ts",
+        "tell": "칩을 전부 눌러도 조건이 사라지지 않는다"
+      }
     ]
   },
-
   "raw-sql-backfill": {
     "where": "apps/web/src/lib/admin/manage-brand.ts",
     "tell": "한 브랜드 상품들의 검색 문자열을 브랜드의 새 이름으로 다시 적는다",
     "why": "고치는 쪽이 원시 SQL 한 문장이다. 흉내 낸 prisma 밑에서는 그 문장이 **무엇을 했는지**가 아니라 \"불렸다\" 만 보이고, 조건 하나를 빠뜨려 한 줄도 못 고치는 모양을 그대로 통과시킨다.",
     "instead": [
-      { "file": "apps/web/e2e/slug-history.spec.ts", "tell": "브랜드 이름을 바꾸면 새 이름으로 그 브랜드 상품이 검색된다" }
+      {
+        "file": "apps/web/e2e/slug-history.spec.ts",
+        "tell": "브랜드 이름을 바꾸면 새 이름으로 그 브랜드 상품이 검색된다"
+      }
     ]
   },
-
   "dead-end-screen": {
     "where": "apps/web/src/components/repay-button.tsx",
     "tell": "이 단추가 없어서 사람이 갇혔다",
     "why": "갇히는 것은 서버가 아니라 화면이다. 창구는 올바른 상태를 돌려주는데 그 상태에서 사람이 누를 것이 화면에 없는 모양이라, 단위 검사로는 아무것도 틀리지 않았다 — 안내가 가리키는 자리에 단추가 있는지는 그 길을 끝까지 밟아 봐야 보인다.",
     "instead": [
-      { "file": "apps/web/e2e/payment-confirm-customer.spec.ts", "tell": "승인이 실패해도 주문 화면에서 다시 결제할 수 있다" }
+      {
+        "file": "apps/web/e2e/payment-confirm-customer.spec.ts",
+        "tell": "승인이 실패해도 주문 화면에서 다시 결제할 수 있다"
+      }
     ]
   },
-
   "last-resort-i18n": {
     "where": "apps/web/src/app/global-error.tsx",
     "tell": "평소의 껍데기를 기대할 수 없다",
     "why": "평소의 다국어 장치가 닿지 않는 두 자리다 — 하나는 루트 레이아웃을 대신 그려 껍데기가 없고(global-error), 하나는 웹뷰 바깥의 정적 파일이다(mobile/www/index.html). 사전을 못 쓰니 문구를 파일 안에 적었고, 그러면 말 하나가 빠져도 아무 검사가 안 진다.",
     "instead": [
-      { "file": "apps/web/test/last-resort-screens.test.ts", "tell": "깨졌을 때 뜨는 화면도 세 말을 갖춘다" }
+      {
+        "file": "apps/web/test/last-resort-screens.test.ts",
+        "tell": "깨졌을 때 뜨는 화면도 세 말을 갖춘다"
+      }
     ]
   }
 }

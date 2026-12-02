@@ -187,3 +187,37 @@ describe('재시도와 그 값', () => {
     expect(tail, '재시도로 통과한 판에서 1 로 끝내지 않는다').toMatch(/\[ -n "\$FLAKY" \][\s\S]*exit 1/);
   });
 });
+
+/**
+ * 네이티브 동기화 단계.
+ *
+ * **면제의 까닭을 고치려고 단계를 늘렸다.** node-tar 권고 열여덟이 한꺼번에 떴고 열일곱은
+ * 큰 판(8)에서만 고쳐졌는데, @capacitor/cli 가 `^7.5.3` 을 못 박고 있어 건너뛰어야 했다.
+ * 그때까지 적어 둔 까닭은 "올려 보고 깨지는지 **확인할 자리가 게이트에 없다**" 였다.
+ *
+ * 재 보니 그 문장이 틀렸다. `cap sync` 는 3초이고 SDK 도 네트워크도 필요 없으며, CLI 가 tar 로
+ * 하는 일(`extract` 한 번)이 그 길에 있다. 그래서 단계로 넣고 권고 열일곱을 지웠다 — 이 단계가
+ * 빠지면 그 판단을 아무도 확인하지 않는 채로 남는다.
+ *
+ * 덤으로 하나를 더 본다: **커밋된 네이티브 프로젝트가 설정과 어긋나지 않는지.** 동기화는 같은
+ * 입력에 같은 것을 쓰므로, 돌린 뒤 트리가 더러워지는 것은 "커밋이 빠졌다" 는 뜻이다.
+ */
+describe('네이티브 동기화 단계', () => {
+  const sh = () => readFileSync(join(ROOT, 'tooling/ci-local.sh'), 'utf8');
+  const yml = () => readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+
+  it('두 문지기가 다 동기화를 돈다 — 빠른 쪽도', () => {
+    const { full, quick } = stepLists(sh());
+    expect(full, '전체 문지기가 동기화를 안 돈다').toContain('sync');
+    expect(quick, '빠른 문지기가 동기화를 안 돈다').toContain('sync');
+    expect(yml(), 'ci.yml 에 동기화 단계가 없다').toContain('run: pnpm turbo run sync');
+  });
+
+  it('돌린 뒤 트리가 더러워지면 진다 — 양쪽에서', () => {
+    for (const source of [sh(), yml()]) {
+      expect(source, '동기화 결과가 커밋됐는지 보지 않는다').toMatch(
+        /git status --porcelain -- apps\/mobile/,
+      );
+    }
+  });
+});

@@ -110,6 +110,22 @@ jobs:
         # tooling/audit.mjs 와 audit-allow.json 참고.
         run: pnpm audit:ci
 
+      # **네이티브 셸도 문지기가 밟는다.** 3초이고 SDK 도 네트워크도 필요 없다 — 설정과 플러그인
+      # 목록을 네이티브 프로젝트에 다시 쓰는 파일 작업이다. 이 CLI 가 tar 로 하는 일(`extract`)이
+      # 이 길에 있어서, tar 를 큰 판 건너 올린 판단을 여기서 확인한다(pnpm-workspace 의 tar 주석).
+      - name: 네이티브 동기화
+        run: pnpm turbo run sync
+
+      # 동기화 결과를 커밋하지 않으면 저장소의 android·ios 가 조용히 거짓이 된다 —
+      # 기계에서 빌드할 때까지 아무도 모른다. ci-local.sh 의 sync 단계와 같은 검사다.
+      - name: 네이티브 프로젝트가 설정과 어긋나지 않는다
+        run: |
+          if [ -n "$(git status --porcelain -- apps/mobile)" ]; then
+            git status --short -- apps/mobile
+            echo "::error::cap sync 가 커밋된 네이티브 프로젝트를 고쳤습니다 — 그 변경을 커밋하세요."
+            exit 1
+          fi
+
       - name: 린트
         run: pnpm turbo run lint
 

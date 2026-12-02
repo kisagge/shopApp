@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, relative, sep } from 'node:path';
 
 /** 저장소 뿌리 — apps/web 에서 두 칸 위 */
 const ROOT = join(process.cwd(), '..', '..');
@@ -379,3 +380,97 @@ describe('iOS 밀기 뒤로가기', () => {
   });
 });
 
+
+/**
+ * 면제해 둔 권고의 까닭.
+ *
+ * **면제는 판단이고, 판단은 사실에 걸려 있다.** 허용 목록의 `glob` 은 "그 코드가 우리
+ * 기계에서 돌지 않는다" 를 까닭으로 적고 있다 — CLI 안에서 rimraf(그 글로브를 쓰는 것)를
+ * 들여오는 파일은 `cap migrate` 와 `cap build ios` 둘뿐이고, 우리는 둘 다 부르지 않는다.
+ *
+ * 그 전에는 "올려 보고 확인할 자리가 게이트에 없다" 고 적혀 있었다. 그래서 `cap sync` 를
+ * 문지기 단계로 넣어 확인할 자리를 만들었고(3초다), **tar 는 그 길을 지나므로 큰 판을 건너
+ * 올려 권고 열일곱을 지웠다.** 남은 `glob` 은 길 자체가 없는 경우라 올릴 이유가 없다.
+ *
+ * **그 사실은 CLI 의 판이 바뀌면 조용히 달라진다.** 그러면 적어 둔 까닭이 거짓이 되는데
+ * 권고는 그대로 뜨니 "낡은 면제" 로도 안 걸린다 — 감사의 네 규칙이 못 보는 자리다. 그래서
+ * 여기서 센다.
+ */
+describe('면제해 둔 권고의 까닭', () => {
+  /** 깔려 있는 @capacitor/cli 의 dist — 판이 바뀌어도 해석으로 찾는다 */
+  const DIST = join(
+    dirname(createRequire(import.meta.url).resolve('@capacitor/cli/package.json', {
+      paths: [join(ROOT, 'apps', 'mobile')],
+    })),
+    'dist',
+  );
+
+  const jsFiles = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) return jsFiles(full);
+      return entry.name.endsWith('.js') ? [full] : [];
+    });
+
+  /** 그 글자가 든 파일들 — dist 기준 경로로 */
+  const importing = (needle: string) =>
+    jsFiles(DIST)
+      .filter((file) => read(file).includes(needle))
+      .map((file) => relative(DIST, file).split(sep).join('/'))
+      .sort();
+
+  it('CLI 의 dist 를 실제로 읽었다 — 못 읽으면 아래가 전부 헛돈다', () => {
+    expect(jsFiles(DIST).length).toBeGreaterThan(20);
+    expect(importing("require(\"tar\")").length).toBeGreaterThan(0);
+  });
+
+  it('글로브는 우리가 부르지 않는 두 명령에만 있다', () => {
+    // 직접 들여오는 자리는 없고, 오직 rimraf 를 지나서만 닿는다
+    expect(importing("require(\"glob\")")).toEqual([]);
+    expect(importing('rimraf')).toEqual(['ios/build.js', 'tasks/migrate.js']);
+  });
+
+  it('우리는 그 두 명령을 부르지 않는다', () => {
+    const scripts: Record<string, string> = JSON.parse(
+      read(join(ROOT, 'apps', 'mobile', 'package.json')),
+    ).scripts;
+    const all = Object.values(scripts).join(' ; ');
+    expect(all, 'cap migrate 를 부른다 — 그러면 글로브 면제의 까닭이 거짓이다').not.toMatch(/cap\s+migrate/);
+    expect(all, 'cap build 를 부른다 — 빌드는 Xcode·Android Studio 로 한다').not.toMatch(/cap\s+build/);
+  });
+
+  /**
+   * tar 를 큰 판 건너 올린 쪽의 까닭이다. **쓰는 자리가 하나**라서 동기화가 지나면 전부 지난다.
+   */
+  it('tar 로 하는 일은 extract 한 번이고, 푸는 것은 CLI 가 싣고 온 아카이브뿐이다', () => {
+    expect(importing("require(\"tar\")")).toEqual(['util/spm.js', 'util/template.js']);
+
+    const calls = jsFiles(DIST).flatMap((file) =>
+      [...read(file).matchAll(/extract(?:Template)?\)?\(\{?\s*(?:file:\s*)?([A-Za-z_][\w.]*)/g)].map(
+        (m) => m[1]!,
+      ),
+    );
+    expect(calls.length, '푸는 자리를 하나도 못 찾았다').toBeGreaterThan(3);
+
+    /*
+     * 넘기는 이름은 전부 **CLI 자신의 자산 폴더**에서 온다. 대개는 그 자리에서 `config.cli.assets…`
+     * 를 그대로 넘기고, 셋만 지역 이름을 지나는데 그 셋도 같은 폴더에서 만든 것이다 — 아래에서
+     * 만드는 줄까지 못 박는다. 남이 만든 아카이브를 푸는 자리가 하나도 없다는 것이, 이 권고
+     * 무리(PAX 헤더 위조·경로 덮어쓰기)를 두고 볼 수 있었던 까닭이기도 하다.
+     */
+    const locals = [...new Set(calls)].filter((name) => !name.startsWith('config.cli.assets'));
+    expect(locals.sort(), '자산 폴더 밖에서 온 아카이브를 푸는 자리가 생겼다').toEqual([
+      'archivePath', 'spmTemplate', 'src',
+    ]);
+
+    const everything = jsFiles(DIST).map(read).join('\n');
+    expect(everything, 'archivePath 가 자산 폴더에서 오지 않는다').toMatch(
+      /const archivePath = .*config\.cli\.assetsDirAbs/,
+    );
+    expect(everything, 'spmTemplate 이 자산 폴더에서 오지 않는다').toMatch(
+      /const spmTemplate = .*config\.cli\.assetsDirAbs/,
+    );
+    // `src` 는 extractTemplate 자신의 매개변수다 — 넘기는 쪽이 위의 이름들이다
+    expect(read(join(DIST, 'util', 'template.js'))).toMatch(/function extractTemplate\(src,/);
+  });
+});

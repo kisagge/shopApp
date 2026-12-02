@@ -12,7 +12,7 @@
 #
 # **문지기는 둘이다.**
 #
-#   pnpm ci:quick   푸시 전.   lint · typecheck · build · 단위 (~1분 30초)
+#   pnpm ci:quick   푸시 전.   동기화 · lint · typecheck · build · 단위 (~1분 30초)
 #   pnpm ci:local   전체.      거기에 e2e 까지 (~5분 30초)
 #
 # 나눈 이유는 시간이다. 재 보니 전체의 3분의 2가 e2e 였고(701개를 진짜
@@ -30,11 +30,11 @@ set -euo pipefail
 
 # **빠른 쪽은 전체의 앞부분이다.** 순서가 갈라지면 두 문지기가 다른 것을
 # 보게 된다. 그 약속은 ci-order 검사가 지킨다.
-STEPS="lint typecheck build test e2e"
+STEPS="sync lint typecheck build test e2e"
 
 MODE="${1:-full}"
 if [ "$MODE" = quick ]; then
-  STEPS="lint typecheck build test"
+  STEPS="sync lint typecheck build test"
 fi
 
 DB_NAME=plain_ci_local
@@ -146,7 +146,28 @@ node tooling/audit.mjs
 # 함께 test/ci-order.test.ts 가 지킨다.
 for step in $STEPS; do
   echo "▸ $step"
-  if [ "$step" = test ]; then
+  if [ "$step" = sync ]; then
+    # **네이티브 셸도 문지기가 밟는다.**
+    #
+    # `cap sync` 는 3초이고 SDK 도 네트워크도 필요 없다 — 설정과 플러그인 목록을 네이티브
+    # 프로젝트에 다시 쓰는 일이라 전부 파일 작업이다. 그래서 둘을 얻는다.
+    #
+    #   · **의존성 판단을 확인할 자리.** 이 CLI 가 tar 로 하는 일은 `extract` 한 번뿐이고
+    #     (dist/util/template.js) 동기화가 그 길을 조건 없이 지난다 — 코르도바 플러그인 폴더를
+    #     지우고 다시 푼다. tar 를 큰 판 건너 올린 판단이 깨지면 여기서 먼저 진다. 그 까닭으로
+    #     허용 목록에서 권고 열일곱을 지웠다(pnpm-workspace 의 tar 주석).
+    #   · **커밋된 네이티브 프로젝트가 설정과 어긋나지 않는지.** 설정이나 플러그인을 고치고
+    #     동기화 결과를 커밋하지 않으면 저장소의 android·ios 가 조용히 거짓이 된다 — 기계에서
+    #     빌드할 때까지 아무도 모른다. 동기화는 같은 입력에 같은 것을 쓰므로(재 봤다) 여기서
+    #     트리가 더러워지는 것은 "커밋이 빠졌다" 는 뜻이다.
+    pnpm turbo run sync
+    if [ -n "$(git status --porcelain -- apps/mobile)" ]; then
+      echo >&2
+      echo "✗ cap sync 가 커밋된 네이티브 프로젝트를 고쳤습니다 — 그 변경을 커밋하세요." >&2
+      git status --short -- apps/mobile >&2
+      exit 1
+    fi
+  elif [ "$step" = test ]; then
     # vitest 는 CI 깃발로 `.only` 를 막는다(allowOnly 의 기본값). 그 한 단계만 CI 와 같은 깃발로 돈다 —
     # 전체에 걸면 Playwright 의 워커 수·리포터까지 CI 모양이 되어 로컬 게이트가 크게 느려진다.
     CI=1 pnpm turbo run test
@@ -168,7 +189,7 @@ fi
 echo
 if [ "$MODE" = quick ]; then
   # **안 본 것을 말해 준다.** 통과했다는 말만 하면 전부 봤다고 읽힌다.
-  echo "✓ 빠른 문지기 통과 — lint · typecheck · build · 단위"
+  echo "✓ 빠른 문지기 통과 — 동기화 · lint · typecheck · build · 단위"
   echo "  e2e 는 안 돌았습니다. 화면·API·스키마를 건드렸다면 pnpm ci:local 을 돌리세요."
   echo "  (푸시하면 Vercel 이 그대로 배포합니다)"
 elif [ -n "$FLAKY" ]; then

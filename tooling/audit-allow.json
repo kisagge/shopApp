@@ -8,31 +8,9 @@
     ]
   },
   "glob": {
-    "note": "`@capacitor/cli > rimraf > glob` 하나뿐이다. **고침이 14.0.6 에만 있고 rimraf 가 막는다** — 최신 6.1.3 도 `glob@^13.0.3` 이라 14 는 깔리지 않는다. 앞선 권고(GHSA-3g3m)는 13.0.7 로 백포트돼서 면제를 지우고 올려서 고쳤다(pnpm-workspace 의 glob 덮어쓰기) — 이것은 아직 그 길이 없다. overrides 로 14 를 꽂을 수는 있지만 그 길이 도는 것은 `cap sync` 같은 개발 명령뿐이고, **그것을 확인할 자리가 게이트에 없다**(네이티브 단계가 없다). 터지는 모양은 `ignore` 무늬에 중괄호 확장 상한이 안 걸리는 것인데, 우리는 glob 을 부르지 않고 무늬를 넘기지도 않는다. rimraf 가 14 를 받는 날, 또는 13 으로 백포트되는 날 이 줄은 지운다.",
+    "note": "`@capacitor/cli > rimraf > glob` 하나뿐이다. **고침이 14.0.6 에만 있고 rimraf 가 막는다** — 최신 6.1.3 도 `glob@^13.0.3` 이라 14 는 깔리지 않는다. 앞선 권고(GHSA-3g3m)는 13.0.7 로 백포트돼서 면제를 지우고 올려서 고쳤다(pnpm-workspace 의 glob 덮어쓰기).\n\n**까닭을 다시 쟀다.** 예전에 적어 둔 것은 \"그것을 확인할 자리가 게이트에 없다\" 였는데 그 문장은 이제 틀렸다 — `cap sync` 를 문지기 단계로 넣었고, tar 를 큰 판 건너 올린 판단도 그 단계가 확인한다. 그런데 **동기화는 rimraf 를 지나지 않는다**: CLI 안에서 rimraf 를 들여오는 파일은 `tasks/migrate.js` 와 `ios/build.js` 둘뿐이고(글로브를 직접 들여오는 파일은 없다), 우리는 `cap migrate` 도 `cap build` 도 부르지 않는다 — 빌드는 Xcode·Android Studio 로 한다. 즉 **올려서 확인할 자리가 없는 것이 아니라 그 코드가 우리 기계에서 돌지 않는다.** 그 두 자리가 바뀌면 검사가 진다(native-shell-config 의 \"면제해 둔 권고의 까닭\").\n\n터지는 모양은 `ignore` 무늬에 중괄호 확장 상한이 안 걸리는 것인데, 우리는 glob 을 부르지 않고 무늬를 넘기지도 않는다. rimraf 가 14 를 받는 날, 또는 13 으로 백포트되는 날 이 줄은 지운다.",
     "advisories": [
       "GHSA-qxr8-q827-836c"
-    ]
-  },
-  "tar": {
-    "note": "`@capacitor/cli > tar` 하나뿐이고 apps/mobile 의 개발 의존이다 — 서버 요청 경로에도 브라우저 꾸러미에도 없다. **열여덟이 한꺼번에 떴고 하나는 올려서 고쳤다**: GHSA-ph3c 만 같은 큰 판 안에 고침(7.5.24)이 있어 네 번째 규칙이 집어냈고 overrides 에 적었다. 남은 열일곱은 **8.0.0 이상**이라 그 길이 없다 — @capacitor/cli 가 `^7.5.3` 을 못 박고 있어 꽂으려면 그 CLI 를 한 큰 판 건너뛰게 만들어야 한다. 터지는 모양은 전부 **남이 만든 아카이브를 푸는 것**을 전제한다(PAX 헤더로 경로·링크 속성을 위조하거나, 작은 아카이브로 메모리를 소진시킨다). CLI 가 tar 를 쓰는 자리는 플러그인과 네이티브 템플릿을 다루는 개발 명령이고, 거기서 푸는 아카이브는 레지스트리에서 받은 것뿐이다. 꽂아 보고 깨지는지 **확인할 자리가 게이트에 없다**는 점도 glob 과 같다(네이티브 단계가 없다 — tooling/unmeasurable.json 의 native-shell-build). @capacitor/cli 가 tar 8 을 받는 날, 또는 7 로 백포트되는 날 이 줄은 지운다.",
-    "advisories": [
-      "GHSA-25mm-r35j-6hgm",
-      "GHSA-3wwj-8j6r-q339",
-      "GHSA-4pf9-5fpx-xmr6",
-      "GHSA-6wwr-g865-f46r",
-      "GHSA-72fp-85cc-g945",
-      "GHSA-98v3-7xjr-fg83",
-      "GHSA-ffhw-4r4q-5cwv",
-      "GHSA-gvrf-jx37-rjv5",
-      "GHSA-hqgx-p3r3-2cfg",
-      "GHSA-jmj2-9c5q-vw73",
-      "GHSA-mhqm-9wj8-w7r4",
-      "GHSA-mpg7-vg3p-wc3m",
-      "GHSA-qv2w-fc3h-pm27",
-      "GHSA-rgjp-p5j7-w36x",
-      "GHSA-wpwg-r92p-fjjh",
-      "GHSA-7c32-79xj-j3jp",
-      "GHSA-p96f-8xj2-g85p"
     ]
   }
 }
