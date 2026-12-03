@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+/**
+ * 살아남아야 하는 돌연변이를 전부 확인한다.
+ *
+ * **닿지 않는 줄은 지우면 안 되는 줄일 수 있다.** 커버리지는 "안 돈 줄" 로, 돌연변이는
+ * "살아남았다" 로 가리키고, 둘 다 "지워도 되는 줄" 처럼 읽힌다. 그래서 그런 자리를
+ * 까닭과 **무엇이 먼저 막는지**와 함께 `tooling/mutation-survivors.json` 에 모았다.
+ *
+ * 이 스크립트는 그 목록을 뒤집은 판정으로 돌린다 — **하나라도 지면 진다.** 지는 것은
+ * 먼저 막던 잠금이 사라져 그 줄이 이제 닿는다는 뜻이고, 그러면 적어 둔 까닭이 낡았다.
+ * 그때 할 일은 두 가지다: 검사로 그 자리를 밟고, 목록에서 그 줄을 지운다.
+ *
+ * **빈 검사로 살아남는 것을 먼저 막는다.** 고른 검사가 그 파일을 아예 지나지 않으면 돌연변이는
+ * 당연히 살아남고, 그러면 이 도구는 영원히 초록이면서 아무것도 확인하지 않는다 — 돌연변이의
+ * 가드 넷과 같은 함정이다. 그래서 항목마다 **덮는지 먼저 재고**, 0%면 거기서 진다(실제로 한
+ * 항목이 그랬다: 창구를 들여오지 않는 검사를 골라 두었다).
+ *
+ * **문지기에는 없다.** 항목마다 기준 판과 돌연변이 판을 돌려 1분이 넘는다. 문지기에서는
+ * 값싼 쪽만 본다(apps/web/test/mutation-survivors.test.ts — 그 줄과 첫째 잠금이 아직
+ * 거기 있는지). 의존성·리액트 판을 올린 뒤, 또는 권한 구조를 손본 뒤에 이것을 돌린다.
+ *
+ *   pnpm survivors
+ */
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, '..');
+const LIST = join(HERE, 'mutation-survivors.json');
+
+/** @type {{ name: string, file: string, from: string, to: string, tests: string[] }[]} */
+const entries = JSON.parse(readFileSync(LIST, 'utf8')).filter(
+  (/** @type {Record<string, unknown>} */ e) => e['//'] === undefined,
+);
+
+const scratch = mkdtempSync(join(tmpdir(), 'survivors-'));
+
+/** @param {string[]} args */
+function run(args) {
+  return new Promise((done) => {
+    const child = spawn('node', [join(HERE, 'mutate.mjs'), ...args], { cwd: ROOT, stdio: 'inherit' });
+    child.on('close', (code) => done(code ?? 1));
+  });
+}
+
+const WEB = join(ROOT, 'apps', 'web');
+
+/**
+ * 고른 검사가 그 파일을 지나는가. 줄 덮임을 백분율로 돌려준다(못 재면 0).
+ */
+function coverageOf(/** @type {{ file: string, tests: string[] }} */ entry, /** @type {string} */ out) {
+  return new Promise((done) => {
+    const child = spawn(
+      './node_modules/.bin/vitest',
+      ['run', ...entry.tests, '--coverage.enabled', '--coverage.include', entry.file,
+       '--coverage.reporter=json-summary', '--coverage.reportsDirectory', out],
+      {
+        cwd: WEB,
+        stdio: 'ignore',
+        env: {
+          ...process.env,
+          DATABASE_URL: process.env['DATABASE_URL'] ?? 'postgresql://dummy:dummy@localhost:5432/unit_only',
+        },
+      },
+    );
+    child.on('close', () => {
+      try {
+        const summary = JSON.parse(readFileSync(join(out, 'coverage-summary.json'), 'utf8'));
+        const file = Object.keys(summary).find((key) => key !== 'total');
+        done(file ? summary[file].lines.pct : 0);
+      } catch {
+        done(0);
+      }
+    });
+  });
+}
+
+console.log(`살아남아야 하는 자리 ${entries.length} 개를 하나씩 확인합니다.\n`);
+
+/** @type {string[]} */
+const broken = [];
+/** @type {string[]} */
+const empty = [];
+for (const entry of entries) {
+  const index = entries.indexOf(entry);
+  const covered = await coverageOf(entry, join(scratch, `cov-${index}`));
+  if (covered === 0) {
+    console.log(`  ✗  ${entry.name}: 고른 검사가 그 파일을 지나지 않는다 — 살아남아도 뜻이 없다`);
+    empty.push(entry.name);
+    continue;
+  }
+  console.log(`  (덮임 ${covered}%)`);
+
+  const one = join(scratch, `${index}.json`);
+  writeFileSync(one, JSON.stringify([entry]));
+  const code = await run(['apps/web', one, ...entry.tests, '--expect-survive']);
+  if (code !== 0) broken.push(entry.name);
+}
+
+console.log();
+if (empty.length > 0) {
+  console.log(`✗ ${empty.length} 개는 고른 검사가 그 파일을 지나지 않습니다:`);
+  for (const name of empty) console.log(`  · ${name}`);
+  console.log('\n그 자리를 실제로 들여오는 검사로 바꿉니다 — 지나지 않는 검사의 초록은 아무 뜻이 없습니다.');
+  process.exit(1);
+}
+if (broken.length === 0) {
+  console.log(`✓ ${entries.length} 개 전부 살아남았습니다 — 적어 둔 까닭이 아직 맞습니다.`);
+  process.exit(0);
+}
+console.log(`✗ ${broken.length} 개가 이제 닿습니다:`);
+for (const name of broken) console.log(`  · ${name}`);
+console.log('\n그 자리를 검사로 밟고, tooling/mutation-survivors.json 에서 그 줄을 지웁니다.');
+process.exit(1);

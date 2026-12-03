@@ -1,0 +1,173 @@
+[
+  {
+    "//": "**살아남아야 하는 돌연변이.** 여기 적힌 줄들은 지금 닿지 않는다 — 떼어 내도 아무 검사가 안 진다. 그래서 커버리지는 '안 돈 줄' 로, 돌연변이는 '살아남았다' 로 가리키고, 다음 사람은 둘 다 '지워도 되는 줄' 로 읽는다. 지우면 안 되는 까닭과 **무엇이 먼저 막고 있는지**를 여기 적는다. `pnpm survivors` 가 전부 살아남는지 확인하고(그러지 않으면 첫째 잠금이 사라진 것이다), 줄과 첫째 잠금이 아직 거기 있는지는 apps/web/test/mutation-survivors.test.ts 가 문지기에서 본다. 생김새는 pnpm mutate 가 읽는 것과 같다 — name·file·from·to 는 그 도구의 것이고 why·first·because·tests 는 여기서만 쓴다.",
+    "name": "목록 머리",
+    "file": "package.json",
+    "from": "",
+    "to": ""
+  },
+
+  {
+    "name": "편집기의 링크 검사(둘째 잠금)",
+    "file": "src/app/admin/support/rich-editor.tsx",
+    "from": "} else if (isSafeHref(href)) {",
+    "to": "} else if (href.length > 0) {",
+    "first": [
+      { "file": "apps/web/src/app/admin/support/rich-editor.tsx", "tell": "protocols: ['http', 'https', 'mailto']," }
+    ],
+    "why": "받아 줄 스킴을 정하는 곳은 core(`isSafeHref`)이고 확장 설정은 그 사본이다. 둘이 어긋나는 날, **저장할 때 튕기는 쪽보다 적용이 안 되는 쪽이 낫다** — 어긋남 자체는 rich-editor-vocabulary 가 본다.",
+    "tests": ["test/rich-editor-link.test.tsx"]
+  },
+
+  {
+    "name": "담기의 canAdd(둘째 잠금)",
+    "file": "src/components/product-options.tsx",
+    "from": "if (!canAdd || !selected) return;\n            add(lineOf(selected), shownQuantity);",
+    "to": "if (!selected) return;\n            add(lineOf(selected), shownQuantity);",
+    "first": [],
+    "because": "이 단추는 고른 것이 없거나 재고가 있을 때만 그려지고(품절이면 위에서 재입고 알림이 그 자리를 대신한다), 그러면 같은 줄의 `!selected` 가 먼저 잡는다.",
+    "why": "옆의 구매하기와 같은 모양을 지킨다. `!selected` 쪽은 **닿는다** — 떼면 `lineOf(null)` 이 터지고, 그 예외는 손잡이 안에서 나므로 검사 실패로도 안 보인다(product-options-keyboard 가 터진 것을 세어 단정한다).",
+    "tests": ["test/product-options-keyboard.test.tsx"]
+  },
+
+  {
+    "name": "구매하기의 canAdd(둘째 잠금)",
+    "file": "src/components/product-options.tsx",
+    "from": "if (!canAdd || !selected) return;\n            setBuyNow(lineOf(selected), shownQuantity);",
+    "to": "if (!selected) return;\n            setBuyNow(lineOf(selected), shownQuantity);",
+    "first": [],
+    "because": "담기와 같다 — 이 단추도 같은 조건에서만 그려져 `!selected` 가 먼저 잡는다.",
+    "why": "두 단추의 손잡이를 같은 모양으로 둔다. 하나만 다르면 다음 사람이 어느 쪽이 맞는지 알 수 없다.",
+    "tests": ["test/buy-now.test.tsx"]
+  },
+
+  {
+    "name": "고르개의 중복 가드(눌러서는 안 닿는다)",
+    "file": "src/app/admin/collections/product-picker.tsx",
+    "from": "    if (list.some((p) => p.id === product.id)) return;\n",
+    "to": "",
+    "first": [
+      { "file": "apps/web/src/app/admin/collections/product-picker.tsx", "tell": "disabled={already || list.length >= MAX_COLLECTION_ITEMS}" }
+    ],
+    "why": "화면이 아니라 **코드가 직접 부를 때의 보루**다. 목록을 손보는 길이 늘면(가져오기·되돌리기) 그때 값을 한다.",
+    "tests": ["test/admin-product-picker.test.tsx"]
+  },
+
+  {
+    "name": "고르개의 한도 가드(눌러서는 안 닿는다)",
+    "file": "src/app/admin/collections/product-picker.tsx",
+    "from": "    if (list.length >= MAX_COLLECTION_ITEMS) return;\n",
+    "to": "",
+    "first": [
+      { "file": "apps/web/src/app/admin/collections/product-picker.tsx", "tell": "disabled={already || list.length >= MAX_COLLECTION_ITEMS}" }
+    ],
+    "why": "위와 한 짝이다 — 단추가 진짜로 비활성이라 눌러서는 못 넘는다.",
+    "tests": ["test/admin-product-picker.test.tsx"]
+  },
+
+  {
+    "name": "검색 이벤트의 한 번 보내기 가드",
+    "file": "src/components/tracked-search.tsx",
+    "from": "    if (sent.current === key) return;\n",
+    "to": "",
+    "first": [
+      { "file": "apps/web/src/components/tracked-search.tsx", "tell": "}, [term, resultCount]);" }
+    ],
+    "why": "이펙트를 **두 번 돌리는 때**를 위해 둔다 — 개발 모드의 두 번 호출, 그리고 리액트가 상태를 들고 되살리는 길(ref 는 그때 살아남는다). 검색 수가 두 배가 되면 \"0건 검색\" 신호가 부풀어 읽을 수 없게 된다.",
+    "tests": ["test/search-and-deeplink.test.tsx"]
+  },
+
+  {
+    "name": "역할 주기의 canEditUser(둘째 잠금)",
+    "file": "src/lib/admin/manage-access.ts",
+    "from": "  if (!canEditUser(actor, { id: target.id, role: target.role })) {",
+    "to": "  if (false && !canEditUser(actor, { id: target.id, role: target.role })) {",
+    "first": [
+      { "file": "apps/web/src/lib/admin/manage-access.ts", "tell": "assertPermission(actor, 'user:assignRole');" }
+    ],
+    "why": "그 권한은 슈퍼관리자만 갖는다. **관리자에게 주는 날 이 줄이 받는다** — 없으면 관리자가 슈퍼관리자의 역할을 내려 자기 위를 비울 수 있다.",
+    "tests": ["test/manage-access.test.ts"]
+  },
+
+  {
+    "name": "정지의 FORBIDDEN 갈래(닿지 않는 갈래)",
+    "file": "src/lib/admin/manage-access.ts",
+    "from": "  if (verdict === 'FORBIDDEN') throw new AccessError('CANNOT_EDIT_SUPER_ADMIN', 403);\n",
+    "to": "",
+    "first": [
+      { "file": "apps/web/src/lib/admin/manage-access.ts", "tell": "{ before: SuspensionSnapshot; after: SuspensionSnapshot }> {\n  assertPermission(actor, 'user:write');" }
+    ],
+    "why": "판정의 **네 값을 다 받아 두는 것**이 읽는 사람에게 맞고, 그 판정 함수가 다른 자리로 복사될 때도 그렇다.",
+    "tests": ["test/manage-access.test.ts"]
+  },
+
+  {
+    "name": "어드민 조회의 범위 없음(둘째 잠금)",
+    "file": "src/lib/queries/admin/scope.ts",
+    "from": "  if (scope === undefined) throw new ScopeError();\n",
+    "to": "",
+    "first": [
+      { "file": "packages/core/src/authz.ts", "tell": "if (actor.role === 'MERCHANT' && actor.merchantId === null) return false;" }
+    ],
+    "why": "범위를 `where` 절에 싣는 조회들과 **한 짝**이다 — 범위 없이 돌면 남의 가맹점 데이터가 그대로 읽힌다. 첫째 잠금은 권한 판정이라 조회마다 먼저 돈다(`assertAdminQuery`).",
+    "tests": ["test/query-authz.test.ts"]
+  },
+
+  {
+    "name": "내려받기 창구의 ScopeError 갈래",
+    "file": "src/app/api/admin/orders/export/route.ts",
+    "from": "error instanceof ForbiddenError || error instanceof ScopeError",
+    "to": "error instanceof ForbiddenError",
+    "first": [
+      { "file": "packages/core/src/authz.ts", "tell": "if (actor.role === 'MERCHANT' && actor.merchantId === null) return false;" }
+    ],
+    "why": "위 줄과 한 짝이다. 순서가 바뀌는 날 이 갈래가 403 으로 답한다 — 소속 없는 가맹점에게는 권한 없음과 같은 답이 맞다.",
+    "tests": ["test/order-export.test.ts"]
+  },
+
+  {
+    "name": "주문 메모의 범위 없음(둘째 잠금)",
+    "file": "src/lib/orders/order-notes.ts",
+    "from": "  if (scope === undefined) throw new OrderNoteError('ORDER_NOT_FOUND', '주문을 찾을 수 없습니다.', 404);\n",
+    "to": "",
+    "first": [
+      { "file": "apps/web/src/lib/orders/order-notes.ts", "tell": "assertPermission(actor, 'admin:access');" }
+    ],
+    "why": "아래 조회가 범위를 `where` 절에 싣는다 — 범위 없이 돌면 남의 주문 메모가 읽힌다.",
+    "tests": ["test/order-notes.test.ts"]
+  },
+
+  {
+    "name": "옵션 폼의 NaN 막기",
+    "file": "src/app/admin/products/variant-form.tsx",
+    "from": "stock: Number(stock) || 0",
+    "to": "stock: Number(stock)",
+    "first": [
+      { "file": "apps/web/src/app/admin/products/variant-form.tsx", "tell": "\n          type=\"number\"" }
+    ],
+    "why": "칸이 수 칸이라 값은 수를 적은 글자이거나 빈 글자뿐이고 `Number('')` 는 이미 0 이다. **글자 칸으로 바꾸는 날** NaN 이 창구까지 가는 것을 막는다.",
+    "tests": ["test/admin-variant-form.test.tsx"]
+  },
+
+  {
+    "name": "방침의 bodyRich 바닥값",
+    "file": "src/lib/policies/policy.ts",
+    "from": "\n  bodyRich: (row.bodyRich as RichTextDoc | null) ?? null,",
+    "to": "\n  bodyRich: row.bodyRich as RichTextDoc | null,",
+    "first": [],
+    "because": "이 칸은 비어도 Prisma 가 `null` 로 준다 — 스키마가 nullable 이고 select 가 늘 싣는다.",
+    "why": "읽는 쪽이 \"없다(null)\" 와 \"모른다(undefined)\" 를 가르지 않아도 되게 하는 **타입을 위한 다짐**이다.",
+    "tests": ["test/policy-read.test.ts"]
+  },
+
+  {
+    "name": "주문번호 생성의 바닥(닿을 수 없는 줄)",
+    "file": "src/lib/orders/create-order.ts",
+    "from": "  throw new Error('주문번호를 생성하지 못했습니다');\n",
+    "to": "",
+    "first": [],
+    "because": "`ORDER_NO_RETRIES` 가 1 이상이면 반복문 본문이 적어도 한 번 돌고, 그 안에서 반드시 돌려주거나 던진다(마지막 판은 위의 `throw error` 가 받는다).",
+    "why": "모든 길에서 값을 돌려줘야 한다는 **타입이 요구하는 바닥**이다.",
+    "tests": ["test/create-order.test.ts"]
+  }
+]

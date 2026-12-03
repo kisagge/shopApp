@@ -37,16 +37,25 @@ import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-const [packageDir, mutationsFile, ...testFiles] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+/*
+ * **뒤집은 판정.** 닿지 않는 가드를 모아 둔 목록(tooling/mutation-survivors.json)은
+ * **전부 살아남아야** 맞다 — 하나라도 지기 시작하면 그 자리를 먼저 막고 있던 잠금이
+ * 사라져 그 줄이 이제 닿는다는 뜻이고, 그러면 적어 둔 까닭이 낡은 것이다.
+ */
+const expectSurvive = argv.includes('--expect-survive');
+const [packageDir, mutationsFile, ...testFiles] = argv.filter((a) => a !== '--expect-survive');
 
 if (!packageDir || !mutationsFile || testFiles.length === 0) {
-  console.error('쓰는 법: pnpm mutate <묶음 뿌리> <mutations.json> <검사 파일...>');
+  console.error('쓰는 법: pnpm mutate <묶음 뿌리> <mutations.json> <검사 파일...> [--expect-survive]');
   process.exit(2);
 }
 
 const root = resolve(packageDir);
 /** @type {{ name: string, file: string, from: string, to: string }[]} */
-const mutations = JSON.parse(readFileSync(mutationsFile, 'utf8'));
+const mutations = JSON.parse(readFileSync(mutationsFile, 'utf8')).filter(
+  (/** @type {Record<string, unknown>} */ m) => m['//'] === undefined,
+);
 
 /** `Tests  2 failed | 119 passed (121)` 에서 둘을 읽는다 (가드 3) */
 const TESTS = /^\s*Tests\s+(?:(\d+) failed \| )?(\d+) passed/m;
@@ -89,6 +98,8 @@ console.log(`기준: ${base.passed}개 통과\n`);
 
 /** @type {string[]} */
 const survived = [];
+/** 뒤집은 판정에서만 쓴다 — 살아남아야 하는데 진 것 */
+const died = [];
 
 for (const mutation of mutations) {
   // 가드 4 — 바뀌는 것이 없으면 판별이 아니다
@@ -125,11 +136,23 @@ for (const mutation of mutations) {
   }
 
   if (result.failed > 0) {
-    console.log(`  ✓  ${mutation.name}: ${result.failed}개가 진다`);
+    if (expectSurvive) console.log(`  ✗  ${mutation.name}: ${result.failed}개가 진다 — 이제 닿는다`);
+    else console.log(`  ✓  ${mutation.name}: ${result.failed}개가 진다`);
+    if (expectSurvive) died.push(mutation.name);
   } else {
-    console.log(`  ✗  ${mutation.name}: 아무도 안 진다 — 검사가 비었다`);
+    if (expectSurvive) console.log(`  ✓  ${mutation.name}: 살아남았다 — 적어 둔 대로다`);
+    else console.log(`  ✗  ${mutation.name}: 아무도 안 진다 — 검사가 비었다`);
     survived.push(mutation.name);
   }
+}
+
+if (expectSurvive) {
+  console.log(`\n살아남음 ${survived.length}/${mutations.length}`);
+  for (const name of died) console.log(`  · ${name} — 먼저 막던 잠금이 사라졌다. 그 줄이 이제 닿는다.`);
+  if (died.length > 0) {
+    console.log('\n목록의 까닭이 낡았다. 이제 닿는다면 검사로 밟고, 목록에서는 지운다.');
+  }
+  process.exit(died.length > 0 ? 1 : 0);
 }
 
 console.log(`\n살아남음 ${survived.length}/${mutations.length}`);
@@ -139,5 +162,9 @@ for (const name of survived) console.log(`  · ${name}`);
  * 살아남은 것이 늘 고장인 것은 아니다 — 뜻이 같은 돌연변이이거나(같은 답을 내는
  * 다른 표현), 닿을 수 없는 가드일 수 있다. 그때는 **왜 안 지는지를 소스에 적는다.**
  * 다만 기본은 "검사가 비었다" 이므로 0 이 아닌 코드로 끝낸다.
+ *
+ * **일부러 두는 그런 가드는 한곳에 모여 있다**(tooling/mutation-survivors.json). 거기 적힌
+ * 것은 까닭과 무엇이 먼저 막는지를 함께 들고 있고, `pnpm survivors` 가 **뒤집은 판정**으로
+ * 확인한다 — 전부 살아남아야 맞고, 하나라도 지면 먼저 막던 잠금이 사라진 것이다.
  */
 process.exit(survived.length > 0 ? 1 : 0);
