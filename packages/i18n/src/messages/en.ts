@@ -243,6 +243,9 @@ export const en: Dictionary = {
   'recent.cleared': 'Recently viewed items cleared',
   'recent.note': 'This list stays on this device and is never sent to us.',
 
+  /* A streamed section failed. The page stays; only that spot says so. */
+  'section.loadFailed': 'We could not load this section.',
+
   'auth.login': 'Sign in',
   'auth.loggingIn': 'Signing in…',
   'auth.signup': 'Create account',

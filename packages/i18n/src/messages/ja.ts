@@ -239,6 +239,8 @@ export const ja: Dictionary = {
   'recent.cleared': '最近見た商品を消しました',
   'recent.note': 'この一覧はこの端末にだけ残り、サーバーには送りません。',
 
+  'section.loadFailed': 'この領域を読み込めませんでした。',
+
   'auth.login': 'ログイン',
   'auth.loggingIn': 'ログイン中…',
   'auth.signup': '会員登録',

@@ -106,6 +106,7 @@ Capacitor 는 Next.js 의 서버 기능(RSC, Route Handler)을 기기 안에서 
 | `api-error-coverage` (중앙 밖) | 창구의 말미를 **모양으로** 받는데 모양 밖 클래스가 열일곱이었다 — 셋은 받는 자리가 없고, 까닭은 어디에도 없었다 |
 | `session-read-once` | 묶어 둔 세션 읽기를 **건너뛴 자리 넷** — 뿌리 레이아웃이 이미 읽은 것을 화면 둘이 또 읽고, 어드민 가드는 한 화면에 두 번 읽었다 |
 | `pnpm survivors` | 살아남아야 하는 돌연변이 열넷 중 하나를 **그 창구를 들여오지도 않는 검사**로 확인하고 있었다(빈 초록) |
+| `side-section-coverage` | `Suspense` 로 내려보낸 조각 여섯 — 하나가 넘어지면 **이미 그려 보낸 본문까지** 오류 화면이 됐다 |
 | `cart-isolation` | 장바구니를 쥐는 명세가 계정을 나눠 쓰는 것 — 산발로 지는 원인이었다 |
 | 시드 자기검사 | 파생 칸(검색·판매가)이 원본과 어긋난 상품, **적립 원장이 빠진 구매확정 주문** |
 
@@ -196,7 +197,7 @@ pnpm db:migrate           # 마이그레이션 생성 + 적용 + 클라이언트
 | **백 로직** | `packages/*/test`, `apps/web/test/*-api.test.ts` | 금액 계산, 주문 상태 전이, 매출 인식, 권한 정책, 이벤트 퍼널, 입력 검증, enum 정합성 |
 
 ```
-core 1,738 · web 7,740 · contract 389 · ui 136 · auth 103 · i18n 39 · db 77 · native 31 · mail 7
+core 1,738 · web 7,746 · contract 389 · ui 136 · auth 103 · i18n 39 · db 77 · native 31 · mail 7
 e2e 991 (Playwright, 96 파일)
 ```
 

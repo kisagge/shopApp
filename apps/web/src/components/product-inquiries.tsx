@@ -2,6 +2,7 @@ import type { SessionUser } from '@shop/auth/session';
 import { getProductInquiries } from '~/lib/queries/inquiries';
 import { InquirySection } from './inquiry-section';
 import { getT } from '~/lib/i18n/server';
+import { sideSection } from './side-section';
 
 /**
  * 문의를 읽어 와 그리는 자리.
@@ -16,14 +17,16 @@ export async function ProductInquiries({
   // 비공개 문의를 거를 수 있게 보는 사람을 그대로 넘긴다
   viewer: SessionUser | null;
 }) {
-  const [t, inquiries] = await Promise.all([getT(), getProductInquiries(productId, viewer)]);
+  return await sideSection('product-inquiries', async () => {
+    const [t, inquiries] = await Promise.all([getT(), getProductInquiries(productId, viewer)]);
 
-  return (
-    <InquirySection
-      productId={productId}
-      inquiries={inquiries.items}
-      loggedIn={viewer !== null}
-      t={t}
-    />
-  );
+    return (
+      <InquirySection
+        productId={productId}
+        inquiries={inquiries.items}
+        loggedIn={viewer !== null}
+        t={t}
+      />
+    );
+  });
 }

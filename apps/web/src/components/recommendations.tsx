@@ -2,6 +2,7 @@ import { worthShowing } from '@shop/core';
 import { ProductCard } from '@shop/ui';
 import { getRecommendations } from '~/lib/queries/catalog/recommend';
 import { getLocale, getT } from '~/lib/i18n/server';
+import { sideSection } from './side-section';
 import { AppLink } from './app-link';
 import { AppImage } from './app-image';
 
@@ -28,52 +29,54 @@ export async function Recommendations({
   productId: string;
   categorySlug: string;
 }) {
-  const [{ items, fromCoView }, locale, t] = await Promise.all([
-    getRecommendations({ productId, categorySlug, limit: SHOWN }),
-    getLocale(),
-    getT(),
-  ]);
+  return await sideSection('recommendations', async () => {
+    const [{ items, fromCoView }, locale, t] = await Promise.all([
+      getRecommendations({ productId, categorySlug, limit: SHOWN }),
+      getLocale(),
+      getT(),
+    ]);
 
-  // 한두 개만 뜨는 줄은 추천이 아니라 빈자리처럼 보인다
-  if (!worthShowing(items.length)) return null;
+    // 한두 개만 뜨는 줄은 추천이 아니라 빈자리처럼 보인다
+    if (!worthShowing(items.length)) return null;
 
-  return (
-    <section aria-labelledby="rec-heading" className="pt-16">
-      <h2
-        id="rec-heading"
-        className="border-b border-[var(--border)] pb-3 text-[15px] font-semibold"
-      >
-        {t(fromCoView ? 'rec.heading' : 'rec.headingPopular')}
-      </h2>
+    return (
+      <section aria-labelledby="rec-heading" className="pt-16">
+        <h2
+          id="rec-heading"
+          className="border-b border-[var(--border)] pb-3 text-[15px] font-semibold"
+        >
+          {t(fromCoView ? 'rec.heading' : 'rec.headingPopular')}
+        </h2>
 
-      {/* 최근 본 상품과 같은 가로 줄. 곁다리지 본문이 아니다. */}
-      <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto pt-6 pb-2 md:gap-6">
-        {items.map((p) => (
-          <li key={p.slug} className="w-[160px] shrink-0 snap-start md:w-[200px]">
-            <ProductCard
-              locale={locale}
-              href={`/product/${p.slug}`}
-              linkComponent={AppLink}
-              imageComponent={AppImage}
-              imageSizes={IMAGE_SIZES}
-              brand={p.brand}
-              name={p.name}
-              price={p.price}
-              listPrice={p.listPrice}
-              discountPercent={p.discountPercent}
-              rating={p.rating}
-              reviewCount={p.reviewCount}
-              soldOut={p.soldOut}
-              isNew={p.isNew}
-              image={
-                p.imageUrl && p.imageAlt
-                  ? { src: p.imageUrl, alt: p.imageAlt, blurDataUrl: p.blurDataUrl }
-                  : undefined
-              }
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+        {/* 최근 본 상품과 같은 가로 줄. 곁다리지 본문이 아니다. */}
+        <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto pt-6 pb-2 md:gap-6">
+          {items.map((p) => (
+            <li key={p.slug} className="w-[160px] shrink-0 snap-start md:w-[200px]">
+              <ProductCard
+                locale={locale}
+                href={`/product/${p.slug}`}
+                linkComponent={AppLink}
+                imageComponent={AppImage}
+                imageSizes={IMAGE_SIZES}
+                brand={p.brand}
+                name={p.name}
+                price={p.price}
+                listPrice={p.listPrice}
+                discountPercent={p.discountPercent}
+                rating={p.rating}
+                reviewCount={p.reviewCount}
+                soldOut={p.soldOut}
+                isNew={p.isNew}
+                image={
+                  p.imageUrl && p.imageAlt
+                    ? { src: p.imageUrl, alt: p.imageAlt, blurDataUrl: p.blurDataUrl }
+                    : undefined
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  });
 }

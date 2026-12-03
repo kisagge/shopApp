@@ -4,6 +4,7 @@ import { ReviewSection } from './review-section';
 import { ReviewSortTabs } from './review-sort-tabs';
 import { getT } from '~/lib/i18n/server';
 import { SIZE_FIT_KEY } from '~/lib/i18n/enum-labels';
+import { sideSection } from './side-section';
 
 /**
  * 리뷰를 읽어 와 그리는 자리.
@@ -25,20 +26,23 @@ export async function ProductReviews({
   loggedIn: boolean;
   sort: ReviewSort;
 }) {
-  const [t, summary, reviews] = await Promise.all([
-    getT(),
-    getReviewSummary(productId),
-    getProductReviews(productId, { viewerId, sort }),
-  ]);
+  // 넘어져도 상품 본문을 가져가지 않는다 — side-section 의 설명에
+  return await sideSection('product-reviews', async () => {
+    const [t, summary, reviews] = await Promise.all([
+      getT(),
+      getReviewSummary(productId),
+      getProductReviews(productId, { viewerId, sort }),
+    ]);
 
-  return (
-    <ReviewSection
-      summary={summary}
-      reviews={reviews.items}
-      sortTabs={<ReviewSortTabs sort={sort} basePath={`/product/${slug}`} />}
-      loggedIn={loggedIn}
-      sizeFitLabel={(fit) => t(SIZE_FIT_KEY[fit])}
-      t={t}
-    />
-  );
+    return (
+      <ReviewSection
+        summary={summary}
+        reviews={reviews.items}
+        sortTabs={<ReviewSortTabs sort={sort} basePath={`/product/${slug}`} />}
+        loggedIn={loggedIn}
+        sizeFitLabel={(fit) => t(SIZE_FIT_KEY[fit])}
+        t={t}
+      />
+    );
+  });
 }

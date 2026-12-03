@@ -4,6 +4,7 @@ import { absoluteUrl } from '~/lib/urls';
 import { getFeaturedProducts } from '~/lib/queries/catalog/products';
 import { getLiveCollections } from '~/lib/queries/catalog/collections';
 import { getLiveBanners } from '~/lib/admin/manage-banner';
+import { sideSection } from '~/components/side-section';
 import { HomeBanners } from '~/components/home-banners';
 import { ProductGrid } from '~/components/product-grid';
 import { TrackedProductList } from '~/components/tracked-product-list';
@@ -117,21 +118,23 @@ export default async function HomePage() {
  * 세운 상태지 평소의 모습이 아니다.
  */
 async function HeroBanners() {
-  // 게시 기간 판정은 서버 시각으로 한다 — 브라우저 시계를 믿으면
-  // 시계가 틀어진 사용자에게 끝난 기획전이 계속 보인다.
-  const banners = await getLiveBanners();
+  return await sideSection('home-banners', async () => {
+    // 게시 기간 판정은 서버 시각으로 한다 — 브라우저 시계를 믿으면
+    // 시계가 틀어진 사용자에게 끝난 기획전이 계속 보인다.
+    const banners = await getLiveBanners();
 
-  return (
-    <HomeBanners
-      banners={banners.map((b) => ({
-        id: b.id, eyebrow: b.eyebrow, headline: b.headline, subcopy: b.subcopy,
-        ctaLabel: b.ctaLabel, href: b.href,
-        imageUrl: b.imageUrl, imageAlt: b.imageAlt, blurDataUrl: b.blurDataUrl,
-        imageCredit: b.imageCredit,
-        tone: b.tone,
-      }))}
-    />
-  );
+    return (
+      <HomeBanners
+        banners={banners.map((b) => ({
+          id: b.id, eyebrow: b.eyebrow, headline: b.headline, subcopy: b.subcopy,
+          ctaLabel: b.ctaLabel, href: b.href,
+          imageUrl: b.imageUrl, imageAlt: b.imageAlt, blurDataUrl: b.blurDataUrl,
+          imageCredit: b.imageCredit,
+          tone: b.tone,
+        }))}
+      />
+    );
+  });
 }
 
 /**
@@ -139,19 +142,23 @@ async function HeroBanners() {
  * "준비 중입니다" 를 띄우는 것은 자리를 채우는 것이지 알려 주는 것이 아니다.
  */
 async function Collections() {
-  return <CollectionStrip collections={await getLiveCollections()} />;
+  return await sideSection('home-collections', async () => {
+    return <CollectionStrip collections={await getLiveCollections()} />;
+  });
 }
 
 async function EditorPick() {
-  const products = await getFeaturedProducts(10);
+  return await sideSection('home-editor-pick', async () => {
+    const products = await getFeaturedProducts(10);
 
-  return (
-    <TrackedProductList listId="home_editors_pick" itemCount={products.length}>
-      <ProductGrid products={products}
-        columns="lg:grid-cols-4 xl:grid-cols-5"
-        // 배너가 먼저 있고 격자는 한참 아래다. 미리 받을 이유가 없다.
-        priorityCount={0}
-      />
-    </TrackedProductList>
-  );
+    return (
+      <TrackedProductList listId="home_editors_pick" itemCount={products.length}>
+        <ProductGrid products={products}
+          columns="lg:grid-cols-4 xl:grid-cols-5"
+          // 배너가 먼저 있고 격자는 한참 아래다. 미리 받을 이유가 없다.
+          priorityCount={0}
+        />
+      </TrackedProductList>
+    );
+  });
 }
