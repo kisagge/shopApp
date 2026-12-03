@@ -15,10 +15,17 @@ const SRC = join(process.cwd(), 'src');
 /**
  * next/image 를 쓸 수 없는 자리.
  *
- * 주소가 blob: 이라 브라우저 안에만 있고 서버가 가져올 수 없다. 목록에서
- * 빼는 것이 아니라 **왜 예외인지 적어 두는** 것이 목적이다.
+ * 목록에서 빼는 것이 아니라 **왜 예외인지 적어 두는** 것이 목적이다. 그런데 이름만 적고
+ * 까닭은 이 머리글에 한 번 적어 두었었다 — 그러면 다른 까닭으로 세 번째 줄이 붙는 날 그 줄이
+ * 여기 적힌 까닭을 **물려받는다**(요청 제한 면제에서 실제로 겪은 일이다: 거짓 근거가 두 번째
+ * 파일로 복사됐다). 줄마다 적는다.
  */
-const RAW_IMG_ALLOWED = ['components/review-fields.tsx', 'components/support-ask-form.tsx'] as const;
+const RAW_IMG_ALLOWED: Readonly<Record<string, string>> = {
+  'components/review-fields.tsx':
+    '방금 고른 파일의 미리보기다. 주소가 blob: 이라 브라우저 안에만 있고 서버가 가져올 수 없다 — 네트워크로 나가지도 않는다.',
+  'components/support-ask-form.tsx':
+    '같은 blob: 미리보기다(문의에 사진을 붙이는 자리). 리뷰 쪽과 같은 까닭이고, 같은 까닭이라는 것도 적어 둔다.',
+};
 
 function walk(dir: string): string[] {
   const out: string[] = [];
@@ -35,18 +42,19 @@ describe('원본 이미지가 그대로 나가지 않는다', () => {
     const offenders = walk(SRC)
       .filter((file) => /<img[\s>]/.test(readFileSync(file, 'utf8')))
       .map((file) => relative(SRC, file))
-      .filter((rel) => !(RAW_IMG_ALLOWED as readonly string[]).includes(rel));
+      .filter((rel) => !(rel in RAW_IMG_ALLOWED));
 
     expect(offenders).toEqual([]);
   });
 
-  it('예외로 둔 자리는 실제로 남아 있다', () => {
+  it('예외로 둔 자리는 실제로 남아 있고, 줄마다 까닭이 있다', () => {
     // 파일이 사라졌는데 목록만 남으면 다음 사람이 왜 있는지 알 수 없다
-    for (const rel of RAW_IMG_ALLOWED) {
+    for (const [rel, why] of Object.entries(RAW_IMG_ALLOWED)) {
       const source = readFileSync(join(SRC, rel), 'utf8');
       expect(source, rel).toMatch(/<img[\s>]/);
       // 왜 예외인지 옆에 적혀 있어야 한다
       expect(source, rel).toContain('blob:');
+      expect(why.trim(), `${rel} 에 까닭이 없다`).not.toBe('');
     }
   });
 

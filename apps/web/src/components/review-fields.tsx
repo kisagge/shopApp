@@ -215,7 +215,7 @@ export function PhotoField({
             <li key={url} className="relative">
               {/*
                 방금 고른 파일의 미리보기다. 주소가 blob: 이라 브라우저 안에만 있고 서버가 가져올 수 없다 —
-                next/image 를 쓸 수 없는 유일한 자리다. 어차피 네트워크로 나가지 않는다.
+                next/image 를 쓸 수 없는 자리다(문의 폼의 미리보기도 같다). 어차피 네트워크로 나가지 않는다.
               */}
               <img
                 src={url}

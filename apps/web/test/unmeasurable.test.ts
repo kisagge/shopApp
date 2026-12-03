@@ -28,8 +28,20 @@ import { join, relative, sep } from 'node:path';
 const ROOT = join(process.cwd(), '..', '..');
 const LIST = join(ROOT, 'tooling', 'unmeasurable.json');
 
-/** 코드에서 목록으로 가는 길. 이 글자가 있는 파일은 목록에 있어야 한다. */
-const POINTER = 'unmeasurable.json';
+/**
+ * 코드에서 목록으로 가는 길 — **약속한 문구**로 본다.
+ *
+ * 처음에는 파일 이름(`unmeasurable.json`)이 보이면 가리키는 것으로 셌다. 그러자 목록을
+ * **이야기하는** 파일까지 걸렸다 — 대신 재는 그물이 머리글에서 "저 목록의 그 자리다" 라고
+ * 적을 때, 그리고 면제 목록들을 한곳에 모아 세는 그물이 파일 이름을 적을 때. 둘 다 다음
+ * 사람에게 필요한 글이라 막을 이유가 없다.
+ *
+ * 그래서 **자리마다 넣는 그 한 줄**만 가리킴으로 센다. 이름까지 함께 보므로 이전보다 좁고
+ * 강하다 — 가리키면서 다른 이름을 적는 것도 걸린다.
+ */
+const POINTER_LINE = /못 재는 자리다 — tooling\/unmeasurable\.json 의 `([\w-]+)`/g;
+/** 한 자리의 가리킴 한 줄 */
+const pointerFor = (slug: string) => new RegExp(`못 재는 자리다 — tooling/unmeasurable\\.json 의 \`${slug}\``);
 
 /** 이 파일 자신은 목록을 가리키는 것이 아니라 목록을 읽는다 */
 const SELF = 'apps/web/test/unmeasurable.test.ts';
@@ -115,30 +127,28 @@ describe('못 재는 자리 목록', () => {
 
   it('코드에서 목록으로 가는 길이 있다', () => {
     for (const [slug, spot] of spots) {
-      const source = read(spot.where);
-      expect(source, `${spot.where} 가 목록을 가리키지 않는다 — 그 파일만 읽는 사람은 목록을 못 찾는다`)
-        .toContain(POINTER);
-      expect(source, `${spot.where} 가 가리키는 이름이 ${slug} 가 아니다`).toContain(slug);
+      expect(
+        pointerFor(slug).test(read(spot.where)),
+        `${spot.where} 가 \`${slug}\` 로 목록을 가리키지 않는다 — 그 파일만 읽는 사람은 목록을 못 찾는다`,
+      ).toBe(true);
     }
   });
 
-  it('목록을 가리키는 자리는 전부 목록에 있다', () => {
+  it('그 한 줄을 적은 자리는 전부 목록에 있다', () => {
+    /** 파일마다, 그 파일이 적은 이름들 */
     const pointing = WALK.flatMap((dir) => walk(join(ROOT, dir)))
       .filter((file) => file !== SELF)
-      .filter((file) => read(file).includes(POINTER));
-    /*
-     * **목록이 가리키는 파일은 되가리킬 수 있다.** 못 재는 자리(`where`)만 가리킬 수 있게
-     * 했더니, 대신 재는 그물이 자기 머리글에 "이것은 저 목록의 그 자리다" 라고 적는 것까지
-     * 걸렸다 — 그 교차 참조는 다음 사람에게 필요한 것이라 막을 이유가 없다. 목록과 무관한
-     * 파일이 가리키는 것만 잡는다.
-     */
-    const listed = new Set([
-      ...spots.map(([, s]) => s.where),
-      ...spots.flatMap(([, s]) => s.instead.map((m) => m.file)),
-    ]);
+      .map((file) => ({ file, slugs: [...read(file).matchAll(POINTER_LINE)].map((m) => m[1]!) }))
+      .filter((hit) => hit.slugs.length > 0);
+
+    const where = new Map(spots.map(([slug, spot]) => [slug, spot.where]));
 
     // 가리키기만 하고 목록에 없으면, 그 까닭은 아무 데도 없다
-    const stray = pointing.filter((file) => !listed.has(file));
+    const stray = pointing.flatMap((hit) =>
+      hit.slugs
+        .filter((slug) => where.get(slug) !== hit.file)
+        .map((slug) => `${hit.file} → \`${slug}\` (${where.has(slug) ? '다른 자리의 이름이다' : '목록에 없다'})`),
+    );
     expect(stray, `목록을 가리키는데 목록에 없다:\n${stray.join('\n')}`).toEqual([]);
   });
 
