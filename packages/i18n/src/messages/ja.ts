@@ -838,6 +838,7 @@ export const ja: Dictionary = {
   'err.ai.notConfigured': 'AIキー（ANTHROPIC_API_KEY）が設定されていないため実行できません。',
   'err.assistant.disabled': 'ショッピングアシスタントは現在オフになっています。',
   'err.assistant.dailyLimit': '本日のアシスタント利用上限に達しました。明日またご利用ください。',
+  'err.assistant.failed': 'アシスタントが今は回答できませんでした。少し後でもう一度お試しください。',
   'err.order.notFound': 'ご注文が見つかりません。',
   'err.order.alreadyProcessed': 'すでに処理されたご注文です。',
   'err.order.paymentNotFound': 'お支払い情報がありません。',

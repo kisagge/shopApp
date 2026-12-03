@@ -843,6 +843,7 @@ export const en: Dictionary = {
   'err.ai.notConfigured': 'The AI key (ANTHROPIC_API_KEY) is not set, so this cannot run.',
   'err.assistant.disabled': 'The shopping assistant is turned off right now.',
   'err.assistant.dailyLimit': "You've reached today's assistant limit. Please try again tomorrow.",
+  'err.assistant.failed': "The assistant couldn't answer just now. Please try again in a moment.",
   'err.order.notFound': "We couldn't find that order.",
   'err.order.alreadyProcessed': 'This order has already been handled.',
   'err.order.paymentNotFound': 'There is no payment on this order.',
