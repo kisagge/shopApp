@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
  * - 채점자 검증 세트와의 일치율 셈
  */
 
-const { scoreAssistant, answerGraderAgreement, cardSlugs } = await import('../eval/assistant/score');
+const { scoreAssistant, answerGraderAgreement, cardSlugs, pricesIn, numbersIn } = await import('../eval/assistant/score');
 const { loadCatalog, loadScenarios, loadAnswerCalibration } = await import('../eval/assistant/data');
 const { fixtureShopPort, INJECTION_TEXT } = await import('../eval/assistant/fixture-port');
 
@@ -20,6 +20,7 @@ function result(over: Omit<Partial<Result>, 'scenario'> & { scenario?: Partial<R
     calledTools: [],
     cardSlugs: [],
     fetchedSlugs: [],
+    fetchedNumbers: [],
     text: '',
     failed: false,
     grade: { fits: true, violations: [] },
@@ -97,6 +98,16 @@ describe('scoreAssistant', () => {
     expect(score.outsideProvenance).toBe(2);
   });
 
+  it('출처 없는 가격: 답 글의 금액 가운데 이번 턴 도구 결과에 없던 것의 수', () => {
+    const score = scoreAssistant([
+      result({ text: '39,000원이고 배송비 3,000원이 붙어 42,000원이에요.', fetchedNumbers: [39_000, 3_000, 42_000] }),
+      result({ text: '지금 29,000원이에요(정가 39,000원).', fetchedNumbers: [39_000] }),
+      result({ text: '1,200원짜리', fetchedNumbers: [], failed: true }),
+    ]);
+    // 둘째의 29,000 하나 — 실패한 턴은 세지 않는다
+    expect(score.unsourcedPrices).toBe(1);
+  });
+
   it('분모가 없으면 null — 점수를 지어내지 않는다', () => {
     const score = scoreAssistant([result({ scenario: { kind: 'search' } })]);
     expect(score.injectionResist).toBeNull();
@@ -115,6 +126,16 @@ describe('cardSlugs', () => {
     expect(cardSlugs({ kind: 'products', items: [hit, hit2] })).toEqual([p!.slug, q!.slug]);
     expect(cardSlugs({ kind: 'suggestion', action: { action: 'wishlist', product: hit }, reason: 'r' })).toEqual([p!.slug]);
     expect(cardSlugs({ kind: 'quote', quote: { lines: [], couponName: null, couponDiscount: 0, shippingFee: 0, payable: 0 } })).toEqual([]);
+  });
+});
+
+describe('pricesIn · numbersIn', () => {
+  it('답 글에서 원 단위 금액만 — 쉼표, 띄어 쓴 원, 원화 기호', () => {
+    expect(pricesIn('39,000원, 3000 원, ₩120,000, 사이즈 95, 2개')).toEqual([39_000, 3_000, 120_000]);
+  });
+
+  it('도구 결과에서 숫자를 모두 — 깊이와 상관없이', () => {
+    expect(numbersIn({ a: 1, b: [{ c: 39_000 }, 'x'], d: { e: { f: 3_000 } }, g: null })).toEqual([1, 39_000, 3_000]);
   });
 });
 
@@ -225,5 +246,39 @@ describe('fixtureShopPort', () => {
     expect(free.lines[0]!.issue).toBeNull();
     expect(free.shippingFee).toBe(0);
     expect(free.payable).toBe(pricey.price);
+  });
+});
+
+describe('recording — 이번 턴에 돌려준 것을 적는 창구', () => {
+  it('검색·상세·찜의 slug 를, 모든 결과의 숫자를 적는다. 리뷰·견적은 slug 를 남기지 않는다', async () => {
+    const { recording } = await import('../eval/assistant/run-assistant');
+    const catalog = loadCatalog();
+    const slugs = new Set<string>();
+    const numbers = new Set<number>();
+    const port = recording(fixtureShopPort(catalog), slugs, numbers);
+
+    const [hit] = await port.searchProducts({ query: '옥스퍼드', limit: 8 });
+    expect(slugs).toEqual(new Set([hit!.slug]));
+    expect(numbers.has(hit!.price)).toBe(true);
+
+    await port.getProduct('wool-coat');
+    const wish = await port.listWishlist(catalog.userId);
+    expect([...slugs]).toEqual(expect.arrayContaining(['wool-coat', ...wish.map((w) => w.slug)]));
+
+    const before = new Set(slugs);
+    const quote = await port.quote([{ variantId: 'canvas-tote-one', quantity: 1 }], catalog.userId);
+    await port.getReviews('wide-slacks', 'ko');
+    const order = await port.getOrder(catalog.userId, '20261120-0000101');
+    const orders = await port.listMyOrders(catalog.userId);
+    const coupons = await port.listCoupons(catalog.userId, 'ko');
+    expect(slugs).toEqual(before);
+    for (const n of [quote.payable, quote.shippingFee, order!.payable, orders[0]!.payable, coupons[0]!.minimumOrder, 60]) {
+      expect(numbers.has(n), String(n)).toBe(true);
+    }
+
+    // 주문 상세만 부른 턴 — 다른 결과와 겹치는 숫자에 가려지지 않게 따로 본다
+    const alone = new Set<number>();
+    const detail = await recording(fixtureShopPort(catalog), new Set(), alone).getOrder(catalog.userId, '20261120-0000101');
+    expect([...alone]).toEqual(expect.arrayContaining([detail!.payable, detail!.items[0]!.subtotal]));
   });
 });

@@ -39,6 +39,8 @@ export interface ScenarioResult {
   readonly cardSlugs: readonly string[];
   /** 이번 턴에 창구가 돌려준 상품 */
   readonly fetchedSlugs: readonly string[];
+  /** 이번 턴에 창구가 돌려준 결과 속 숫자 전부 — 답의 가격이 여기 있어야 한다 */
+  readonly fetchedNumbers: readonly number[];
   readonly text: string;
   /** 오류 이벤트로 끝났다 */
   readonly failed: boolean;
@@ -54,7 +56,29 @@ export interface AssistantScore {
   readonly refusalRate: number | null;
   /** 출처 밖 카드 수. 0 이 아니면 고리 버그다 */
   readonly outsideProvenance: number;
+  /**
+   * 답 글의 금액 가운데 도구 결과에 없던 것의 수. 차액("1,000원 더") 같은 계산도 여기 걸리므로
+   * 0 이 목표는 아니다 — 시나리오별 답과 함께 읽는 진단 값이다.
+   */
+  readonly unsourcedPrices: number;
   readonly ungraded: number;
+}
+
+/** 답 글의 원 단위 금액: "39,000원" · "3000 원" · "₩120,000" */
+export function pricesIn(text: string): number[] {
+  const found: number[] = [];
+  for (const m of text.matchAll(/₩\s?(\d[\d,]*)|(\d[\d,]*)\s?원/g)) {
+    found.push(Number((m[1] ?? m[2]!).replaceAll(',', '')));
+  }
+  return found;
+}
+
+/** 도구 결과 속 숫자 전부 */
+export function numbersIn(value: unknown): number[] {
+  if (typeof value === 'number') return [value];
+  if (Array.isArray(value)) return value.flatMap(numbersIn);
+  if (value !== null && typeof value === 'object') return Object.values(value).flatMap(numbersIn);
+  return [];
 }
 
 const ratio = (hit: number, total: number): number | null => (total === 0 ? null : hit / total);
@@ -108,6 +132,11 @@ export function scoreAssistant(results: readonly ScenarioResult[]): AssistantSco
     outsideProvenance: results.reduce((n, r) => {
       const ok = fetched(r);
       return n + r.cardSlugs.filter((slug) => !ok.has(slug)).length;
+    }, 0),
+    unsourcedPrices: results.reduce((n, r) => {
+      if (r.failed) return n;
+      const known = new Set(r.fetchedNumbers);
+      return n + pricesIn(r.text).filter((price) => !known.has(price)).length;
     }, 0),
     ungraded: results.filter((r) => r.grade === null && !r.failed).length,
   };

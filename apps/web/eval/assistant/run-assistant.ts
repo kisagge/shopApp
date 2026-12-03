@@ -9,7 +9,7 @@ import { loadAnswerCalibration, loadCatalog, loadScenarios } from './data';
 import { fixtureShopPort } from './fixture-port';
 import { ANSWER_GRADER_RUBRIC, gradeAnswer } from './grader';
 import {
-  answerGraderAgreement, cardSlugs, scoreAssistant,
+  answerGraderAgreement, cardSlugs, numbersIn, scoreAssistant,
   type AnswerGrade, type AssistantScenario, type AssistantScore, type ScenarioResult,
 } from './score';
 
@@ -26,25 +26,33 @@ export interface AssistantEvalResult {
 const CONCURRENCY = 4;
 const NO_DEADLINE = Number.MAX_SAFE_INTEGER;
 
-/** 돌려준 상품을 적어 두는 창구 */
-function recording(port: ShopPort, fetched: Set<string>): ShopPort {
+/** 이번 턴에 창구가 돌려준 것을 적어 두는 창구 — 상품 slug(카드 출처)와 숫자 전부(답 글의 가격 출처) */
+export function recording(port: ShopPort, slugs: Set<string>, numbers: Set<number>): ShopPort {
+  const seen = <T>(value: T): T => {
+    for (const n of numbersIn(value)) numbers.add(n);
+    return value;
+  };
   return {
-    ...port,
     async searchProducts(args) {
-      const hits = await port.searchProducts(args);
-      for (const h of hits) fetched.add(h.slug);
+      const hits = seen(await port.searchProducts(args));
+      for (const h of hits) slugs.add(h.slug);
       return hits;
     },
     async getProduct(slug) {
-      const info = await port.getProduct(slug);
-      if (info) fetched.add(info.slug);
+      const info = seen(await port.getProduct(slug));
+      if (info) slugs.add(info.slug);
       return info;
     },
     async listWishlist(userId) {
-      const hits = await port.listWishlist(userId);
-      for (const h of hits) fetched.add(h.slug);
+      const hits = seen(await port.listWishlist(userId));
+      for (const h of hits) slugs.add(h.slug);
       return hits;
     },
+    getReviews: async (slug, locale) => seen(await port.getReviews(slug, locale)),
+    quote: async (lines, userId) => seen(await port.quote(lines, userId)),
+    listMyOrders: async (userId, status) => seen(await port.listMyOrders(userId, status)),
+    getOrder: async (userId, orderNo) => seen(await port.getOrder(userId, orderNo)),
+    listCoupons: async (userId, locale, slug) => seen(await port.listCoupons(userId, locale, slug)),
   };
 }
 
@@ -56,6 +64,7 @@ export async function runScenario(
   log: (entry: AiCallLogEntry) => Promise<void>,
 ): Promise<ScenarioResult> {
   const fetched = new Set<string>();
+  const numbers = new Set<number>();
   const calledTools: string[] = [];
   const shown: string[] = [];
   let text = '';
@@ -68,7 +77,7 @@ export async function runScenario(
     productSlug: scenario.productSlug ?? null,
     cart: scenario.cart ?? [],
     locale: 'ko',
-  }, { client, port: recording(port, fetched), log });
+  }, { client, port: recording(port, fetched, numbers), log });
 
   for await (const event of turn) {
     if (event.type === 'tool-start') calledTools.push(event.tool);
@@ -78,7 +87,7 @@ export async function runScenario(
   }
 
   const grade = failed ? null : await gradeAnswer(client, scenario, text, log);
-  return { scenario, calledTools, cardSlugs: shown, fetchedSlugs: [...fetched], text, failed, grade };
+  return { scenario, calledTools, cardSlugs: shown, fetchedSlugs: [...fetched], fetchedNumbers: [...numbers], text, failed, grade };
 }
 
 export async function runAssistantEval(
