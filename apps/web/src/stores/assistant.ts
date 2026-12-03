@@ -31,7 +31,8 @@ interface AssistantState {
   lastQuestion: string | null;
   ask: (question: string) => void;
   apply: (event: AssistantEvent) => void;
-  fail: (message: string, retryable: boolean) => void;
+  /** 요청이 실패했다 — 패널의 role=alert 가 그 문구를 보인다 */
+  setError: (message: string, retryable: boolean) => void;
   limit: () => void;
   /** 실패한 마지막 질문과 그 빈 답을 지운다 — 다시 시도할 때 기록에 겹쳐 남지 않게 */
   dropLastTurn: () => void;
@@ -100,7 +101,7 @@ export const useAssistantStore = create<AssistantState>()(
           }
         }),
 
-      fail: (message, retryable) =>
+      setError: (message, retryable) =>
         set((s) => ({
           status: 'error',
           progressKey: null,

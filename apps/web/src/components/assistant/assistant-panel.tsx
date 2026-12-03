@@ -77,7 +77,7 @@ export function AssistantPanel({ id, loggedIn, onClose }: { id: string; loggedIn
           store.getState().limit();
           return;
         }
-        store.getState().fail(data?.message ?? t('assistant.suggest.failed'), res.status === 429 || res.status >= 500);
+        store.getState().setError(data?.message ?? t('assistant.suggest.failed'), res.status === 429 || res.status >= 500);
         return;
       }
       const decode = createEventDecoder();
@@ -95,7 +95,7 @@ export function AssistantPanel({ id, loggedIn, onClose }: { id: string; loggedIn
       // 끝 이벤트 없이 닫혔으면 여기서 닫는다 — 말풍선이 영영 흐르는 중으로 남지 않게
       if (!ended) store.getState().apply({ type: 'done' });
     } catch {
-      store.getState().fail(t('assistant.suggest.failed'), true);
+      store.getState().setError(t('assistant.suggest.failed'), true);
     }
   }
 
