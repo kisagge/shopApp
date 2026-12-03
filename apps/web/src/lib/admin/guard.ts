@@ -1,8 +1,7 @@
 import 'server-only';
-import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { hasPermission, type Actor, type Permission } from '@shop/core';
-import { getCurrentUser } from '@shop/auth/session';
+import { getLiveUser } from '~/lib/viewer';
 
 /**
  * 어드민 진입 가드.
@@ -12,7 +11,11 @@ import { getCurrentUser } from '@shop/auth/session';
  * 쓰기 동작은 각 라우트에서 assertPermission 을 다시 부른다.
  */
 export async function requireAdmin(permission: Permission = 'admin:access'): Promise<Actor> {
-  const user = await getCurrentUser(await headers());
+  /*
+   * **묶인 읽기를 쓴다.** 이 함수는 한 화면에 두 번 이상 불린다 — 레이아웃이 한 번,
+   * 페이지가 한 번(위 주석의 그 구조다). 직접 읽으면 같은 질의가 그만큼 나간다.
+   */
+  const user = await getLiveUser();
   if (!user) redirect('/login?next=/admin');
   const actor: Actor = { id: user.id, role: user.role, merchantId: user.merchantId };
 

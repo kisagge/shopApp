@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
-import { getSessionUser } from '@shop/auth/session';
 import { TrackedLink as Link } from '~/components/tracked-link';
 import { CouponDownloads } from '~/components/coupon-downloads';
+import { getViewer } from '~/lib/viewer';
 import { listDownloadableCoupons } from '~/lib/coupons/downloadable';
 import { getT } from '~/lib/i18n/server';
 
@@ -18,7 +17,7 @@ export const dynamic = 'force-dynamic';
  * 쿠폰을 모아 한 번에 받게 한다. **로그인하지 않아도 본다** — 무엇을 받을 수 있는지 알아야 로그인할 이유가 생긴다.
  */
 export default async function CouponDownloadPage() {
-  const [viewer, t] = await Promise.all([headers().then((h) => getSessionUser(h)), getT()]);
+  const [viewer, t] = await Promise.all([getViewer(), getT()]);
   const coupons = await listDownloadableCoupons({ userId: viewer?.id ?? null });
 
   return (

@@ -8,8 +8,7 @@ import {
   productStructuredData, breadcrumbStructuredData,
 } from '@shop/core';
 import { formatMoney, formatNumber } from '@shop/i18n';
-import { headers } from 'next/headers';
-import { getSessionUser } from '@shop/auth/session';
+import { getViewer } from '~/lib/viewer';
 import { absoluteUrl } from '~/lib/urls';
 import { getSubscribedVariantIds } from '~/lib/restock/query';
 import { getProductBySlug, getProductSlugMovedTo } from '~/lib/queries/catalog/products';
@@ -85,7 +84,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
     getProductSlugMovedTo(slug),
     getProductBySlug(slug),
     // 내가 쓴 리뷰인지 표시하려면 세션이 필요하다. 없어도 페이지는 그려진다.
-    headers().then((h) => getSessionUser(h)),
+    getViewer(),
     getLocale(),
     getT(),
     // 화면에 적는 배송 안내도 결제와 같은 정책을 읽어야 한다

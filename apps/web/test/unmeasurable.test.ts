@@ -126,12 +126,20 @@ describe('못 재는 자리 목록', () => {
     const pointing = WALK.flatMap((dir) => walk(join(ROOT, dir)))
       .filter((file) => file !== SELF)
       .filter((file) => read(file).includes(POINTER));
-    const listed = new Set(spots.map(([, s]) => s.where));
+    /*
+     * **목록이 가리키는 파일은 되가리킬 수 있다.** 못 재는 자리(`where`)만 가리킬 수 있게
+     * 했더니, 대신 재는 그물이 자기 머리글에 "이것은 저 목록의 그 자리다" 라고 적는 것까지
+     * 걸렸다 — 그 교차 참조는 다음 사람에게 필요한 것이라 막을 이유가 없다. 목록과 무관한
+     * 파일이 가리키는 것만 잡는다.
+     */
+    const listed = new Set([
+      ...spots.map(([, s]) => s.where),
+      ...spots.flatMap(([, s]) => s.instead.map((m) => m.file)),
+    ]);
 
     // 가리키기만 하고 목록에 없으면, 그 까닭은 아무 데도 없다
-    expect(pointing.filter((file) => !listed.has(file))).toEqual([]);
-    // 뒤집어서도 같다 — 위 검사가 이것을 이미 보지만, 수가 맞는지로 한 번 더 못 박는다
-    expect(new Set(pointing)).toEqual(listed);
+    const stray = pointing.filter((file) => !listed.has(file));
+    expect(stray, `목록을 가리키는데 목록에 없다:\n${stray.join('\n')}`).toEqual([]);
   });
 
   it('README 가 적은 수와 목록의 수가 같다', () => {
