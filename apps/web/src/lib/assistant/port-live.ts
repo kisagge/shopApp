@@ -35,7 +35,7 @@ export const liveShopPort: ShopPort = {
       ...(args.maxPrice !== undefined ? { maxPrice: args.maxPrice } : {}),
       ...(args.sort ? { sort: args.sort as ProductSort } : {}),
       take: Math.min(args.limit, SEARCH_LIMIT_MAX),
-    } as Parameters<typeof searchProducts>[0]);
+    });
     return page.items.map((item): ProductHit => ({
       productId: item.id,
       slug: item.slug,
