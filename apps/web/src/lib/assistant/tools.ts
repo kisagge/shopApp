@@ -143,11 +143,11 @@ function suggest(input: z.infer<typeof inputs.suggest_action>, ctx: ToolContext)
     case 'add_to_cart': {
       const product = input.productSlug ? ctx.provenance.product(input.productSlug) : null;
       if (!product) return fail(NOT_FETCHED);
-      if (!input.variantId) return card({ action: 'add_to_cart', product, variantId: null });
+      if (!input.variantId) return card({ action: 'add_to_cart', product, variantId: null, optionLabel: null });
       const variant = ctx.provenance.variantOf(input.variantId);
       if (!variant || variant.product.slug !== product.slug) return fail(NOT_FETCHED);
       if (!variant.inStock) return fail('품절된 옵션이다. 담기 대신 restock 을 제안할 수 있다.');
-      return card({ action: 'add_to_cart', product, variantId: input.variantId });
+      return card({ action: 'add_to_cart', product, variantId: input.variantId, optionLabel: variant.label });
     }
     case 'restock': {
       const variant = input.variantId ? ctx.provenance.variantOf(input.variantId) : null;

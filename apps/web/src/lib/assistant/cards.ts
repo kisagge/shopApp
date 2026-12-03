@@ -65,7 +65,8 @@ export const orderInfoSchema = z.object({
 
 /** 제안. 누르면 기존 화면의 길이 처리한다 — 모델은 결과를 모른다 */
 export const suggestActionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('add_to_cart'), product: productHitSchema, variantId: z.string().nullable() }),
+  /** 옵션을 고르지 않았으면 variantId·optionLabel 이 null — 화면은 상품 화면으로 보낸다 */
+  z.object({ action: z.literal('add_to_cart'), product: productHitSchema, variantId: z.string().nullable(), optionLabel: z.string().nullable() }),
   z.object({ action: z.literal('wishlist'), product: productHitSchema }),
   z.object({ action: z.literal('claim_coupon'), coupon: couponHitSchema }),
   z.object({ action: z.literal('restock'), product: productHitSchema, variantId: z.string() }),

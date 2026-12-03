@@ -12,7 +12,7 @@ export interface Provenance {
   addProduct(info: ProductInfo): void;
   addCoupons(hits: readonly CouponHit[]): void;
   product(slug: string): ProductHit | null;
-  variantOf(variantId: string): { product: ProductHit; inStock: boolean } | null;
+  variantOf(variantId: string): { product: ProductHit; inStock: boolean; label: string } | null;
   coupon(couponId: string): CouponHit | null;
 }
 
@@ -26,7 +26,7 @@ function hitOf(info: ProductInfo): ProductHit {
 
 export function createProvenance(): Provenance {
   const products = new Map<string, ProductHit>();
-  const variants = new Map<string, { product: ProductHit; inStock: boolean }>();
+  const variants = new Map<string, { product: ProductHit; inStock: boolean; label: string }>();
   const coupons = new Map<string, CouponHit>();
 
   return {
@@ -36,7 +36,7 @@ export function createProvenance(): Provenance {
     addProduct(info) {
       const product = hitOf(info);
       products.set(product.slug, product);
-      for (const option of info.options) variants.set(option.variantId, { product, inStock: option.stock > 0 });
+      for (const option of info.options) variants.set(option.variantId, { product, inStock: option.stock > 0, label: option.label });
     },
     addCoupons(hits) {
       for (const c of hits) coupons.set(c.couponId, c);

@@ -7,6 +7,8 @@ import { SearchBox } from './search-box';
 import { NotificationBell } from './notification-bell';
 import { getT } from '~/lib/i18n/server';
 import { getNavUser } from '~/lib/viewer';
+import { isAssistantEnabled } from '~/lib/assistant/config';
+import { AssistantLauncher } from './assistant/assistant-launcher';
 
 /** 모든 페이지가 쓰는 헤더. 카테고리는 서버에서 읽는다. */
 export async function SiteHeader() {
@@ -78,6 +80,8 @@ export async function SiteHeader() {
           </span>
           {/* 좁은 화면에서도 남긴다 — 알림은 놓치면 뜻이 없다 */}
           <NotificationBell />
+          {/* 쇼핑 도우미. 키와 전용 스위치가 둘 다 있을 때만 그린다 */}
+          {isAssistantEnabled() && <AssistantLauncher loggedIn={viewer !== null} />}
           <CartBadge />
         </div>
       </div>

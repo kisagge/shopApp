@@ -7,6 +7,7 @@
 export const CLIENT_MESSAGE_GROUPS: readonly string[] = [
   'acct',
   'addr',
+  'assistant',
   'auth',
   'cancel',
   'cart',

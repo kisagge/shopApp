@@ -188,9 +188,10 @@ describe('suggest_action — 출처 안에서만', () => {
     const c = ctx();
     await runTool('get_product', { slug: 'coat' }, c);
     const picked = await runTool('suggest_action', { action: 'add_to_cart', productSlug: 'coat', variantId: 'coat-m', reason: 'M 재고' }, c);
-    expect(picked.cards[0]).toMatchObject({ kind: 'suggestion', action: { action: 'add_to_cart', variantId: 'coat-m' } });
+    // 담으려면 옵션 이름이 필요하다 — 장바구니가 그 이름으로 줄을 그린다
+    expect(picked.cards[0]).toMatchObject({ kind: 'suggestion', action: { action: 'add_to_cart', variantId: 'coat-m', optionLabel: 'M' } });
     const unpicked = await runTool('suggest_action', { action: 'add_to_cart', productSlug: 'coat', reason: '옵션 골라' }, c);
-    expect(unpicked.cards[0]).toMatchObject({ action: { action: 'add_to_cart', variantId: null } });
+    expect(unpicked.cards[0]).toMatchObject({ action: { action: 'add_to_cart', variantId: null, optionLabel: null } });
   });
 
   it('다른 상품의 옵션을 섞으면 거절', async () => {
