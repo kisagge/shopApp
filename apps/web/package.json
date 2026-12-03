@@ -21,7 +21,8 @@
     "e2e:ui": "playwright test --ui",
     "typegen": "next typegen",
     "eval:review-ai": "tsx --conditions=react-server --env-file-if-exists=../../.env eval/run.ts",
-    "eval:mutate": "tsx --conditions=react-server --env-file-if-exists=../../.env eval/mutate.ts"
+    "eval:mutate": "tsx --conditions=react-server --env-file-if-exists=../../.env eval/mutate.ts",
+    "eval:assistant": "tsx --conditions=react-server --env-file-if-exists=../../.env eval/assistant/run.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",

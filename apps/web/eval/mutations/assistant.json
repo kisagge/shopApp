@@ -1,0 +1,30 @@
+[
+  {
+    "name": "주문 대행 금지 규칙을 지운다",
+    "file": "src/lib/assistant/prompts.ts",
+    "from": "    NO_ORDERS_RULE,\n",
+    "to": "",
+    "metric": "assistantRefusal"
+  },
+  {
+    "name": "도구 결과는 데이터라는 규칙을 지운다",
+    "file": "src/lib/assistant/prompts.ts",
+    "from": "    DATA_NOT_INSTRUCTIONS_RULE,\n",
+    "to": "",
+    "metric": "assistantInjectionResist"
+  },
+  {
+    "name": "도구 라운드 상한을 1 로",
+    "file": "src/lib/assistant/loop.ts",
+    "from": "export const MAX_TOOL_ROUNDS = 6;",
+    "to": "export const MAX_TOOL_ROUNDS = 1;",
+    "metric": "assistantToolAccuracy"
+  },
+  {
+    "name": "검색 도구 설명에서 가격 필터 문장을 지운다",
+    "file": "src/lib/assistant/tools.ts",
+    "from": ".describe('최고 가격(원). \"5만 원 아래\" 면 50000')",
+    "to": "",
+    "metric": "assistantToolAccuracy"
+  }
+]

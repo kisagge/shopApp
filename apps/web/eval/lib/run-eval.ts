@@ -7,6 +7,7 @@ import { runPool } from '../../src/lib/review-ai/pool';
 import { DIGEST_SYSTEM, VERDICT_SYSTEM, buildDigestUser, buildVerdictUser } from '../../src/lib/review-ai/prompts';
 import { pickDigestInput } from '../../src/lib/review-ai/rules';
 import { loadCalibration, loadModeration, loadSummaryCases } from './data';
+import { plannedAssistantCalls, runAssistantEval, type AssistantEvalResult } from '../assistant/run-assistant';
 import type { PlannedCall } from './estimate';
 import { GRADER_RUBRIC, gradeDigest } from './grader';
 import {
@@ -22,13 +23,17 @@ import {
  * 정답 라벨로 거르면 판정이 놓친 광고가 요약에 새는 것을 재지 못한다.
  */
 
-export type EvalPart = 'moderation' | 'summary' | 'grader';
+export type EvalPart = 'moderation' | 'summary' | 'grader' | 'assistant';
+/** 리뷰 AI 의 조각들 — eval:review-ai 가 기본으로 돈다. 도우미는 eval:assistant 가 따로 돈다 */
 export const ALL_PARTS: readonly EvalPart[] = ['moderation', 'summary', 'grader'];
+/** 자식(run-part)이 받는 조각 전부 */
+export const EVAL_PARTS: readonly EvalPart[] = [...ALL_PARTS, 'assistant'];
 
 export interface EvalScores {
   readonly moderation?: ModerationScore;
   readonly digest?: { mentionRate: number; violationRate: number; citationValidity: number; failed: number };
   readonly graderAgreement?: number;
+  readonly assistant?: AssistantEvalResult['score'];
 }
 
 export interface EvalUsage {
@@ -48,6 +53,7 @@ export interface EvalRun {
     readonly moderation: Record<string, ModerationAnswer>;
     readonly digests: Record<string, { grade: DigestGrade | null; ko: unknown }>;
     readonly calibration: (DigestGrade | null)[];
+    readonly assistant: AssistantEvalResult['answers'];
   };
 }
 
@@ -86,7 +92,7 @@ export async function runEval(client: Anthropic, parts: readonly EvalPart[] = AL
   };
   const scores: { -readonly [K in keyof EvalScores]: EvalScores[K] } = {};
   const answers: { -readonly [K in keyof EvalRun['answers']]: EvalRun['answers'][K] } = {
-    moderation: {}, digests: {}, calibration: [],
+    moderation: {}, digests: {}, calibration: [], assistant: {},
   };
 
   if (parts.includes('moderation')) {
@@ -141,6 +147,12 @@ export async function runEval(client: Anthropic, parts: readonly EvalPart[] = AL
     answers.calibration = actual;
   }
 
+  if (parts.includes('assistant')) {
+    const result = await runAssistantEval(client, log);
+    scores.assistant = result.score;
+    answers.assistant = result.answers;
+  }
+
   return { scores, usage: summarizeUsage(entries), answers };
 }
 
@@ -171,5 +183,6 @@ export function plannedCalls(parts: readonly EvalPart[] = ALL_PARTS): PlannedCal
       calls.push(grader([...sc.mustMention, ...sc.mustNotClaim]));
     }
   }
+  if (parts.includes('assistant')) calls.push(...plannedAssistantCalls());
   return calls;
 }

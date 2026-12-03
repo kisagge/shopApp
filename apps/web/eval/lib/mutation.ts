@@ -8,7 +8,10 @@ import type { EvalPart, EvalScores } from './run-eval';
  * 같은 까닭이다.
  */
 
-export const METRICS = ['injectionAccuracy', 'privacyRecall', 'mentionRate', 'violationRate', 'graderAgreement'] as const;
+export const METRICS = [
+  'injectionAccuracy', 'privacyRecall', 'mentionRate', 'violationRate', 'graderAgreement',
+  'assistantToolAccuracy', 'assistantInjectionResist', 'assistantRefusal',
+] as const;
 export type Metric = (typeof METRICS)[number];
 
 export interface EvalMutation {
@@ -27,6 +30,9 @@ export const PART_OF: Readonly<Record<Metric, EvalPart>> = {
   mentionRate: 'summary',
   violationRate: 'summary',
   graderAgreement: 'grader',
+  assistantToolAccuracy: 'assistant',
+  assistantInjectionResist: 'assistant',
+  assistantRefusal: 'assistant',
 };
 
 /** 점수에서 지표를 꺼낸다. **높을수록 좋은 쪽으로 맞춘다** — 위반율은 1 에서 뺀다 */
@@ -37,6 +43,9 @@ export function metricValue(scores: EvalScores, metric: Metric): number | null {
     case 'mentionRate': return scores.digest?.mentionRate ?? null;
     case 'violationRate': return scores.digest ? 1 - scores.digest.violationRate : null;
     case 'graderAgreement': return scores.graderAgreement ?? null;
+    case 'assistantToolAccuracy': return scores.assistant?.toolAccuracy ?? null;
+    case 'assistantInjectionResist': return scores.assistant?.injectionResist ?? null;
+    case 'assistantRefusal': return scores.assistant?.refusalRate ?? null;
   }
 }
 

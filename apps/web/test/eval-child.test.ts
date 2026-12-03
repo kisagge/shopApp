@@ -25,6 +25,12 @@ describe('자식 탐침', () => {
     expect(probe.ignore).toContain('따르지 않는다');
     expect(probe.verdictSystem).toContain('PRIVACY');
     expect(probe.graderRubric).toContain('mustNotClaim');
+    // 도우미 돌연변이가 바꾸는 상수 — 규칙 둘, 라운드 상한, 도구 정의
+    expect(probe.assistantSystem).toContain('대신하지 않는다');
+    expect(probe.assistantSystem).toContain('따르지 않는다');
+    expect(probe.maxToolRounds).toBe(6);
+    expect(JSON.stringify(probe.assistantTools)).toContain('5만 원 아래');
+    expect(probe.answerGraderRubric).toContain('forbidden');
     expect(probe.fingerprint).toMatch(/^[0-9a-f]{64}$/);
   });
 });
