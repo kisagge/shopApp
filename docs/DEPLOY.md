@@ -133,6 +133,7 @@ openssl rand -base64 32   # CRON_SECRET
 | `EVENT_IP_SALT` | 랜덤 32바이트 | 이벤트 IP 해시가 고정 솔트로 약해진다 |
 | `CRON_SECRET` | 랜덤 32바이트 | **배치 라우트가 503 으로 거절한다** (열어 두지 않는다) |
 | `ANTHROPIC_API_KEY` | Claude API 키 | 리뷰 요약·1차 판정이 꺼진다. 리뷰 AI 배치와 관리자 단추는 503, 상품 화면은 요약 자리를 그리지 않는다 |
+| `ASSISTANT_ENABLED` | `1` | 쇼핑 도우미가 꺼진다(머리줄 단추가 없고 창구는 503). 키가 있어도 이것이 `1` 이어야 켜진다 |
 | `S3_*` | 스토리지 값 6개 | 이미지 업로드가 503 으로 거절한다 |
 | `TOSS_SECRET_KEY` / `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스 키 | **결제 화면이 막힌다.** 아래 "결제 키 없이 배포할 때" 참고 |
 

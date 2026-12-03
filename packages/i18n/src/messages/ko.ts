@@ -879,6 +879,8 @@ export const ko = {
   // 웹훅도 같은 함수를 부른다. 번역은 응답을 만드는 서버가 한다(api/respond 의 localize).
   // 운영 전용 문구는 한국어로 두기로 했으므로 여기 오지 않는다.
   'err.ai.notConfigured': 'AI 키(ANTHROPIC_API_KEY)가 설정되지 않아 실행할 수 없습니다.',
+  'err.assistant.disabled': '쇼핑 도우미가 지금 꺼져 있습니다.',
+  'err.assistant.dailyLimit': '오늘은 도우미를 더 쓸 수 없습니다. 내일 다시 이용해 주세요.',
   'err.order.notFound': '주문을 찾을 수 없습니다.',
   'err.order.alreadyProcessed': '이미 처리된 주문입니다.',
   'err.order.paymentNotFound': '결제 정보가 없습니다.',

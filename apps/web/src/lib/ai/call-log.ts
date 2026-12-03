@@ -1,7 +1,7 @@
 import 'server-only';
 import { prisma } from '@shop/db';
 
-export type AiCallKind = 'verdict' | 'digest' | 'eval-grader';
+export type AiCallKind = 'verdict' | 'digest' | 'eval-grader' | 'assistant';
 export type AiOutcome = 'ok' | 'refusal' | 'max_tokens' | 'invalid' | 'error';
 
 export interface AiCallLogEntry {

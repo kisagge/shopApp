@@ -129,6 +129,12 @@ describe('getAiUsage', () => {
     expect((await getAiUsage(7)).costUsd).toBeNull();
   });
 
+  it('리뷰 AI 호출만 센다 — 도우미 대화가 섞이면 비용과 지연이 흐려진다', async () => {
+    db.aiCallLog.findMany.mockResolvedValue([]);
+    await getAiUsage(7);
+    expect(db.aiCallLog.findMany.mock.calls[0]![0].where.kind).toEqual({ in: ['verdict', 'digest'] });
+  });
+
   it('days 일 전부터 읽는다', async () => {
     db.aiCallLog.findMany.mockResolvedValue([]);
     const before = Date.now();

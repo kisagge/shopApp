@@ -169,6 +169,14 @@ export const RATE_LIMIT = {
    * 같은 선으로 막는다.
    */
   auditExport: { limit: 5, windowMs: MINUTE },
+
+  /**
+   * 쇼핑 도우미. 질문 하나에 모델 호출이 일곱 번까지 나간다.
+   *
+   * **비용의 벽은 이것이 아니라 하루 상한이다**(apps/web 의 assistant/config) — 이 제한기는 인스턴스마다
+   * 메모리에 있어 짧은 연타만 막는다. 사람이 대화하는 속도로는 분당 열이면 넉넉하다.
+   */
+  assistant: { limit: 10, windowMs: MINUTE },
 } as const satisfies Record<string, RateLimitPolicy>;
 
 export type RateLimitSurface = keyof typeof RATE_LIMIT;

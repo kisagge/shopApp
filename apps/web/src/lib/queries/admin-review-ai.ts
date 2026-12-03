@@ -121,7 +121,8 @@ function percentile(sorted: readonly number[], p: number): number | null {
 export async function getAiUsage(days: number): Promise<AiUsage> {
   const since = new Date(Date.now() - days * 86_400_000);
   const rows = await prisma.aiCallLog.findMany({
-    where: { createdAt: { gte: since } },
+    // 리뷰 AI 의 호출만 센다 — 도우미 대화(kind assistant)가 섞이면 이 화면의 비용과 지연이 흐려진다
+    where: { createdAt: { gte: since }, kind: { in: ['verdict', 'digest'] } },
     select: { model: true, inputTokens: true, outputTokens: true, latencyMs: true, outcome: true },
   });
 

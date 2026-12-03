@@ -1432,6 +1432,8 @@ model AiCallLog {
   createdAt     DateTime @default(now())
 
   @@index([createdAt])
+  /// 도우미의 하루 상한을 센다 — 사람마다 오늘의 호출 수
+  @@index([kind, targetId, createdAt])
   @@map("ai_call_logs")
 }
 
