@@ -687,6 +687,7 @@ export const ja: Dictionary = {
   'assistant.notice.timeUp': "時間切れのため、ここまで探しました。",
   'assistant.notice.refused': "この質問にはお答えできません。",
   'assistant.notice.roundsUp': "探せる範囲で探しました。",
+  'assistant.notice.dailyLimit': "本日の利用上限に達したため、ここまでで終了します。明日またご利用ください。",
   'assistant.suggest.addToCart': "カートに入れる",
   'assistant.suggest.wishlist': "お気に入りに追加",
   'assistant.suggest.claimCoupon': "クーポンを受け取る",

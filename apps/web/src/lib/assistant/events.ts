@@ -9,6 +9,7 @@ import { assistantCardSchema } from './cards';
 
 export const NOTICE_KEYS = [
   'assistant.notice.truncated', 'assistant.notice.timeUp', 'assistant.notice.refused', 'assistant.notice.roundsUp',
+  'assistant.notice.dailyLimit',
 ] as const;
 
 export const assistantEventSchema = z.discriminatedUnion('type', [

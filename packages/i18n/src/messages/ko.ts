@@ -724,6 +724,7 @@ export const ko = {
   'assistant.notice.timeUp': "시간이 다 되어 여기까지 찾았습니다.",
   'assistant.notice.refused': "이 질문에는 답할 수 없습니다.",
   'assistant.notice.roundsUp': "찾을 수 있는 만큼 찾았습니다.",
+  'assistant.notice.dailyLimit': "오늘 쓸 수 있는 만큼 다 써서 여기까지 찾았습니다. 내일 다시 이용해 주세요.",
   'assistant.suggest.addToCart': "장바구니에 담기",
   'assistant.suggest.wishlist': "찜하기",
   'assistant.suggest.claimCoupon': "쿠폰 받기",

@@ -31,6 +31,7 @@ beforeEach(() => {
 });
 
 const { SessionNav } = await import('~/components/session-nav');
+const { useAssistantStore } = await import('~/stores/assistant');
 type NavUser = Parameters<typeof SessionNav>[0]['user'];
 
 /**
@@ -95,6 +96,20 @@ describe('로그아웃', () => {
 
     await waitFor(() => expect(auth.signOutEverywhere).toHaveBeenCalledTimes(1));
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('도우미와 나눈 대화도 지운다 — 같은 기기의 다음 사람이 앞사람의 주문 이야기를 보지 않는다', async () => {
+    useAssistantStore.setState({
+      ownerId: 'u1',
+      messages: [{ id: 'm1', role: 'user', text: '내 주문 어디쯤', cards: [], notices: [], streaming: false }],
+    });
+    render(signedIn('CUSTOMER'));
+
+    await userEvent.click(screen.getByRole('button', { name: '로그아웃' }));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(useAssistantStore.getState().messages).toEqual([]);
+    expect(useAssistantStore.getState().ownerId).toBeNull();
   });
 });
 

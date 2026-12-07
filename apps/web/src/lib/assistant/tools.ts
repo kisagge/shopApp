@@ -1,6 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import { PRODUCT_SORT } from '@shop/core';
+import { ORDER_STATUS, PRODUCT_SORT } from '@shop/core';
 import { createTranslator } from '@shop/i18n/all';
 import type { MessageKey } from '@shop/i18n';
 import type { AssistantCard, SuggestAction } from './cards';
@@ -45,7 +45,10 @@ const inputs = {
     useMyCart: z.boolean().optional().describe('참이면 손님의 지금 장바구니로 계산한다'),
     lines: z.array(z.object({ variantId: z.string().min(1), quantity: z.int().min(1).max(99) })).max(QUOTE_LINES_MAX).optional(),
   }),
-  list_my_orders: z.object({ status: z.string().max(30).optional() }),
+  list_my_orders: z.object({
+    // 자유 글이면 모델이 "shipping"·"배송중" 을 짐작해 넣고, 창구가 그것을 못 알아들어 "조회 실패" 로 끝난다
+    status: z.enum(ORDER_STATUS).optional().describe('이 상태의 주문만. SHIPPED=배송중, PREPARING=배송준비, DELIVERED=배송완료, PAID=결제완료'),
+  }),
   get_order: z.object({ orderNo: z.string().regex(/^\d{8}-\d{7}$/) }),
   list_coupons: z.object({ slug: slugSchema.optional().describe('이 상품에 쓸 수 있는 쿠폰만') }),
   list_wishlist: z.object({}),

@@ -11,7 +11,7 @@ const PANEL_ID = 'assistant-panel';
  *
  * 패널을 닫으면 초점을 이 단추로 돌려준다 — 키보드로 쓰는 사람이 닫은 뒤에 길을 잃지 않게.
  */
-export function AssistantLauncher({ loggedIn }: { loggedIn: boolean }) {
+export function AssistantLauncher({ userId }: { userId: string | null }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -33,7 +33,7 @@ export function AssistantLauncher({ loggedIn }: { loggedIn: boolean }) {
       >
         {t('assistant.open')}
       </button>
-      {open && <AssistantPanel id={PANEL_ID} loggedIn={loggedIn} onClose={close} />}
+      {open && <AssistantPanel id={PANEL_ID} userId={userId} onClose={close} />}
     </>
   );
 }

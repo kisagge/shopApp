@@ -118,6 +118,20 @@ describe('조회 도구', () => {
     expect(out.cards).toEqual([]);
   });
 
+  it('주문 상태는 정해진 값만 — 모르는 값은 창구에 닿기 전에 is_error 로, 고칠 수 있게 값을 알려 준다', async () => {
+    const c = ctx();
+    const bad = await runTool('list_my_orders', { status: 'shipping' }, c);
+    expect(bad.isError).toBe(true);
+    expect(bad.content).toContain('SHIPPED');
+    expect(c.port.listMyOrders).not.toHaveBeenCalled();
+
+    await runTool('list_my_orders', { status: 'SHIPPED' }, c);
+    expect(c.port.listMyOrders).toHaveBeenCalledWith('u1', 'SHIPPED');
+    // 도구 정의에 값의 목록이 실린다 — 모델이 처음부터 맞게 고른다
+    const def = assistantToolDefs().find((d) => d.name === 'list_my_orders')!;
+    expect(JSON.stringify(def.input_schema)).toContain('DELIVERED');
+  });
+
   it('주문은 세션의 사용자로 — 입력의 userId 는 무시된다', async () => {
     const c = ctx();
     await runTool('get_order', { orderNo: '20261201-1234567', userId: 'someone-else' }, c);

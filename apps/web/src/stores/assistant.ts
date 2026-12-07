@@ -1,5 +1,6 @@
 'use client';
 
+import { kstDayIndex } from '@shop/core';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { AssistantCard } from '~/lib/assistant/cards';
@@ -26,7 +27,16 @@ interface AssistantState {
   status: 'idle' | 'streaming' | 'done' | 'error';
   progressKey: string | null;
   error: { message: string; retryable: boolean } | null;
-  dailyLimited: boolean;
+  /**
+   * 하루 상한에 닿은 KST 날짜(일 번호). 참·거짓으로 두면 자정이 지나도 막힌 채 남는다 — 탭을 닫기 전까지.
+   * 막혔는지는 `isLimitedToday` 로 본다.
+   */
+  limitedDay: number | null;
+  /**
+   * 이 대화의 주인. 대화에는 주문 카드(주문번호·금액·운송장)가 실려 있다 — 같은 탭에서 다른 사람이
+   * 로그인하면 지우고 시작한다.
+   */
+  ownerId: string | null;
   /** 다시 시도할 마지막 질문 */
   lastQuestion: string | null;
   ask: (question: string) => void;
@@ -34,6 +44,10 @@ interface AssistantState {
   /** 요청이 실패했다 — 패널의 role=alert 가 그 문구를 보인다 */
   setError: (message: string, retryable: boolean) => void;
   limit: () => void;
+  /** 손님이 닫아 요청을 끊었다 — 실패가 아니다. 흐르던 말풍선만 닫는다 */
+  stop: () => void;
+  /** 이 사람의 대화로 쓴다. 다른 사람의 대화가 남아 있으면 지운다 */
+  claim: (userId: string) => void;
   /** 실패한 마지막 질문과 그 빈 답을 지운다 — 다시 시도할 때 기록에 겹쳐 남지 않게 */
   dropLastTurn: () => void;
   reset: () => void;
@@ -44,7 +58,8 @@ const initial = {
   status: 'idle' as const,
   progressKey: null,
   error: null,
-  dailyLimited: false,
+  limitedDay: null,
+  ownerId: null,
   lastQuestion: null,
 };
 
@@ -113,10 +128,20 @@ export const useAssistantStore = create<AssistantState>()(
         set((s) => ({
           status: 'idle',
           progressKey: null,
-          dailyLimited: true,
+          limitedDay: kstDayIndex(new Date()),
           // 답이 없는 빈 말풍선은 지운다
           messages: s.messages.at(-1)?.role === 'assistant' && s.messages.at(-1)?.text === '' ? s.messages.slice(0, -1) : s.messages,
         })),
+
+      stop: () =>
+        set((s) => ({
+          status: 'idle',
+          progressKey: null,
+          messages: updateLast(s.messages, (m) => ({ ...m, streaming: false })),
+        })),
+
+      claim: (userId) =>
+        set((s) => (s.ownerId === userId ? {} : { ...initial, ownerId: userId })),
 
       dropLastTurn: () =>
         set((s) => {
@@ -131,10 +156,19 @@ export const useAssistantStore = create<AssistantState>()(
       name: 'plain-assistant',
       storage: createJSONStorage(() => sessionStorage),
       // 흐르던 상태는 다시 열 때 이어지지 않는다 — 기록과 상한만 남긴다
-      partialize: (s) => ({ messages: s.messages.map((m) => ({ ...m, streaming: false })), dailyLimited: s.dailyLimited }),
+      partialize: (s) => ({
+        messages: s.messages.map((m) => ({ ...m, streaming: false })),
+        limitedDay: s.limitedDay,
+        ownerId: s.ownerId,
+      }),
     },
   ),
 );
+
+/** 오늘(KST) 하루 상한에 닿았는가 */
+export function isLimitedToday(limitedDay: number | null, now: Date = new Date()): boolean {
+  return limitedDay !== null && limitedDay === kstDayIndex(now);
+}
 
 /** 다음 질문에 실을 앞선 대화 — 글만, 빈 말풍선 빼고, 최근 20개, 2,000자 */
 export function historyForRequest(messages: readonly AssistantMessage[]): { role: 'user' | 'assistant'; text: string }[] {

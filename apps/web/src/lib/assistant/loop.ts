@@ -35,6 +35,11 @@ export interface TurnDeps {
   readonly log: (entry: AiCallLogEntry) => Promise<void>;
   readonly signal?: AbortSignal;
   readonly now?: () => number;
+  /**
+   * 오늘 남은 호출 수. 하루 상한은 질문을 받기 전에 한 번 세지만 한 질문이 일곱 번까지 부르므로,
+   * 고리가 남은 수를 넘겨 부르지 않는다. 없으면 상한 없음(eval·검사).
+   */
+  readonly callsLeft?: number;
 }
 
 const FINISH_NOW = '도구를 더 쓸 수 없다. 지금까지 조회한 것만으로 답한다.';
@@ -59,7 +64,8 @@ function retryable(error: unknown): boolean {
  * - 글자 조각은 오는 대로 `text` 로. 끝난 응답의 stop_reason 을 본다.
  * - `tool_use` 면 도구를 함께 돌리고, 결과를 **한 사용자 메시지에 모아** 붙인다. 응답은 생각 블록까지
  *   **그대로** 다시 붙인다 — 이 모델은 고친 생각 블록을 받아들이지 않는다.
- * - 라운드 여섯을 넘으면 도구를 끄고(`tool_choice: none`) 마무리 한 번. 시한이 지나면 아무 호출도 하지 않는다.
+ * - 라운드 여섯을 넘으면 도구를 끄고(`tool_choice: none`) 마무리 한 번. 시한이 지나면 아무 호출도 하지 않고,
+ *   하던 호출은 남은 시간 + 여유(10초)에 고리가 끊는다. 오늘 남은 호출 수를 넘겨 부르지 않는다.
  * - 손님이 닫으면(signal) 더 부르지 않고 조용히 끝난다.
  * - API 오류는 `error` 하나로 끝난다(done 없음). 모르는 내용을 화면에 보내지 않는다.
  */
@@ -76,6 +82,7 @@ export async function* runAssistantTurn(input: TurnInput, deps: TurnDeps): Async
   const system = assistantSystem(input.locale);
   const tools = assistantToolDefs();
   let rounds = 0;
+  let calls = 0;
 
   while (true) {
     if (deps.signal?.aborted) return;
@@ -84,10 +91,24 @@ export async function* runAssistantTurn(input: TurnInput, deps: TurnDeps): Async
       yield { type: 'done' };
       return;
     }
+    if (calls >= (deps.callsLeft ?? Number.POSITIVE_INFINITY)) {
+      yield { type: 'notice', key: 'assistant.notice.dailyLimit' };
+      yield { type: 'done' };
+      return;
+    }
+    calls += 1;
     const finishing = rounds >= MAX_TOOL_ROUNDS;
     if (finishing) messages.push({ role: 'user', content: FINISH_NOW });
 
     const started = now();
+    /*
+     * **호출 하나의 시한은 고리가 직접 건다.** SDK 의 timeout 은 응답 머리가 올 때까지만 잰다 — 스트림이면
+     * 머리가 온 뒤 본문이 멈춰도 아무도 끊지 않는다. 그러면 플랫폼이 60초에 함수를 죽이고, 기록이 남지 않아
+     * 하루 상한도 그 호출을 세지 못한다. 남은 시간 + 여유에 끊고 손님의 닫힘과 묶는다.
+     */
+    const timer = new AbortController();
+    const timeout = setTimeout(() => timer.abort(), Math.max(deadline - now(), 0) + CALL_GRACE_MS);
+    const signal = deps.signal ? AbortSignal.any([deps.signal, timer.signal]) : timer.signal;
     let message: Anthropic.Message;
     try {
       const stream = deps.client.messages.stream(
@@ -100,7 +121,7 @@ export async function* runAssistantTurn(input: TurnInput, deps: TurnDeps): Async
           output_config: { effort: 'low' },
           ...(finishing ? { tool_choice: { type: 'none' as const } } : {}),
         },
-        { timeout: Math.max(deadline - now(), 0) + CALL_GRACE_MS, maxRetries: 0, ...(deps.signal ? { signal: deps.signal } : {}) },
+        { timeout: Math.max(deadline - now(), 0) + CALL_GRACE_MS, maxRetries: 0, signal },
       );
       for await (const event of stream) {
         if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
@@ -111,6 +132,11 @@ export async function* runAssistantTurn(input: TurnInput, deps: TurnDeps): Async
     } catch (error) {
       await record(deps, input.userId, AI_MODEL, 0, 0, now() - started, 'error');
       if (deps.signal?.aborted) return;
+      if (timer.signal.aborted) {
+        yield { type: 'notice', key: 'assistant.notice.timeUp' };
+        yield { type: 'done' };
+        return;
+      }
       console.error('[assistant] 호출 실패', { error });
       yield {
         type: 'error',
@@ -119,6 +145,8 @@ export async function* runAssistantTurn(input: TurnInput, deps: TurnDeps): Async
         retryable: retryable(error),
       };
       return;
+    } finally {
+      clearTimeout(timeout);
     }
 
     const outcome: AiOutcome = message.stop_reason === 'refusal' ? 'refusal' : message.stop_reason === 'max_tokens' ? 'max_tokens' : 'ok';

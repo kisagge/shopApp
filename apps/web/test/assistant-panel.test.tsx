@@ -3,6 +3,7 @@ import { render, screen, within, waitFor } from './render';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { AssistantEvent } from '~/lib/assistant/events';
+import { kstDayIndex } from '@shop/core';
 
 /**
  * 도우미 패널 — 모달이 아니라 옆에서. 답이 흐르는 동안 화면 낭독기는 기다리고, 끝나면 한 번 알린다.
@@ -42,8 +43,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
 });
 
-async function openPanel(loggedIn = true) {
-  render(<AssistantLauncher loggedIn={loggedIn} />);
+async function openPanel(userId: string | null = 'u1') {
+  render(<AssistantLauncher userId={userId} />);
   await userEvent.click(screen.getByRole('button', { name: '도우미' }));
   return screen.getByRole('complementary', { name: '쇼핑 도우미' });
 }
@@ -65,9 +66,111 @@ describe('열고 닫기', () => {
   });
 });
 
+describe('닫으면 멈춘다', () => {
+  it('답이 흐르는 중에 닫으면 요청을 끊는다 — 서버 고리가 더 부르지 않게. 말풍선은 흐르는 중으로 남지 않는다', async () => {
+    const s = controlledStream();
+    fetchMock.mockResolvedValue(s.response);
+    const panel = await openPanel();
+    await userEvent.type(within(panel).getByRole('textbox', { name: '무엇을 찾으세요?' }), '머그컵');
+    await userEvent.click(within(panel).getByRole('button', { name: '보내기' }));
+    s.push({ type: 'text', delta: '찾아보니' });
+    await within(within(panel).getByRole('log')).findByText('찾아보니');
+
+    const signal: AbortSignal = fetchMock.mock.calls[0]![1].signal;
+    expect(signal.aborted).toBe(false);
+    await userEvent.click(within(panel).getByRole('button', { name: '닫기' }));
+    expect(signal.aborted).toBe(true);
+
+    await waitFor(() => expect(useAssistantStore.getState().status).not.toBe('streaming'));
+    // 끊긴 답을 "답변을 마쳤습니다" 로 알리지 않는다
+    expect(useAssistantStore.getState().status).toBe('idle');
+    expect(useAssistantStore.getState().messages.every((m) => !m.streaming)).toBe(true);
+    // 끊은 것은 실패가 아니다 — 다시 열었을 때 오류가 떠 있지 않다
+    expect(useAssistantStore.getState().error).toBeNull();
+  });
+});
+
+describe('응답 전에 닫기', () => {
+  it('창구가 아직 답하지 않았을 때 닫아도 실패로 남지 않는다', async () => {
+    fetchMock.mockImplementation((_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+      }));
+    const panel = await openPanel();
+    await userEvent.type(within(panel).getByRole('textbox', { name: '무엇을 찾으세요?' }), '머그컵{Enter}');
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    await userEvent.click(within(panel).getByRole('button', { name: '닫기' }));
+
+    await waitFor(() => expect(useAssistantStore.getState().status).not.toBe('streaming'));
+    expect(useAssistantStore.getState().error).toBeNull();
+    expect(useAssistantStore.getState().messages.every((m) => !m.streaming)).toBe(true);
+  });
+});
+
+describe('흐르는 동안 초점', () => {
+  it('입력란을 막지 않는다 — 막으면 초점이 문서 처음으로 날아간다. 대신 보내기만 한 번', async () => {
+    const s = controlledStream();
+    fetchMock.mockResolvedValue(s.response);
+    const panel = await openPanel();
+    const box = within(panel).getByRole('textbox', { name: '무엇을 찾으세요?' });
+    await userEvent.type(box, '머그컵{Enter}');
+    await waitFor(() => expect(useAssistantStore.getState().status).toBe('streaming'));
+
+    expect(box).toBeEnabled();
+    expect(box).toHaveFocus();
+    await userEvent.type(box, '하나 더{Enter}');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    s.end();
+  });
+});
+
+describe('사람이 바뀌면 대화도 바뀐다', () => {
+  it('다른 사람의 대화가 남아 있으면 지우고 시작한다 — 주문 카드가 실려 있을 수 있다', async () => {
+    useAssistantStore.setState({
+      ownerId: 'someone-else',
+      messages: [{ id: 'm1', role: 'user', text: '내 주문 어디쯤', cards: [], notices: [], streaming: false }],
+    });
+    const panel = await openPanel('u1');
+    expect(within(within(panel).getByRole('log')).queryByText('내 주문 어디쯤')).toBeNull();
+    expect(useAssistantStore.getState().ownerId).toBe('u1');
+  });
+
+  it('주인은 새로고침 뒤에도 남는다 — 저장된 대화와 함께 적힌다', async () => {
+    await openPanel('u1');
+    const saved = JSON.parse(sessionStorage.getItem('plain-assistant') ?? '{}') as { state?: { ownerId?: string } };
+    expect(saved.state?.ownerId).toBe('u1');
+  });
+
+  it('같은 사람이면 이어진다', async () => {
+    useAssistantStore.setState({
+      ownerId: 'u1',
+      messages: [{ id: 'm1', role: 'user', text: '내 주문 어디쯤', cards: [], notices: [], streaming: false }],
+    });
+    const panel = await openPanel('u1');
+    expect(within(within(panel).getByRole('log')).getByText('내 주문 어디쯤')).toBeInTheDocument();
+  });
+});
+
+describe('하루 상한은 하루만', () => {
+  // 주인을 세운다 — 비어 있으면 열 때 claim 이 저장소를 비워, 날짜를 보지 않고도 풀려 보인다
+  it('어제 막혔으면 오늘은 풀려 있다', async () => {
+    useAssistantStore.setState({ ownerId: 'u1', limitedDay: kstDayIndex(new Date()) - 1 });
+    const panel = await openPanel();
+    expect(within(panel).getByRole('textbox', { name: '무엇을 찾으세요?' })).toBeEnabled();
+    expect(within(panel).queryByText('오늘은 도우미를 더 쓸 수 없습니다. 내일 다시 이용해 주세요.')).toBeNull();
+  });
+
+  it('오늘 막혔으면 다시 열어도 막혀 있다', async () => {
+    useAssistantStore.setState({ ownerId: 'u1', limitedDay: kstDayIndex(new Date()) });
+    const panel = await openPanel();
+    expect(within(panel).getByRole('textbox', { name: '무엇을 찾으세요?' })).toBeDisabled();
+  });
+});
+
 describe('비로그인', () => {
   it('로그인 안내와 돌아올 주소가 실린 링크, 입력란 없음, 창구를 부르지 않는다', async () => {
-    const panel = await openPanel(false);
+    const panel = await openPanel(null);
     expect(within(panel).getByText('로그인하면 도우미를 쓸 수 있습니다.')).toBeInTheDocument();
     expect(within(panel).getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login?next=%2Fproduct%2Fwool-coat');
     expect(within(panel).queryByRole('textbox')).toBeNull();

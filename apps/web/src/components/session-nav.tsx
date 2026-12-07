@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { isNativeShell } from '@shop/native';
 import type { Translator } from '@shop/i18n';
 import { useT } from '~/lib/i18n/client';
+import { useAssistantStore } from '~/stores/assistant';
 
 /**
  * 헤더의 로그인 상태 영역.
@@ -150,6 +151,8 @@ export function SessionNav({
 async function signOut(router: ReturnType<typeof useRouter>): Promise<void> {
   const { signOutEverywhere } = await import('@shop/auth/client');
   await signOutEverywhere();
+  // 도우미 대화는 sessionStorage 에 남는다 — 같은 기기의 다음 사람에게 앞사람의 주문 이야기를 남기지 않는다
+  useAssistantStore.getState().reset();
   router.refresh();
 }
 

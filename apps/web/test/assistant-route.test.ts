@@ -96,6 +96,8 @@ describe('문', () => {
 
     config.today = 99;
     expect((await POST(post(body()))).status).toBe(200);
+    // 한 질문이 여러 번 부르므로 남은 수를 고리에 넘긴다 — 99 번 쓴 사람은 이번 질문에서 한 번만
+    expect(loop.calls.at(-1)!.deps.callsLeft).toBe(1);
   });
 
   it('속도 제한이 걸리면 그 응답, 몸통을 읽지 않는다', async () => {

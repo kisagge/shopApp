@@ -33,7 +33,8 @@ export async function POST(request: Request): Promise<Response> {
   if (limited) return limited;
 
   // 하루 상한이 비용의 벽이다 — 속도 제한은 인스턴스마다 메모리에 있는 과속방지턱이다
-  if ((await countTodayCalls(user.id)) >= ASSISTANT_DAILY_CALL_LIMIT) {
+  const used = await countTodayCalls(user.id);
+  if (used >= ASSISTANT_DAILY_CALL_LIMIT) {
     return await apiError(new AssistantDailyLimitError());
   }
 
@@ -55,7 +56,8 @@ export async function POST(request: Request): Promise<Response> {
       cart: body.cart,
       locale: body.locale,
     },
-    { client, port: liveShopPort, log: recordAiCall, signal: controller.signal },
+    // 한 질문이 일곱 번까지 부른다 — 남은 수를 넘겨 부르지 않게 고리에 넘긴다
+    { client, port: liveShopPort, log: recordAiCall, signal: controller.signal, callsLeft: ASSISTANT_DAILY_CALL_LIMIT - used },
   );
 
   const stream = new ReadableStream<Uint8Array>({

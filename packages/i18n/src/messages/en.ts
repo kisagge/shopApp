@@ -692,6 +692,7 @@ export const en: Dictionary = {
   'assistant.notice.timeUp': "Time ran out — this is what I found.",
   'assistant.notice.refused': "I can't answer this question.",
   'assistant.notice.roundsUp': "That's as far as I could look.",
+  'assistant.notice.dailyLimit': "You've reached today's limit, so I stopped here. Please try again tomorrow.",
   'assistant.suggest.addToCart': "Add to cart",
   'assistant.suggest.wishlist': "Add to wishlist",
   'assistant.suggest.claimCoupon': "Get coupon",

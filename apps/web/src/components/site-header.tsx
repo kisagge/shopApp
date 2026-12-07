@@ -81,7 +81,7 @@ export async function SiteHeader() {
           {/* 좁은 화면에서도 남긴다 — 알림은 놓치면 뜻이 없다 */}
           <NotificationBell />
           {/* 쇼핑 도우미. 키와 전용 스위치가 둘 다 있을 때만 그린다 */}
-          {isAssistantEnabled() && <AssistantLauncher loggedIn={viewer !== null} />}
+          {isAssistantEnabled() && <AssistantLauncher userId={viewer?.id ?? null} />}
           <CartBadge />
         </div>
       </div>

@@ -170,6 +170,79 @@ describe('시한', () => {
   });
 });
 
+describe('호출 하나의 시한 — 본문이 멈춰도 끊는다', () => {
+  /** 머리는 왔는데 본문이 오지 않는 스트림. signal 이 끊어야만 끝난다 */
+  function stalledClient() {
+    const sent: { options: any }[] = [];
+    const stream = vi.fn((_params: any, options: any) => {
+      sent.push({ options });
+      return {
+        async *[Symbol.asyncIterator]() {
+          yield { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: '찾아보니' } };
+          await new Promise((_, reject) => {
+            options.signal.addEventListener('abort', () => reject(new Anthropic.APIUserAbortError()), { once: true });
+          });
+        },
+        finalMessage: async () => { throw new Error('안 불려야 한다'); },
+      };
+    });
+    return { client: { messages: { stream } } as unknown as Anthropic, stream, sent };
+  }
+
+  it('SDK 의 timeout 은 머리까지만이다 — 고리가 남은 시간 + 10초에 직접 끊고, 시한 안내로 끝낸다', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { client, stream } = stalledClient();
+      const events: AssistantEvent[] = [];
+      const done = (async () => { for await (const e of runAssistantTurn(input(), deps(client))) events.push(e); })();
+
+      await vi.advanceTimersByTimeAsync(35_000 + 10_000 - 1);
+      expect(events.some((e) => e.type === 'done')).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await done;
+
+      expect(stream).toHaveBeenCalledTimes(1);
+      expect(events.slice(-2)).toEqual([{ type: 'notice', key: 'assistant.notice.timeUp' }, { type: 'done' }]);
+      // 끊긴 호출도 기록한다 — 하루 상한이 그것을 센다
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(log.mock.calls[0]![0]).toMatchObject({ kind: 'assistant', outcome: 'error' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('끝난 호출의 시계는 치운다 — 다음 호출을 끊지 않는다', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { client } = fakeClient([toolUse({ id: 't', name: 'list_wishlist', input: {} }), text('끝')]);
+      await collect(runAssistantTurn(input(), deps(client)));
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('오늘 남은 호출', () => {
+  it('남은 수만큼만 부르고, 다 쓰면 안내 후 끝', async () => {
+    const { client, stream } = fakeClient([
+      toolUse({ id: 'a', name: 'list_wishlist', input: {} }),
+      toolUse({ id: 'b', name: 'list_wishlist', input: {} }),
+      text('안 불려야 한다'),
+    ]);
+    const events = await collect(runAssistantTurn(input(), deps(client, { callsLeft: 2 })));
+
+    expect(stream).toHaveBeenCalledTimes(2);
+    expect(events.slice(-2)).toEqual([{ type: 'notice', key: 'assistant.notice.dailyLimit' }, { type: 'done' }]);
+  });
+
+  it('주지 않으면 상한 없음(eval·검사)', async () => {
+    const { client, stream } = fakeClient([toolUse({ id: 'a', name: 'list_wishlist', input: {} }), text('끝')]);
+    await collect(runAssistantTurn(input(), deps(client)));
+    expect(stream).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('멈춤', () => {
   it('refusal → 안내 후 끝', async () => {
     const { client } = fakeClient([{ content: [], stop_reason: 'refusal' }]);
@@ -212,7 +285,8 @@ describe('멈춤', () => {
     const events = await collect(runAssistantTurn(input(), deps(client, { signal: controller.signal, port: p })));
 
     expect(stream).toHaveBeenCalledTimes(1);
-    expect(sent[0]!.options.signal).toBe(controller.signal);
+    // 호출에 실린 signal 은 손님의 닫힘을 따른다(고리가 따로 거는 시한과 묶은 것)
+    expect(sent[0]!.options.signal.aborted).toBe(true);
     expect(events.some((e) => e.type === 'done' || e.type === 'error')).toBe(false);
     // 닫힌 뒤에 끝난 응답의 도구는 돌리지 않는다 — 조회도 돈이다
     expect(p.listWishlist).not.toHaveBeenCalled();

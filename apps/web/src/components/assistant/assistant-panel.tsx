@@ -7,7 +7,7 @@ import type { MessageKey } from '@shop/i18n';
 import { createEventDecoder } from '~/lib/assistant/events';
 import type { AssistantRequest } from '~/lib/assistant/request';
 import { useLocale, useT } from '~/lib/i18n/client';
-import { historyForRequest, useAssistantStore } from '~/stores/assistant';
+import { historyForRequest, isLimitedToday, useAssistantStore } from '~/stores/assistant';
 import { useCartStore } from '~/stores/cart';
 import { AssistantCardView } from './assistant-cards';
 
@@ -24,17 +24,26 @@ function productSlugOf(pathname: string): string | null {
  * - 비로그인 손님에게는 로그인 안내만 있다. 창구를 부르지 않는다.
  * - 열면 입력란에 초점, Esc 로 닫는다(초점을 단추로 돌려주는 것은 단추 쪽이 한다).
  */
-export function AssistantPanel({ id, loggedIn, onClose }: { id: string; loggedIn: boolean; onClose: () => void }) {
+export function AssistantPanel({ id, userId, onClose }: { id: string; userId: string | null; onClose: () => void }) {
   const t = useT();
   const locale = useLocale();
   const pathname = usePathname() ?? '/';
   const input = useRef<HTMLInputElement>(null);
   const [question, setQuestion] = useState('');
-  const { messages, status, progressKey, error, dailyLimited, lastQuestion } = useAssistantStore();
+  const { messages, status, progressKey, error, limitedDay, lastQuestion } = useAssistantStore();
   const store = useAssistantStore;
+  const dailyLimited = isLimitedToday(limitedDay);
+  /** 흐르는 요청. 패널이 닫히면 끊는다 — 서버 고리가 손님이 안 보는 답을 위해 계속 부르지 않게 */
+  const inflight = useRef<AbortController | null>(null);
+
+  // 다른 사람의 대화가 남아 있으면 지운다(같은 탭에서 로그아웃 뒤 다른 사람이 로그인한 경우)
+  useEffect(() => {
+    if (userId) store.getState().claim(userId);
+  }, [userId, store]);
 
   useEffect(() => {
     input.current?.focus();
+    return () => inflight.current?.abort();
   }, []);
 
   /*
@@ -56,6 +65,8 @@ export function AssistantPanel({ id, loggedIn, onClose }: { id: string; loggedIn
   async function send(text: string) {
     const trimmed = text.trim();
     if (!trimmed) return;
+    const controller = new AbortController();
+    inflight.current = controller;
     const history = historyForRequest(store.getState().messages);
     store.getState().ask(trimmed);
     const body: AssistantRequest = {
@@ -70,6 +81,7 @@ export function AssistantPanel({ id, loggedIn, onClose }: { id: string; loggedIn
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
+        signal: controller.signal,
       });
       if (!res.ok || !res.body) {
         const data = (await res.json().catch(() => null)) as { code?: string; message?: string } | null;
@@ -82,6 +94,8 @@ export function AssistantPanel({ id, loggedIn, onClose }: { id: string; loggedIn
       }
       const decode = createEventDecoder();
       const reader = res.body.getReader();
+      // 끊기면 읽기도 놓는다 — fetch 구현에 따라 본문이 끊김을 모를 수 있다
+      controller.signal.addEventListener('abort', () => void reader.cancel().catch(() => undefined), { once: true });
       const text = new TextDecoder();
       let ended = false;
       for (;;) {
@@ -92,15 +106,24 @@ export function AssistantPanel({ id, loggedIn, onClose }: { id: string; loggedIn
           if (event.type === 'done' || event.type === 'error') ended = true;
         }
       }
+      if (controller.signal.aborted) {
+        store.getState().stop();
+        return;
+      }
       // 끝 이벤트 없이 닫혔으면 여기서 닫는다 — 말풍선이 영영 흐르는 중으로 남지 않게
       if (!ended) store.getState().apply({ type: 'done' });
     } catch {
-      store.getState().setError(t('assistant.suggest.failed'), true);
+      // 손님이 닫아 끊은 것은 실패가 아니다
+      if (controller.signal.aborted) store.getState().stop();
+      else store.getState().setError(t('assistant.suggest.failed'), true);
+    } finally {
+      if (inflight.current === controller) inflight.current = null;
     }
   }
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (streaming) return;
     const text = question;
     setQuestion('');
     void send(text);
@@ -127,7 +150,7 @@ export function AssistantPanel({ id, loggedIn, onClose }: { id: string; loggedIn
         <button type="button" onClick={onClose} className="h-9 px-2 text-[13px]">{t('assistant.close')}</button>
       </header>
 
-      {!loggedIn ? (
+      {!userId ? (
         <div className="p-4 text-[13px]">
           <p>{t('assistant.loginRequired')}</p>
           <p className="mt-2">
@@ -177,10 +200,11 @@ export function AssistantPanel({ id, loggedIn, onClose }: { id: string; loggedIn
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={t('assistant.placeholder')}
               maxLength={2_000}
-              disabled={dailyLimited || streaming}
+              // 흐르는 동안 막지 않는다 — 초점이 있는 칸을 막으면 브라우저가 초점을 문서 처음으로 돌린다
+              disabled={dailyLimited}
               className="h-10 min-w-0 flex-1 rounded-sm border border-[var(--border-strong)] px-3 text-[14px]"
             />
-            <button type="submit" disabled={dailyLimited || streaming} className="h-10 rounded-sm bg-[var(--fg)] px-4 text-[13px] text-[var(--bg)] disabled:opacity-50">
+            <button type="submit" disabled={dailyLimited} aria-disabled={streaming} className="h-10 rounded-sm bg-[var(--fg)] px-4 text-[13px] text-[var(--bg)] disabled:opacity-50 aria-disabled:opacity-50">
               {t('assistant.send')}
             </button>
           </form>
