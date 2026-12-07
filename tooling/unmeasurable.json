@@ -45,7 +45,7 @@
         "tell": "네이티브 셸도 문지기가 밟는다"
       }
     ],
-    "accepted": "빌드가 되는지와 기기에서 도는지는 사람이 Xcode·Android Studio 로 본다. **이 자리가 좁아진 적이 있다**: 예전에는 동기화도 못 재는 것으로 적혀 있었고, 그것을 까닭으로 node-tar 권고 열일곱이 면제에 있었다. 재 보니 동기화는 게이트에 넣을 수 있었고 — tar 가 그 길을 지나므로 — 올려서 지웠다. 남은 `glob` 면제의 까닭은 이것이 아니다(그 코드가 도는 명령을 우리가 부르지 않는다, tooling/audit-allow.json)."
+    "accepted": "빌드가 되는지와 기기에서 도는지는 사람이 Xcode·Android Studio 로 본다. **이 자리가 좁아진 적이 있다**: 예전에는 동기화도 못 재는 것으로 적혀 있었고, 그것을 까닭으로 node-tar 권고 열일곱이 면제에 있었다. 재 보니 동기화는 게이트에 넣을 수 있었고 — tar 가 그 길을 지나므로 — 올려서 지웠다. 뒤에 남았던 `glob` 면제도 rimraf 가 glob 14 를 받게 되어 올려서 지웠다(pnpm-workspace.yaml)."
   },
   "route-ending-coverage": {
     "where": "apps/web/src/lib/api/respond.ts",

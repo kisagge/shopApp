@@ -382,21 +382,16 @@ describe('iOS 밀기 뒤로가기', () => {
 
 
 /**
- * 면제해 둔 권고의 까닭.
+ * 큰 판을 건너 올린 tar 의 까닭.
  *
- * **면제는 판단이고, 판단은 사실에 걸려 있다.** 허용 목록의 `glob` 은 "그 코드가 우리
- * 기계에서 돌지 않는다" 를 까닭으로 적고 있다 — CLI 안에서 rimraf(그 글로브를 쓰는 것)를
- * 들여오는 파일은 `cap migrate` 와 `cap build ios` 둘뿐이고, 우리는 둘 다 부르지 않는다.
+ * 예전에는 "올려 보고 확인할 자리가 게이트에 없다" 를 까닭으로 tar·glob 권고를 면제에 두었다. 그래서
+ * `cap sync` 를 문지기 단계로 넣어 확인할 자리를 만들었고(3초다), **tar 는 그 길을 지나므로 큰 판을
+ * 건너 올려 권고 열일곱을 지웠다.** glob 은 그 뒤 rimraf 가 14 를 받게 되어 면제 없이 올렸다.
  *
- * 그 전에는 "올려 보고 확인할 자리가 게이트에 없다" 고 적혀 있었다. 그래서 `cap sync` 를
- * 문지기 단계로 넣어 확인할 자리를 만들었고(3초다), **tar 는 그 길을 지나므로 큰 판을 건너
- * 올려 권고 열일곱을 지웠다.** 남은 `glob` 은 길 자체가 없는 경우라 올릴 이유가 없다.
- *
- * **그 사실은 CLI 의 판이 바뀌면 조용히 달라진다.** 그러면 적어 둔 까닭이 거짓이 되는데
- * 권고는 그대로 뜨니 "낡은 면제" 로도 안 걸린다 — 감사의 네 규칙이 못 보는 자리다. 그래서
- * 여기서 센다.
+ * **그 판단은 CLI 의 판이 바뀌면 조용히 달라진다** — tar 를 쓰는 자리가 늘거나 남의 아카이브를 풀기
+ * 시작하면 적어 둔 까닭이 거짓이 된다. 그래서 여기서 센다.
  */
-describe('면제해 둔 권고의 까닭', () => {
+describe('큰 판을 건너 올린 tar 의 까닭', () => {
   /** 깔려 있는 @capacitor/cli 의 dist — 판이 바뀌어도 해석으로 찾는다 */
   const DIST = join(
     dirname(createRequire(import.meta.url).resolve('@capacitor/cli/package.json', {
@@ -422,21 +417,6 @@ describe('면제해 둔 권고의 까닭', () => {
   it('CLI 의 dist 를 실제로 읽었다 — 못 읽으면 아래가 전부 헛돈다', () => {
     expect(jsFiles(DIST).length).toBeGreaterThan(20);
     expect(importing("require(\"tar\")").length).toBeGreaterThan(0);
-  });
-
-  it('글로브는 우리가 부르지 않는 두 명령에만 있다', () => {
-    // 직접 들여오는 자리는 없고, 오직 rimraf 를 지나서만 닿는다
-    expect(importing("require(\"glob\")")).toEqual([]);
-    expect(importing('rimraf')).toEqual(['ios/build.js', 'tasks/migrate.js']);
-  });
-
-  it('우리는 그 두 명령을 부르지 않는다', () => {
-    const scripts: Record<string, string> = JSON.parse(
-      read(join(ROOT, 'apps', 'mobile', 'package.json')),
-    ).scripts;
-    const all = Object.values(scripts).join(' ; ');
-    expect(all, 'cap migrate 를 부른다 — 그러면 글로브 면제의 까닭이 거짓이다').not.toMatch(/cap\s+migrate/);
-    expect(all, 'cap build 를 부른다 — 빌드는 Xcode·Android Studio 로 한다').not.toMatch(/cap\s+build/);
   });
 
   /**
