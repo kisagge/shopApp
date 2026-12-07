@@ -86,7 +86,12 @@ const broken = [];
 const empty = [];
 for (const entry of entries) {
   const index = entries.indexOf(entry);
-  const covered = await coverageOf(entry, join(scratch, `cov-${index}`));
+  /*
+   * **검사 파일 자신을 바꾸는 항목은 덮임을 재지 않는다.** 커버리지는 소스를 계량하고
+   * 검사 파일은 계량 대상이 아니라 늘 0% 로 나온다 — 그런데 그 검사를 돌리면 그 파일은
+   * 반드시 지나간다(돌리는 것이 그것이다). 재 보려다 한 항목을 거짓으로 걸렀다.
+   */
+  const covered = entry.file.startsWith('test/') ? 100 : await coverageOf(entry, join(scratch, `cov-${index}`));
   if (covered === 0) {
     console.log(`  ✗  ${entry.name}: 고른 검사가 그 파일을 지나지 않는다 — 살아남아도 뜻이 없다`);
     empty.push(entry.name);

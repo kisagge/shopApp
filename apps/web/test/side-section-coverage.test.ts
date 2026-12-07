@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { renderedSections } from './support/page-sections';
 
 /**
  * `Suspense` 로 내려보낸 조각은 스스로 넘어짐을 막는다.
@@ -13,72 +12,13 @@ import { dirname, join } from 'node:path';
  * 그 선언을 지키는 자리는 `sideSection` 하나다(side-section.tsx). 여기서는 **감싸 보낸 조각이
  * 전부 그 길을 지나는지**만 본다 — 조각이 늘어나는 것은 쉽고, 그때 감싸는 것을 잊는 것도 쉽다.
  *
+ * **화면이 Suspense 에 직접 넘긴 것만 본다.** 한 겹 거쳐 감싸인 안쪽 조각은 감싸는 쪽이 이미
+ * 막고 있다(`<Suspense><Collections/></Suspense>` 안의 `<CollectionStrip/>`) — 안쪽까지
+ * 요구하면 같은 것을 두 번 감싸게 된다. 반대쪽(막는 조각)은 `blocking-section-queries` 가 본다.
+ *
  * 면제는 두지 않았다. 둘 이유가 생기면 까닭과 함께 적는다.
  */
-const APP = join(process.cwd(), 'src', 'app');
-
-function pages(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) return pages(full);
-    return entry.name === 'page.tsx' ? [full] : [];
-  });
-}
-
-/** `<Suspense …>…</Suspense>` 한 덩어리씩 */
-const blocks = (source: string) => [...source.matchAll(/<Suspense\b[^>]*>([\s\S]*?)<\/Suspense>/g)].map((m) => m[1]!);
-
-/** 그 안에서 처음 그리는 조각의 이름 */
-const firstComponent = (inner: string) => /<([A-Z]\w+)/.exec(inner)?.[1] ?? null;
-
-/** 같은 파일 안의 `async function X` 몸통 — 중괄호 짝을 맞춰 자른다 */
-function localBody(source: string, name: string): string | null {
-  const head = new RegExp(`async function ${name}\\b`).exec(source);
-  if (!head) return null;
-  const open = source.indexOf('{', head.index);
-  let depth = 0;
-  for (let i = open; i < source.length; i += 1) {
-    if (source[i] === '{') depth += 1;
-    else if (source[i] === '}') {
-      depth -= 1;
-      if (depth === 0) return source.slice(open, i + 1);
-    }
-  }
-  return null;
-}
-
-/** 수입해 온 조각이면 그 파일을 읽는다 */
-function importedSource(pagePath: string, source: string, name: string): string | null {
-  for (const m of source.matchAll(/import \{([^}]+)\} from '([^']+)';/g)) {
-    const named = m[1]!.split(',').map((part) => part.trim().split(' as ')[0]!.trim());
-    if (!named.includes(name)) continue;
-    const spec = m[2]!;
-    const base = spec.startsWith('~/')
-      ? join(process.cwd(), 'src', spec.slice(2))
-      : spec.startsWith('.')
-        ? join(dirname(pagePath), spec)
-        : null;
-    if (base === null) continue;
-    for (const candidate of [`${base}.tsx`, `${base}.ts`, join(base, 'index.tsx')]) {
-      if (existsSync(candidate)) return readFileSync(candidate, 'utf8');
-    }
-  }
-  return null;
-}
-
-/** 감싸 보낸 조각마다 {어느 화면, 조각 이름, 그 조각의 소스} */
-const streamed = pages(APP).flatMap((page) => {
-  const source = readFileSync(page, 'utf8');
-  return blocks(source).flatMap((inner) => {
-    const name = firstComponent(inner);
-    if (name === null) return [];
-    return [{
-      page: page.slice(APP.length + 1),
-      name,
-      source: localBody(source, name) ?? importedSource(page, source, name),
-    }];
-  });
-});
+const streamed = renderedSections().filter((section) => section.wrapped === 'direct');
 
 describe('흘려보낸 조각', () => {
   it('감싸 보낸 조각을 실제로 찾아냈다 — 못 찾으면 아래가 헛돈다', () => {
