@@ -37,6 +37,16 @@ export async function runReviewAi(opts: {
 
   const deadline = Date.now() + opts.budgetMs;
   const scope = opts.productId ? { productId: opts.productId } : {};
+  /*
+   * **차례가 필요하다 — 나란히 돌리지 않는다.**
+   *
+   * 요약은 **보이는 리뷰**로 만든다. 판정이 먼저 끝나야 그 판정으로 숨은 리뷰가 빠지고, 그
+   * 뒤에 요약이 돌아야 숨긴 글이 요약에 섞이지 않는다. 둘의 의존은 값이 아니라 DB 를 지나가므로
+   * 코드만 봐서는 바꿔도 되는 것처럼 보인다 — 그래서 적어 둔다.
+   *
+   * 시간 예산(`deadline`)도 하나다. 나란히 돌리면 둘이 같은 예산을 다투고, 모델 호출이 한꺼번에
+   * 두 배로 나간다.
+   */
   const verdicts = await judgePending({ client, max: opts.maxReviews, deadline, ...scope });
   const digests = await refreshDigests({ client, max: opts.maxProducts, deadline, ...scope });
   return { verdicts, digests };

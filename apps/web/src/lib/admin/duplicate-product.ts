@@ -63,8 +63,14 @@ export async function duplicateProduct(actor: Actor, productId: string): Promise
     throw new ProductError('PRODUCT_NOT_FOUND', 404);
   }
 
-  const slug = await firstFreeSlug(source.slug);
-  const skus = await freeSkus(source.variants.map((v) => v.sku));
+  /*
+   * **둘은 서로를 안 본다.** 빈 슬러그 찾기와 빈 SKU 찾기는 각각 다른 표를 묻는다 — 차례로
+   * 기다리면 운영자가 복제 단추를 누른 뒤 왕복 두 번을 기다린다.
+   */
+  const [slug, skus] = await Promise.all([
+    firstFreeSlug(source.slug),
+    freeSkus(source.variants.map((v) => v.sku)),
+  ]);
   const name = copyNameOf(source.name);
 
   const created = await prisma.$transaction(async (tx) => {
