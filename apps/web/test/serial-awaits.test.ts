@@ -18,13 +18,17 @@ import { withoutComments } from './support/source-text';
  *
  * ── 어떻게 세는가 ───────────────────────────────────────
  *
- * **바로 붙어 있는 두 줄만** 본다(`const a = await f(); const b = await g();`). 사이에 다른
- * 문장이 있으면 그 문장이 순서를 만들 수 있고, 뒤가 앞의 이름을 쓰면 당연히 차례가 필요하다.
- * 좁게 세는 쪽을 택했다 — 넓게 세면 면제가 목록으로 되돌아간다.
+ * **한 묶음 안의 짝을 본다.** 같은 들여쓰기로 이어진 `const x = await …;` 들을 한 묶음으로
+ * 모으고(사이의 빈 줄과 주석은 끊지 않는다), 그 안에서 **뒤가 앞의 값을 쓰지 않는 짝**을 센다.
+ * 처음에는 바로 붙은 두 줄만 봤는데, 그러면 주석 한 덩어리를 사이에 둔 짝이 빠져나간다 —
+ * 실제로 크론의 두 정리 작업이 그렇게 빠져 있었다.
  *
- * **못 잡는 것도 적어 둔다.** 세 줄 이상 쌓인 것, `if` 를 사이에 둔 것, 함수로 한 겹 감싼
- * 것은 안 본다. 그리고 DB 를 지나가는 의존(판정이 먼저 커밋돼야 요약이 그것을 읽는 것)은
- * 코드만 봐서는 알 수 없다 — 그래서 면제에 까닭을 적는다.
+ * **흐름을 바꾸는 문장은 묶음을 끊는다.** `if (!user) return …` 이 사이에 있으면 뒤의 조회는
+ * 앞의 판단에 매여 있는 것이고(권한을 보기 전에 묻지 않는다), 그것은 묶을 자리가 아니다.
+ *
+ * **못 잡는 것도 적어 둔다.** 함수로 한 겹 감싼 것, 반복문 안에서 차례로 기다리는 것은 안 본다.
+ * 그리고 DB 를 지나가는 의존(판정이 먼저 커밋돼야 요약이 그것을 읽는 것)은 코드만 봐서는 알 수
+ * 없다 — 그래서 면제에 까닭을 적는다.
  */
 const SRC = join(process.cwd(), 'src');
 
@@ -66,29 +70,59 @@ const free = (name: string | null) => name !== null && (cached.has(name) || name
 const awaited = (rhs: string): string | null =>
   (/^([\w.]+)\s*\(/.exec(rhs.trim()) ?? /^(\w+)$/.exec(rhs.trim()))?.[1]?.split('.').pop() ?? null;
 
-/** 바로 붙어 있고, 뒤가 앞의 값을 쓰지 않는 `await` 짝 */
-function serialPairs(code: string): { line: number; first: string; second: string }[] {
+interface Waiting {
+  readonly line: number;
+  readonly indent: string;
+  readonly bound: string[];
+  readonly rhs: string;
+  readonly name: string | null;
+}
+
+/** 흐름을 바꾸는 문장 없이 이어진 기다림들 — 빈 줄과 주석은 끊지 않는다 */
+function runsOf(code: string): Waiting[][] {
   const lines = code.split('\n');
+  const runs: Waiting[][] = [];
+  let run: Waiting[] = [];
+  const flush = () => {
+    if (run.length >= 2) runs.push(run);
+    run = [];
+  };
+
+  for (const [index, line] of lines.entries()) {
+    const m = /^(\s*)const (?:\{([^}]*)\}|(\w+)) = await ([^;]+);\s*$/.exec(line);
+    if (m !== null) {
+      const bound = (m[2] ? m[2].split(',').map((part) => part.trim().split(':').pop()!.trim()) : [m[3]!]).filter(Boolean);
+      // 들여쓰기가 달라지면 다른 블록이다
+      if (run.length > 0 && run[0]!.indent !== m[1]) flush();
+      run.push({ line: index + 1, indent: m[1]!, bound, rhs: m[4]!, name: awaited(m[4]!) });
+      continue;
+    }
+    if (line.trim() === '') continue;
+    flush();
+  }
+  flush();
+  return runs;
+}
+
+/** 한 묶음 안에서, 뒤가 앞의 값을 쓰지 않는 I/O 짝 */
+function serialPairs(code: string): { line: number; first: string; second: string }[] {
   const out: { line: number; first: string; second: string }[] = [];
-  for (let i = 0; i < lines.length - 1; i += 1) {
-    const a = /^(\s*)const (?:\{([^}]*)\}|(\w+)) = await ([^;]+);\s*$/.exec(lines[i]!);
-    if (a === null) continue;
-    const b = /^(\s*)const (?:\{[^}]*\}|\w+) = await ([^;]+);\s*$/.exec(lines[i + 1]!);
-    if (b === null || a[1] !== b[1]) continue;
-
-    const bound = (a[2] ? a[2].split(',').map((part) => part.trim().split(':').pop()!.trim()) : [a[3]!]).filter(Boolean);
-    if (bound.some((name) => new RegExp(`\\b${name}\\b`).test(b[2]!))) continue;
-
-    const first = awaited(a[4]!);
-    const second = awaited(b[2]!);
-    if (free(first) || free(second)) continue;
-    out.push({ line: i + 1, first: first ?? '?', second: second ?? '?' });
+  for (const run of runsOf(code)) {
+    for (const [i, a] of run.entries()) {
+      for (const b of run.slice(i + 1)) {
+        if (a.bound.some((name) => new RegExp(`\\b${name}\\b`).test(b.rhs))) continue;
+        if (free(a.name) || free(b.name)) continue;
+        out.push({ line: a.line, first: a.name ?? '?', second: b.name ?? '?' });
+      }
+    }
   }
   return out;
 }
 
 /** 차례가 필요한 자리와 그 까닭 */
 const EXEMPT: Readonly<Record<string, string>> = {
+  'app/api/cron/rollup-events/route.ts':
+    '**기다리는 사람이 없다.** 새벽에 도는 정리 배치이고 두 걸음은 다른 표를 만진다 — 묶어서 얻는 것은 벽시계 시간 몇 초뿐이다. 반대로 차례로 두면 **어느 걸음이 얼마나 지웠는지**가 분명하다: 앞이 넘어지면 뒤는 아예 돌지 않고, 감사 로그에는 실제로 지운 걸음만 남는다. 묶으면 한쪽이 넘어졌을 때 다른 쪽의 결과가 보고되지 않는다.',
   'lib/review-ai/run.ts':
     '**의존이 DB 를 지나간다.** 요약은 보이는 리뷰로 만들므로 판정이 먼저 커밋돼야 숨긴 글이 요약에 섞이지 않는다 — 값으로는 안 보이는 차례다. 시간 예산도 하나라서, 나란히 돌리면 둘이 그것을 다투고 모델 호출이 한꺼번에 두 배로 나간다.',
 };
