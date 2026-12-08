@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 /**
@@ -219,5 +221,101 @@ describe('네이티브 동기화 단계', () => {
         /git status --porcelain -- apps\/mobile/,
       );
     }
+  });
+});
+
+/**
+ * 판마다 다른 자리를 쓴다.
+ *
+ * **문지기가 두 판 동시에 돌면 서로를 덮었다.** 일회용 DB 이름(`plain_ci_local`)과 웹서버
+ * 포트(3100)가 고정이었는데, 이 저장소는 워크트리를 쓴다(`.claude/worktrees/*`). 2026-12-03 에
+ * 한 판을 그렇게 잃었고 **증상이 엉뚱한 자리에서 나타났다**: 시드의 자기검사가 "구매확정 주문
+ * 473건의 적립 원장이 두 줄" 이라고 졌다. 저쪽 e2e 가 만든 주문이 내 DB 에 섞인 것이었는데,
+ * 소스에는 아무 문제가 없었고 **내 변경이 깨뜨린 것과 똑같이 보였다** — 그 길로 가면 멀쩡한
+ * 코드를 한참 뒤진다.
+ *
+ * 그래서 둘을 폴더 경로에서 뽑는다. 여기서는 **글이 아니라 실행으로** 본다 — 스크립트의
+ * `where` 모드로 두 폴더의 값을 받아 견준다. 글로만 보면 뽑는 식이 바뀌어도 통과한다.
+ */
+describe('판마다 다른 자리', () => {
+  const sh = () => readFileSync(join(ROOT, 'tooling/ci-local.sh'), 'utf8');
+  const where = (cwd: string): string =>
+    execFileSync('bash', [join(ROOT, 'tooling/ci-local.sh'), 'where'], { cwd, encoding: 'utf8' }).trim();
+
+  it('폴더가 다르면 DB 이름과 포트가 **둘 다** 다르다', () => {
+    const here = where(ROOT);
+    const there = where(tmpdir());
+
+    expect(here, `${ROOT} 의 값이 모양을 안 지킨다`).toMatch(/^plain_ci_\w+_\d+ \d{4}$/);
+    expect(there).toMatch(/^plain_ci_\w+_\d+ \d{4}$/);
+
+    /*
+     * **따로 견준다.** 합친 글자로만 보면 한쪽만 고정돼도 통과한다 — 이름을 다시
+     * `plain_ci_local` 로 못 박아도 포트가 달라서 두 글자가 달라지기 때문이다(돌연변이를
+     * 짜다 알았다). 이름이 같으면 서로의 DB 를 덮고, 포트가 같으면 서버가 못 묶인다.
+     */
+    const [hereDb, herePort] = here.split(' ');
+    const [thereDb, therePort] = there.split(' ');
+    expect(thereDb, '다른 폴더인데 같은 DB 를 쓴다 — 서로의 DB 를 덮는다').not.toBe(hereDb);
+    expect(therePort, '다른 폴더인데 같은 포트를 쓴다 — 서버가 못 묶인다').not.toBe(herePort);
+  });
+
+  it('같은 폴더면 늘 같은 값이다 — 남은 DB 를 보고 어느 판인지 알 수 있게', () => {
+    expect(where(ROOT)).toBe(where(ROOT));
+  });
+
+  it('고정 이름·고정 포트가 남아 있지 않다', () => {
+    const source = sh();
+    expect(source, 'DB 이름이 다시 고정됐다').not.toMatch(/DB_NAME=plain_ci_local/);
+    expect(source, '로그인 주소가 3100 으로 못 박혔다').not.toMatch(/localhost:3100/);
+    // 뽑은 포트를 playwright 가 읽어야 한다 — 안 읽으면 서버는 3100 에 뜬다
+    expect(source).toMatch(/export E2E_PORT/);
+    expect(
+      readFileSync(join(ROOT, 'apps/web/playwright.config.ts'), 'utf8'),
+      'playwright 가 E2E_PORT 를 안 읽는다',
+    ).toMatch(/process\.env\['E2E_PORT'\]/);
+  });
+
+  /**
+   * **안 보면 남의 서버를 상대로 돈다.** 포트가 이미 잡혀 있으면 `next start` 가 조용히 못
+   * 묶이고, e2e 는 그 포트에 떠 있던 다른 서버를 밟는다 — 가장 읽기 어려운 판정이 거기서 나온다.
+   */
+  it('돌기 전에 그 포트가 비어 있는지 본다', () => {
+    expect(sh()).toMatch(/dev\/tcp\/127\.0\.0\.1/);
+  });
+});
+
+/**
+ * 내보낸 것이 작업까지 닿는다.
+ *
+ * **턴보는 선언하지 않은 환경값을 작업에 넘기지 않는다**(`envMode` 기본이 strict 다). 그래서
+ * 스크립트가 `export` 하는 것과 `turbo.json` 의 `globalPassThroughEnv` 가 어긋나면, **문지기가
+ * 믿는 조건이 조용히 거짓이 된다.** 세 번 겪었다.
+ *
+ *   · `GATE` — Playwright 까지 못 가서 재시도가 0, `.only` 막기가 off 였다(그 주석이 turbo.json 에 있다)
+ *   · `E2E_PORT` — 판마다 포트를 뽑게 해 놓고 못 넘겨서, 서버는 기본값 3100 에 떴다.
+ *     **두 판이 여전히 같은 포트에서 부딪히는데 로그에는 뽑은 포트가 찍혔다**
+ *   · `NEXT_DIST_DIR` — 개발 서버와 같은 `.next` 에 빌드했다. "자기 폴더에서 빌드한다" 는
+ *     주석이 지키려던 것(개발 서버와 폴더를 두고 다투지 않는 것)이 처음부터 꺼져 있었다
+ *
+ * 세 번 같은 모양으로 틀렸으니 손으로 맞추지 않는다 — 여기서 견준다.
+ */
+describe('문지기가 내보낸 값', () => {
+  it('전부 turbo 의 통과 목록에 적혀 있다', () => {
+    const sh = readFileSync(join(ROOT, 'tooling/ci-local.sh'), 'utf8');
+    const turbo = readFileSync(join(ROOT, 'turbo.json'), 'utf8');
+
+    const exported = [...sh.matchAll(/^export (\w+)/gm)].map((m) => m[1]!);
+    /** 주석이 섞인 JSON 이라 배열 덩어리에서 이름만 뽑는다 */
+    const block = /"globalPassThroughEnv"\s*:\s*\[([\s\S]*?)\]/.exec(turbo)?.[1] ?? '';
+    const declared = new Set([...block.matchAll(/"([A-Z_0-9]+)"/g)].map((m) => m[1]!));
+
+    expect(exported.length, 'ci-local.sh 에서 export 를 하나도 못 찾았다').toBeGreaterThan(3);
+    const missing = exported.filter((name) => !declared.has(name));
+    expect(
+      missing,
+      `문지기가 내보내는데 turbo 가 안 넘긴다: ${missing.join(', ')}\n` +
+        'turbo.json 의 globalPassThroughEnv 에 적는다 — 적지 않으면 작업은 그 값을 못 본다(envMode strict).',
+    ).toEqual([]);
   });
 });

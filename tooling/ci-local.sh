@@ -15,6 +15,9 @@
 #   pnpm ci:quick   푸시 전.   동기화 · lint · typecheck · build · 단위 (~1분 30초)
 #   pnpm ci:local   전체.      거기에 e2e 까지 (~5분 30초)
 #
+# **두 폴더에서 동시에 돌 수 있다.** 일회용 DB 이름과 웹서버 포트를 폴더 경로에서 뽑는다 —
+# 까닭은 아래 DB_NAME 주석에. `bash tooling/ci-local.sh where` 로 이 폴더의 값만 볼 수 있다.
+#
 # 나눈 이유는 시간이다. 재 보니 전체의 3분의 2가 e2e 였고(701개를 진짜
 # 브라우저로 돈다), 워커를 늘리는 것은 답이 아니었다 — 서버가 하나라
 # 5 → 7 → 10 으로 갈수록 오히려 느려졌고 10 에서는 멀쩡한 검사가 깨졌다.
@@ -37,8 +40,32 @@ if [ "$MODE" = quick ]; then
   STEPS="sync lint typecheck build test"
 fi
 
-DB_NAME=plain_ci_local
 CONTAINER=shop-postgres
+
+# **판마다 다른 이름과 포트를 쓴다.**
+#
+# 이 저장소는 워크트리를 쓴다(`.claude/worktrees/*`). 그런데 일회용 DB 이름과 웹서버
+# 포트가 고정이라, 두 폴더에서 동시에 돌면 **서로의 DB 를 지우고 다시 만들며 덮었다.**
+# 2026-12-03 에 그렇게 한 판을 잃었고, 증상은 엉뚱한 자리에서 나타났다 — 시드의 자기검사가
+# "구매확정 주문 473건의 적립 원장이 두 줄" 이라고 졌다(저쪽 e2e 가 만든 주문이 섞였다).
+# 소스에는 아무 문제가 없었는데 내 변경이 깨뜨린 것과 똑같이 보였다.
+#
+# 그래서 **폴더 경로에서 뽑는다.** 같은 폴더의 두 판은 어차피 같은 빌드 산출물을 쓰므로
+# 나눌 것이 없고(그건 사람의 실수다), 폴더가 다르면 반드시 다른 이름과 포트가 된다.
+# 이름에 폴더 이름을 넣어 두면 남은 DB 를 보고 어느 판의 것인지 알 수 있다.
+WORKTREE="$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')"
+PATH_HASH="$(printf '%s' "$PWD" | cksum | cut -d' ' -f1)"
+DB_NAME="plain_ci_${WORKTREE:-run}_$((PATH_HASH % 1000))"
+# 3100 을 쓰는 이유는 작업 중인 3000 을 건드리지 않기 위해서다(playwright.config 의 주석).
+E2E_PORT=$((3100 + PATH_HASH % 80))
+export E2E_PORT
+
+# `bash tooling/ci-local.sh where` — 이 폴더가 쓸 이름과 포트만 찍고 끝낸다.
+# 검사가 이 길로 **두 폴더의 값이 다른지**를 글이 아니라 실행으로 본다(ci-order).
+if [ "$MODE" = where ]; then
+  echo "$DB_NAME $E2E_PORT"
+  exit 0
+fi
 
 if [ "$MODE" = full ]; then
   if ! docker exec "$CONTAINER" true 2>/dev/null; then
@@ -46,7 +73,16 @@ if [ "$MODE" = full ]; then
     exit 1
   fi
 
-  echo "▸ 일회용 DB 를 새로 만든다 ($DB_NAME)"
+  # **포트가 비어 있는지 먼저 본다.** 안 보면 `next start` 가 조용히 못 묶이고, 그때부터
+  # e2e 가 **남의 서버**를 상대로 돈다 — 가장 읽기 어려운 초록·빨강이 거기서 나온다.
+  if (exec 3<>/dev/tcp/127.0.0.1/"$E2E_PORT") 2>/dev/null; then
+    exec 3>&-
+    echo "포트 $E2E_PORT 를 누가 쓰고 있습니다." >&2
+    echo "  이 폴더의 앞선 판이 안 내려갔거나, 개발 서버가 그 포트를 잡고 있습니다." >&2
+    exit 1
+  fi
+
+  echo "▸ 일회용 DB 를 새로 만든다 ($DB_NAME) · 웹서버 포트 $E2E_PORT"
   docker exec "$CONTAINER" psql -U shop -d postgres -c "drop database if exists $DB_NAME;" >/dev/null
   docker exec "$CONTAINER" psql -U shop -d postgres -c "create database $DB_NAME;" >/dev/null
 fi
@@ -54,7 +90,7 @@ fi
 # 개발 DB 를 건드리지 않는다. 이 스크립트 안에서만 쓰는 주소다.
 export DATABASE_URL="postgresql://shop:shop@localhost:5432/$DB_NAME"
 export BETTER_AUTH_SECRET="ci-only-secret-not-used-anywhere-else-0000"
-export BETTER_AUTH_URL="http://localhost:3100"
+export BETTER_AUTH_URL="http://localhost:$E2E_PORT"
 
 # **개발 서버와 같은 폴더를 쓰지 않는다.**
 #
