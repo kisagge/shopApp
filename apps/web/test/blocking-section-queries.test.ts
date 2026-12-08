@@ -21,7 +21,7 @@ import { importedFile, pageFiles, renderedSections } from './support/page-sectio
  * **이 그물이 못 잡는 것도 적어 둔다.** 직접 들여온 모듈의 소스만 본다 — 한 겹 더 들어가
  * 전이로 닿는 질의는 못 본다. 그쪽까지 따라가면 사전(`@shop/i18n`)처럼 아무 상관 없는
  * 모듈이 걸려 면제가 목록으로 되돌아간다. 요청마다 한 번만 읽는 묶음(`getViewer`)은
- * 세지 않는다 — 뿌리 레이아웃이 이미 읽었다(`session-read-once`).
+ * 세지 않는다 — 뿌리 레이아웃이 이미 읽었다(`memoized-reads`).
  */
 const SRC = join(process.cwd(), 'src');
 

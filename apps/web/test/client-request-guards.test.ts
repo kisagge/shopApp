@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { withoutComments } from './support/source-text';
 
 /**
  * 창구를 거는 화면 조각이 **끝을 맺는지** 지킨다.
@@ -495,9 +496,6 @@ const TELLS =
   /set\w*(Error|Message|Status|Failed|Failure|Problem)\b|'error'|"error"|toast|alert\(|onError|\bthrow\b|reject|\breturn\s+\S/;
 
 /** 주석은 말이 아니다 — 사람에게 보이지 않는다 */
-const withoutComments = (body: string): string =>
-  body.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
-
 const quietCatches = (code: string): string[] =>
   catchBodies(code)
     .map(({ at, body }) => ({ line: code.slice(0, at).split('\n').length, body: withoutComments(body) }))

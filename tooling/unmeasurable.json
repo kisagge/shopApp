@@ -25,11 +25,11 @@
         "tell": "다시 던지는 쪽과 삼키는 쪽"
       },
       {
-        "file": "apps/web/test/session-read-once.test.ts",
+        "file": "apps/web/test/memoized-reads.test.ts",
         "tell": "그 묶음을 지나가는지"
       }
     ],
-    "accepted": "**묶였는지 자체**는 아무 그물도 안 잰다. 요청 범위를 세우는 것은 RSC 렌더러뿐이고, `renderToStaticMarkup`·`renderToString` 으로 서버 렌더를 흉내 내도 안 묶인다(재 봤다) — 그 렌더러는 Next 번들 안에만 있다. 대신 **묶음을 지나가는지**는 센다(session-read-once): 건너뛰는 자리가 실제로 넷 있었고(상품 상세·쿠폰 받기·어드민 가드가 두 번), 그래서 이 자리는 \"재지 않는다\" 가 아니라 \"무엇을 재는지가 다르다\" 다. 틀린 값이 나오는 종류가 아니라 느려지는 종류라서 그대로 둔다."
+    "accepted": "**묶였는지 자체**는 아무 그물도 안 잰다. 요청 범위를 세우는 것은 RSC 렌더러뿐이고, `renderToStaticMarkup`·`renderToString` 으로 서버 렌더를 흉내 내도 안 묶인다(재 봤다) — 그 렌더러는 Next 번들 안에만 있다. 대신 **묶음을 지나가는지**는 센다(memoized-reads): 건너뛰는 자리가 실제로 넷 있었고(상품 상세·쿠폰 받기·어드민 가드가 두 번), 그래서 이 자리는 \"재지 않는다\" 가 아니라 \"무엇을 재는지가 다르다\" 다. 틀린 값이 나오는 종류가 아니라 느려지는 종류라서 그대로 둔다."
   },
   "native-shell-build": {
     "where": "apps/mobile/capacitor.config.ts",
