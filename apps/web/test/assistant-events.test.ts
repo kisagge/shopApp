@@ -42,6 +42,17 @@ describe('SSE', () => {
     expect(decode('\n')).toEqual([{ type: 'done' }]);
   });
 
+  it('data 줄이 없는 덩어리는 건너뛴다 — 주석·심장박동이 이벤트가 되지 않게', () => {
+    /*
+     * SSE 는 `:` 로 시작하는 줄을 주석으로 쓴다(프록시가 끊지 않게 보내는 심장박동이 그 모양이다).
+     * 그 덩어리를 이벤트로 치면 빈 것이 화면까지 올라가고, 거기서 `event.type` 을 읽는 자리가
+     * 터진다 — 여기서 걸러 낸다.
+     */
+    const decode = createEventDecoder();
+    expect(decode(':ping\n\n')).toEqual([]);
+    expect(decode('\n\n')).toEqual([]);
+  });
+
   it('모양이 틀린 줄은 버리고 뒤 이벤트는 산다', () => {
     const decode = createEventDecoder();
     expect(decode('data: {"type":"hack"}\n\ndata: not-json\n\ndata: {"type":"done"}\n\n')).toEqual([{ type: 'done' }]);
