@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 /**
  * **모양을 계약에서 끌어와 값을 센다.**
@@ -12,9 +13,19 @@ import { readFileSync } from 'node:fs';
  * 계약이 바뀌면 검사가 따라간다. `extends` 를 따라가고, 선택 칸(`name?: T`)과 여러 줄짜리 인라인
  * 객체도 읽는다.
  *
- * **못 보는 것도 적어 둔다.** 다른 파일의 타입 별칭(열거형 문자열), 교차 타입(`A & B`), 날짜
- * 글자의 모양, 숫자의 범위는 안 본다 — 그런 칸은 "있는지" 까지만 본다. 그래서 각 검사는 **일부러
- * 깨뜨린 값이 실제로 걸리는지**를 함께 단정한다(안 그러면 아무것도 안 보는 초록이 된다).
+ * **열거형과 다른 파일의 타입도 따라간다.** 이름을 그 파일에서 못 찾으면 `import … from './x'`
+ * 를 따라가 그쪽에서 찾는다. 찾은 것이
+ *
+ *   · `type X = 'a' | 'b'` 면 **값이 그 글자 가운데 하나인지** 보고,
+ *   · `type X = (typeof ARR)[number]` 면 그 파일의 `const ARR = [… ] as const` 에서 글자를 읽고,
+ *   · `interface X` 면 그 칸들로 더 들어간다.
+ *
+ * 그래서 자료에 **열거형에 없는 값**이 들어온 것도 걸린다 — 이전에는 "글자이기만 하면" 통과했다.
+ *
+ * **확실하지 않으면 안 본다.** 글자를 못 읽어 내면 그 칸은 "있는지" 까지만 본다 — 멀쩡한 값을
+ * 범인으로 올리는 쪽이 못 잡는 쪽보다 나쁘기 때문이다. 교차 타입(`A & B`), 날짜 글자의 모양,
+ * 숫자의 범위는 그래서 안 본다. 각 검사는 **일부러 깨뜨린 값이 실제로 걸리는지**를 함께
+ * 단정한다(안 그러면 아무것도 안 보는 초록이 된다).
  */
 
 /** 주석을 뺀다 — 설명 안의 중괄호가 짝을 흐트러뜨린다 */
@@ -79,12 +90,46 @@ export interface Contract {
   shapeProblems(value: unknown, type: string, path?: string): string[];
 }
 
-/** 그 파일에 적힌 인터페이스들로 재는 검사기 */
-export function contractOf(sourcePath: string): Contract {
-  const code = stripComments(readFileSync(sourcePath, 'utf8'));
+/** 읽은 파일들 — 수입을 따라가며 쌓인다 */
+const loaded = new Map<string, string>();
+const read = (file: string): string => {
+  const cached = loaded.get(file);
+  if (cached !== undefined) return cached;
+  const code = stripComments(readFileSync(file, 'utf8'));
+  loaded.set(file, code);
+  return code;
+};
 
+/** `import … from './x'` 를 따라간 파일 — 상대 경로만 */
+function importedFrom(file: string, code: string, name: string): string | null {
+  for (const m of code.matchAll(/import (?:type )?\{([^}]+)\} from '(\.[^']+)';/g)) {
+    const named = m[1]!.split(',').map((part) => part.trim().replace(/^type /, '').split(' as ')[0]!.trim());
+    if (!named.includes(name)) continue;
+    const base = join(dirname(file), m[2]!);
+    for (const candidate of [`${base}.ts`, `${base}.tsx`, join(base, 'index.ts')]) {
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+/** 그 이름이 선언된 파일 — 없으면 null */
+function declaringFile(file: string, name: string, seen = new Set<string>()): string | null {
+  if (seen.has(file)) return null;
+  seen.add(file);
+  const code = read(file);
+  if (new RegExp(`(?:interface|type) ${name}\\b`).test(code)) return file;
+  const next = importedFrom(file, code, name);
+  return next === null ? null : declaringFile(next, name, seen);
+}
+
+/** 그 파일에 적힌 계약으로 재는 검사기 — 수입을 따라간다 */
+export function contractOf(sourcePath: string): Contract {
   /** `interface X … { … }` 의 몸통 — 중괄호 짝을 맞춘다 */
-  function bodyOf(name: string): { body: string; parent: string | null } | null {
+  function bodyOf(name: string): { body: string; parent: string | null; file: string } | null {
+    const file = declaringFile(sourcePath, name);
+    if (file === null) return null;
+    const code = read(file);
     const head = new RegExp(`interface ${name}\\b([^{]*)\\{`).exec(code);
     if (head === null) return null;
     const open = head.index + head[0].length - 1;
@@ -94,11 +139,38 @@ export function contractOf(sourcePath: string): Contract {
       else if (code[i] === '}') {
         depth -= 1;
         if (depth === 0) {
-          return { body: code.slice(open + 1, i), parent: /extends (\w+)/.exec(head[1]!)?.[1] ?? null };
+          return { body: code.slice(open + 1, i), parent: /extends (\w+)/.exec(head[1]!)?.[1] ?? null, file };
         }
       }
     }
     return null;
+  }
+
+  /**
+   * 그 이름이 **글자 열거형**이면 올 수 있는 값들 — 아니면 null.
+   *
+   * 두 모양을 읽는다: `type X = 'a' | 'b'` 와 `type X = (typeof ARR)[number]`(저장소의 관용).
+   */
+  function literalsOf(name: string): string[] | null {
+    const file = declaringFile(sourcePath, name);
+    if (file === null) return null;
+    const code = read(file);
+    const alias = new RegExp(`type ${name}\\s*=\\s*([^;]+);`).exec(code);
+    if (alias === null) return null;
+
+    const text = alias[1]!.trim();
+    const fromArray = /^\(\s*typeof (\w+)\s*\)\s*\[number\]$/.exec(text);
+    if (fromArray !== null) {
+      const list = new RegExp(`const ${fromArray[1]!}\\s*=\\s*\\[([^\\]]*)\\]`).exec(code);
+      if (list === null) return null;
+      const values = [...list[1]!.matchAll(/'([^']*)'/g)].map((m) => m[1]!);
+      return values.length > 0 ? values : null;
+    }
+
+    const parts = splitUnion(text);
+    const values = parts.filter((part) => /^'[^']*'$/.test(part)).map((part) => part.slice(1, -1));
+    // 글자만으로 이루어진 유니온일 때만 믿는다 — 섞여 있으면 안 본다
+    return values.length > 0 && values.length === parts.filter((part) => part !== 'null').length ? values : null;
   }
 
   function fieldsOf(name: string): Field[] {
@@ -133,8 +205,14 @@ export function contractOf(sourcePath: string): Contract {
       return typeof value === primitive ? [] : [`${path}: ${primitive} 이어야 하는데 ${typeof value}`];
     }
 
-    /** null 을 뺀 알맹이 — 인라인 객체이거나 아는 인터페이스다 */
+    /** null 을 뺀 알맹이 — 열거형이거나, 인라인 객체이거나, 아는 인터페이스다 */
     const kind = parts.find((part) => part !== 'null') ?? text;
+
+    const literals = kind.startsWith('{') ? null : literalsOf(kind);
+    if (literals !== null) {
+      if (typeof value !== 'string') return [`${path}: ${kind} 는 글자인데 ${typeof value}`];
+      return literals.includes(value) ? [] : [`${path}: ${kind} 에 없는 값 "${value}"`];
+    }
     const body = kind.startsWith('{') ? kind.slice(1, kind.lastIndexOf('}')) : bodyOf(kind)?.body;
     if (body === undefined) return []; // 모르는 타입은 보지 않는다(머리글의 "못 보는 것")
 

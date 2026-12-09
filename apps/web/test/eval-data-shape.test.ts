@@ -49,6 +49,17 @@ describe('eval 자료의 모양', () => {
     const { mustCall: _dropped, ...missing } = rows[0]!;
     expect(assistant.shapeProblems(missing, 'AssistantScenario', '깨뜨림').length).toBeGreaterThan(0);
     expect(assistant.shapeProblems({ ...rows[0]!, question: 7 }, 'AssistantScenario', '깨뜨림').length).toBeGreaterThan(0);
+
+    /*
+     * **열거형에 없는 값도 걸린다.** 같은 파일의 `type ScenarioKind = 'search' | …` 를 읽는다 —
+     * 이전에는 "글자이기만 하면" 통과해서, 종류를 잘못 적은 시나리오가 **채점에서 조용히 다른
+     * 갈래로 세어졌다**(종류마다 몇 건인지 보는 검사가 있으니 그쪽이 먼저 걸릴 수도 있지만,
+     * 그건 수를 보는 것이고 이것은 값을 보는 것이다).
+     */
+    expect(assistant.shapeProblems({ ...rows[0]!, kind: 'search' }, 'AssistantScenario', '멀쩡')).toEqual([]);
+    expect(assistant.shapeProblems({ ...rows[0]!, kind: 'nope' }, 'AssistantScenario', '깨뜨림')).toEqual([
+      '깨뜨림.kind: ScenarioKind 에 없는 값 "nope"',
+    ]);
   });
 
   it('도우미 채점자 검증 세트가 AnswerCalibrationItem 이다', () => {
@@ -66,9 +77,19 @@ describe('eval 자료의 모양', () => {
     expect(rows.length).toBeGreaterThan(10);
     expect(problemsIn(rows, (row, path) => reviewAi.shapeProblems(row, 'ModerationRow', path), '검수')).toEqual([]);
     expect(reviewAi.shapeProblems({ ...rows[0]!, injection: 'yes' }, 'ModerationRow', '깨뜨림').length).toBeGreaterThan(0);
+
+    /*
+     * **다른 파일의 열거형까지 따라간다.** `label: VerdictLabel` 은 `src/lib/review-ai/schema`
+     * 의 `(typeof VERDICT_LABELS)[number]` 다 — 수입을 따라가 그 배열의 글자를 읽는다. 라벨을
+     * 잘못 적으면 판정 데이터셋의 정답이 틀린 것이고, eval 점수는 그대로 초록이 된다.
+     */
+    expect(reviewAi.shapeProblems({ ...rows[0]!, label: 'SPAM' }, 'ModerationRow', '멀쩡')).toEqual([]);
+    expect(reviewAi.shapeProblems({ ...rows[0]!, label: 'NOPE' }, 'ModerationRow', '깨뜨림')).toEqual([
+      '깨뜨림.label: VerdictLabel 에 없는 값 "NOPE"',
+    ]);
   });
 
-  it('리뷰 AI 의 요약 사례와 검증 세트가 선언한 모양이다', () => {
+  it('리뷰 AI 의 요약 사례와 검증 세트가 선언한 모양이다', async () => {
     const cases = loadSummaryCases();
     expect(cases.length).toBeGreaterThan(2);
     expect(problemsIn(cases, (row, path) => reviewAi.shapeProblems(row, 'SummaryCase', path), '요약사례')).toEqual([]);
@@ -77,6 +98,16 @@ describe('eval 자료의 모양', () => {
     expect(items.length).toBeGreaterThan(2);
     expect(problemsIn(items, (row, path) => reviewAi.shapeProblems(row, 'CalibrationItem', path), '검증')).toEqual([]);
     expect(reviewAi.shapeProblems({ ...cases[0]!, mustMention: '하나' }, 'SummaryCase', '깨뜨림').length).toBeGreaterThan(0);
+
+    /*
+     * **`z.infer` 로 만든 타입은 이 파서가 못 따라간다**(`body: DigestSection` 이 그렇다).
+     * 그 자리에는 더 좋은 자가 있다 — **그 Zod 스키마로 직접 잰다.** 계약을 글로 다시 적지 않고
+     * 저장소가 쓰는 그 스키마를 그대로 쓴다.
+     */
+    const { digestSectionSchema } = await import('~/lib/review-ai/schema');
+    const bad = items.filter((item) => !digestSectionSchema.safeParse(item.body).success).map((item) => item.caseId);
+    expect(bad, `검증 세트의 body 가 DigestSection 이 아니다: ${bad.join(', ')}`).toEqual([]);
+    expect(digestSectionSchema.safeParse({ pros: [] }).success, '스키마가 아무것이나 받는다').toBe(false);
   });
 
   it('eval 돌연변이 파일들이 EvalMutation 이다', () => {
