@@ -40,6 +40,13 @@ export async function uploadImageFiles(
   const storage = getStorage();
   const done: UploadedImage[] = [];
   try {
+    /*
+     * **차례로 올린다.** 파일들은 서로를 안 보므로 묶을 수는 있다(상품은 여덟 장까지 온다).
+     * 그런데 다듬기가 sharp 라서 묶으면 여러 장이 동시에 메모리에 뜨고, 함수 한 개의 메모리
+     * 상한을 재 보지 않고 바꿀 자리가 아니다. 되돌리기도 차례에 기대고 있다 — 넘어지면 그때까지
+     * 올린 것만 지운다(`done`). 바꾸려면 동시 수를 묶고 `allSettled` 로 성공한 열쇠를 모아야
+     * 하는데, 그 전에 **메모리와 걸린 시간을 재는 것**이 먼저다.
+     */
     for (const file of verified) {
       const key = keyFor(file.contentType, randomBytes(12).toString('base64url'));
       const prepared = await prepareImage(file.bytes, file.contentType);

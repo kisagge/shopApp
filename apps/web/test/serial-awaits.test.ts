@@ -26,7 +26,16 @@ import { withoutComments } from './support/source-text';
  * **흐름을 바꾸는 문장은 묶음을 끊는다.** `if (!user) return …` 이 사이에 있으면 뒤의 조회는
  * 앞의 판단에 매여 있는 것이고(권한을 보기 전에 묻지 않는다), 그것은 묶을 자리가 아니다.
  *
- * **못 잡는 것도 적어 둔다.** 함수로 한 겹 감싼 것, 반복문 안에서 차례로 기다리는 것은 안 본다.
+ * **반복문 안은 세어 보고 안 보기로 했다.** `await` 가 든 반복문이 서른일곱인데, 차례인 까닭이
+ * 거의 다 같다 — **트랜잭션 안이라서다.** 대화형 트랜잭션은 연결 하나를 쥐고 있어 그 연결이
+ * 줄을 세우고, Prisma 는 그 동시 사용을 지원하지 않는다. 나머지는 줄마다 보고가 필요한 일괄
+ * 처리(올리기·배송완료), 시한을 보는 배치, 스트림 읽기, 그리고 한두 개를 도는 작은 반복이다.
+ * 하나(`images/upload-files`)만 트랜잭션 밖인데 그쪽은 묶으면 sharp 가 동시에 여러 장을 들어
+ * 메모리가 는다 — 재 보지 않고 바꿀 자리가 아니라 그 저울을 소스에 적어 두었다.
+ *
+ * 그래서 규칙은 **밖에서는 묶고, 트랜잭션 안에서는 묶지 않는다** 둘이다(아래 describe 둘).
+ *
+ * **그 밖에 못 잡는 것.** 함수로 한 겹 감싼 것은 안 본다.
  * 그리고 DB 를 지나가는 의존(판정이 먼저 커밋돼야 요약이 그것을 읽는 것)은 코드만 봐서는 알 수
  * 없다 — 그래서 면제에 까닭을 적는다.
  */
@@ -128,6 +137,61 @@ const EXEMPT: Readonly<Record<string, string>> = {
 };
 
 const serial = FILES.flatMap(({ path, code }) => serialPairs(code).map((hit) => ({ path, ...hit })));
+
+/**
+ * 트랜잭션 안에서는 **묶지 않는다.**
+ *
+ * 밖에서는 서로를 안 보는 두 조회를 묶는 것이 이득이다. **안에서는 반대다** — 대화형 트랜잭션은
+ * 연결 하나를 쥐고 있어 어차피 줄을 세우므로 묶어도 빨라지지 않고, Prisma 는 그 동시 사용을
+ * 지원하지 않는다. 얻는 것 없이 "트랜잭션이 이미 닫혔다" 류의 오류를 부를 수 있다.
+ *
+ * 실제로 한 자리가 그랬다(리뷰 사진의 번호 다시 매기기, 최대 다섯 장). 밖의 규칙을 반복문까지
+ * 넓히려는 사람이 **정확히 그 모양으로 고치게** 되므로, 반대쪽도 함께 못 박는다.
+ */
+describe('트랜잭션 안의 기다림', () => {
+  /** `$transaction(async (tx) => { … })` 의 몸통과 그 이름 */
+  function transactions(code: string): { name: string; body: string; at: number }[] {
+    const out: { name: string; body: string; at: number }[] = [];
+    for (const m of code.matchAll(/\$transaction\(\s*async\s*\(\s*(\w+)\s*\)\s*=>/g)) {
+      const open = code.indexOf('{', m.index + m[0].length - 1);
+      if (open === -1) continue;
+      let depth = 0;
+      for (let i = open; i < code.length; i += 1) {
+        if (code[i] === '{') depth += 1;
+        else if (code[i] === '}') {
+          depth -= 1;
+          if (depth === 0) {
+            out.push({ name: m[1]!, body: code.slice(open, i + 1), at: m.index });
+            break;
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  it('트랜잭션을 실제로 찾아냈다 — 못 찾으면 아래가 헛돈다', () => {
+    const found = FILES.flatMap(({ code }) => transactions(code));
+    expect(found.length, '$transaction 을 하나도 못 찾았다').toBeGreaterThan(20);
+  });
+
+  it('트랜잭션 안에서 나란히 묻지 않는다', () => {
+    const offenders = FILES.flatMap(({ path, code }) =>
+      transactions(code).flatMap(({ name, body, at }) =>
+        [...body.matchAll(/Promise\.(?:all|allSettled)\(/g)]
+          // 그 묶음 안에서 트랜잭션 클라이언트를 만지는가
+          .filter((hit) => new RegExp(`\\b${name}\\.`).test(body.slice(hit.index, hit.index + 600)))
+          .map(() => `${path}:${code.slice(0, at).split('\n').length} (${name})`),
+      ),
+    );
+
+    expect(
+      offenders,
+      `트랜잭션 안에서 나란히 묻는다:\n${offenders.join('\n')}\n` +
+        '차례로 바꾼다 — 연결이 하나라서 빨라지지 않고, Prisma 는 그 동시 사용을 지원하지 않는다.',
+    ).toEqual([]);
+  });
+});
 
 describe('차례로 쌓은 기다림', () => {
   it('셀 거리를 실제로 찾아냈다 — 못 찾으면 아래가 헛돈다', () => {

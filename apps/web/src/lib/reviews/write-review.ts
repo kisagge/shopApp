@@ -234,11 +234,15 @@ export async function updateReview(
        * 남은 것에 0부터 다시 번호를 매긴다. 가운데 한 장을 빼면 번호에 구멍이 생기는데(0,2),
        * 그 뒤에 새 사진을 1번으로 붙이면 화면에서는 새 사진이 옛 사진 앞으로 끼어든다.
        */
-      await Promise.all(
-        plan.keep.map((image, sortOrder) =>
-          tx.reviewImage.update({ where: { id: image.id }, data: { sortOrder } }),
-        ),
-      );
+      /*
+       * **트랜잭션 안에서는 차례로 묻는다.** `Promise.all` 로 묶어도 빨라지지 않는다 — 대화형
+       * 트랜잭션은 연결 하나를 쥐고 있어 그 연결이 어차피 줄을 세운다. 그런데 Prisma 는 그
+       * 동시 사용을 지원하지 않으므로, 얻는 것 없이 "트랜잭션이 이미 닫혔다" 류의 오류를
+       * 부를 수 있다. 사진은 최대 다섯 장이다.
+       */
+      for (const [sortOrder, image] of plan.keep.entries()) {
+        await tx.reviewImage.update({ where: { id: image.id }, data: { sortOrder } });
+      }
     }
     if (added.length > 0) {
       await tx.reviewImage.createMany({
