@@ -32,6 +32,7 @@ vi.mock('~/lib/coupons/downloadable', () => ({ listDownloadableCoupons: lib.list
 vi.mock('~/lib/wishlist/wishlist', () => ({ getWishlist: lib.getWishlist }));
 
 const { liveShopPort } = await import('~/lib/assistant/port-live');
+const { shapeProblems } = await import('./support/port-shape');
 const { redactOrder } = await import('~/lib/assistant/redact');
 
 const listItem = (i: number) => ({
@@ -95,9 +96,12 @@ describe('liveShopPort', () => {
     const hits = await liveShopPort.searchProducts({ query: '코트', maxPrice: 50_000, limit: 20 });
 
     expect(lib.searchProducts.mock.calls[0]![0]).toMatchObject({ q: '코트', maxPrice: 50_000, take: 8 });
-    expect(Object.keys(hits[0]!).sort()).toEqual(
-      ['brand', 'discountPercent', 'listPrice', 'name', 'price', 'productId', 'rating', 'reviewCount', 'slug', 'soldOut'],
-    );
+    /*
+     * **열 목록을 손으로 적지 않는다.** 계약(`port.ts`)에서 칸과 종류를 읽어 와 견준다 —
+     * 고정 창구에도 같은 검사기를 쓴다(assistant-port-contract). 손으로 적으면 계약이 바뀔 때
+     * 두 자리를 고쳐야 하고, 한쪽을 잊으면 그 검사는 옛 계약을 지킨다.
+     */
+    expect(shapeProblems(hits[0], 'ProductHit', '검색')).toEqual([]);
     expect(hits[0]).toMatchObject({ productId: 'p1', slug: 'item-1', price: 10_000 });
   });
 
@@ -220,6 +224,7 @@ describe('liveShopPort — 가드가 읽는 값', () => {
 
     const info = await liveShopPort.getProduct('item-1');
 
+    expect(shapeProblems(info, 'ProductInfo', '상세')).toEqual([]);
     expect(info!.options).toEqual([
       { variantId: 'v-m', label: 'M', stock: 3, price: 90_000 },
       { variantId: 'v-l', label: 'L', stock: 0, price: 90_000 },
@@ -277,6 +282,7 @@ describe('liveShopPort — 가드가 읽는 값', () => {
     lib.listDownloadableCoupons.mockResolvedValue([{ ...coupon, claimed: true, remaining: 0 }]);
     const [hit] = await liveShopPort.listCoupons('u1', 'ko');
 
+    expect(shapeProblems(hit, 'CouponHit', '쿠폰')).toEqual([]);
     expect(hit).toMatchObject({ couponId: 'c1', claimed: true, remaining: 0, minimumOrder: 30_000 });
     expect(hit!.discountText, '할인 문구가 비었다 — 모델이 얼마인지 모른다').not.toBe('');
     expect(hit!.endsAt).toBe('2026-12-31T00:00:00.000Z');
@@ -296,6 +302,7 @@ describe('liveShopPort — 가드가 읽는 값', () => {
     const hits = await liveShopPort.listWishlist('u1');
 
     expect(hits.map((h) => h.slug), '못 사는 상품을 권할 수 있게 됐다').toEqual(['item-1']);
+    expect(shapeProblems(hits[0], 'ProductHit', '찜')).toEqual([]);
     expect(hits[0]).toMatchObject({ discountPercent: 25, rating: null, reviewCount: null });
   });
 
