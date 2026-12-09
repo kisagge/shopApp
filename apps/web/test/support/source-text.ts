@@ -7,6 +7,58 @@
  * 주석** 때문에 그 파일을 범인으로 올린다.
  */
 
-/** 주석을 뺀 소스 */
-export const withoutComments = (source: string): string =>
-  source.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+/**
+ * 주석을 뺀 소스.
+ *
+ * **인용 안의 `//` 는 주석이 아니다.** 전에는 "`//` 뒤를 줄 끝까지 지운다" 는 정규식 한 줄이었다
+ * (그 정규식을 여기 그대로 적으면 이 주석이 거기서 닫힌다 — 그래서 글로 적는다). 그러면
+ * `fetch('https://api.resend.com/emails')` 가 `fetch('https:` 로 잘려서, **바깥을 부르는
+ * 파일을 찾는 그물이 그 파일을 못 찾았다** — 그물이 조용히 비는 쪽이다.
+ *
+ * 글자를 세는 쪽이므로 따옴표를 따라가며 주석만 걷어 낸다. 정규식 리터럴 안의 따옴표를 인용으로
+ * 잘못 읽을 수는 있지만, 그때도 **코드가 지워지지는 않는다** — 주석 하나를 덜 걷어 낼 뿐이다.
+ */
+export const withoutComments = (source: string): string => {
+  let out = '';
+  let index = 0;
+  let quote: string | null = null;
+
+  while (index < source.length) {
+    const char = source[index]!;
+
+    if (quote !== null) {
+      out += char;
+      if (char === '\\') {
+        out += source[index + 1] ?? '';
+        index += 2;
+        continue;
+      }
+      if (char === quote) quote = null;
+      index += 1;
+      continue;
+    }
+
+    if (char === "'" || char === '"' || char === '`') {
+      quote = char;
+      out += char;
+      index += 1;
+      continue;
+    }
+
+    if (char === '/' && source[index + 1] === '/') {
+      while (index < source.length && source[index] !== '\n') index += 1;
+      continue;
+    }
+
+    if (char === '/' && source[index + 1] === '*') {
+      const end = source.indexOf('*/', index + 2);
+      index = end === -1 ? source.length : end + 2;
+      continue;
+    }
+
+    out += char;
+    index += 1;
+  }
+
+  return out.trim();
+};

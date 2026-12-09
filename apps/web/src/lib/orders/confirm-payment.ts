@@ -3,7 +3,7 @@ import { prisma } from '@shop/db';
 import { afterResponse } from '~/lib/api/after-response';
 import { deliverOrderNotice, orderLocale, shipToLine } from '~/lib/orders/notify';
 import {
-  assertPaymentAmount, isPaidStatus, transition, won,
+  assertPaymentAmount, isPaidStatus, mayHaveCharged, transition, won,
   PaymentError, type OrderStatus, type PaymentGateway, type Won,
 } from '@shop/core';
 import { getPaymentGateway } from '~/lib/payments';
@@ -147,12 +147,28 @@ export async function confirmPayment(
       });
     }, { timeout: CONFIRM_LOCK_MS, maxWait: CONFIRM_LOCK_MS });
   } catch (error) {
-    // 승인은 났는데 DB 반영이 실패했다. 돈은 이미 빠져나갔으므로 반드시 남긴다.
+    /*
+     * 돈이 움직였을 수 있으면 반드시 남긴다. 두 갈래다:
+     *
+     *   · `result` 가 있다 — 승인은 났는데 DB 반영이 실패했다. 돈은 이미 빠져나갔다.
+     *   · **`result` 가 없는데도 모를 수 있다** — 창구가 `NETWORK_ERROR`·`BAD_RESPONSE` 로
+     *     넘어진 경우다. 전에는 이 갈래가 기록 없이 500 으로 나갔다. 창구가 깨진 200 에
+     *     `TypeError`·`MoneyError` 를 내던 때라 **코드로 가려낼 방법조차 없었다** — 지금은
+     *     PaymentError 로 온다. 승인 났는지 모르면서 흔적까지 없으면 PG 기록을 뒤져야 한다.
+     */
     if (result !== undefined) {
       await reportLedgerMismatch({
         stage: 'payment.confirm',
         orderNo: order.orderNo,
         detail: { paymentKey: result.paymentKey, amount: result.amount },
+        error,
+      });
+    } else if (mayHaveCharged(error)) {
+      await reportLedgerMismatch({
+        stage: 'payment.confirm',
+        orderNo: order.orderNo,
+        // 손님이 보낸 결제 키다 — 이것만 있어도 PG 에 다시 물어볼 수 있다
+        detail: { paymentKey: input.paymentKey, amount: order.payable, outcome: 'unknown' },
         error,
       });
     }

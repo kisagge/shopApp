@@ -111,6 +111,21 @@ export class PaymentError extends Error {
 }
 
 /**
+ * **승인이 났는지 알 수 없는 실패.** 돈이 움직였을 수 있으니 장부에 남겨야 한다.
+ *
+ * 카드 한도 초과처럼 PG 가 분명히 거절한 실패는 여기 들지 않는다 — 그건 돈이 움직이지 않았고,
+ * 그런 것까지 장부에 남기면 정작 봐야 할 줄이 묻힌다. 두 가지만 모른다:
+ *
+ *   · `NETWORK_ERROR` — 요청이 나갔는지 모른다
+ *   · `BAD_RESPONSE` — 200 은 왔는데 몸통을 읽지 못했다. 토스는 무언가 했다
+ */
+const UNCERTAIN = new Set(['NETWORK_ERROR', 'BAD_RESPONSE']);
+
+export function mayHaveCharged(error: unknown): boolean {
+  return error instanceof PaymentError && UNCERTAIN.has(error.code);
+}
+
+/**
  * 결제 금액이 주문 금액과 같은지 확인한다.
  *
  * 클라이언트가 보낸 금액으로 승인하면 1원짜리 결제로 10만원 주문을 통과시킬 수

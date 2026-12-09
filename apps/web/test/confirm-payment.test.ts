@@ -256,6 +256,63 @@ describe('실패', () => {
     setErrorSinksForTest(null);
     logged.mockRestore();
   });
+
+  /**
+   * **승인이 났는지 모르는 실패에는 기록이 없었다.**
+   *
+   * 창구가 `result` 를 돌려주기 **전에** 넘어지면 위의 보고가 돌지 않는다. 깨진 200 에
+   * `TypeError`·`MoneyError` 가 나던 때는 코드로 가려낼 방법조차 없었다 — 이제 창구가
+   * `BAD_RESPONSE` 로 말하고, 그 둘(`NETWORK_ERROR` 포함)만 장부로 간다.
+   */
+  const sink = () => {
+    const captured: { severity: string; routePath: string }[] = [];
+    setErrorSinksForTest([{
+      name: 'spy',
+      report: (report: { severity: string; routePath: string }) => {
+        captured.push(report);
+        return Promise.resolve();
+      },
+    }]);
+    return captured;
+  };
+
+  it.each([
+    ['BAD_RESPONSE', 'PG 응답을 읽지 못했습니다.'],
+    ['NETWORK_ERROR', 'PG 에 연결하지 못했습니다.'],
+  ])('%s 로 넘어지면 승인 결과를 모른 채 남긴다', async (code, message) => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const captured = sink();
+    const gw = gateway({
+      confirm: vi.fn<(...a: any[]) => any>(() => Promise.reject(new PaymentError(code, message))),
+    });
+
+    await expect(
+      confirmPayment({ orderNo: '20260831-1234567', paymentKey: 'pk_1', amount: 289_000 }, user, gw),
+    ).rejects.toMatchObject({ code });
+
+    expect(captured, '돈이 움직였는지 모르는데 흔적이 없다 — PG 기록을 뒤져야 한다').toHaveLength(1);
+    expect(captured[0]!.routePath).toBe('ledger:payment.confirm');
+    // 손님이 보낸 결제 키는 남는다 — 그것만 있어도 PG 에 다시 물어볼 수 있다
+    expect(logged.mock.calls.some((c) => JSON.stringify(c).includes('pk_1'))).toBe(true);
+    expect(tx.order.updateMany, '모르는 결과로 주문을 옮기지는 않는다').not.toHaveBeenCalled();
+
+    setErrorSinksForTest(null);
+    logged.mockRestore();
+  });
+
+  it('분명한 거절은 장부로 보내지 않는다 — 그런 줄까지 쌓이면 볼 줄이 묻힌다', async () => {
+    const captured = sink();
+    const gw = gateway({
+      confirm: vi.fn<(...a: any[]) => any>(() => Promise.reject(new PaymentError('REJECT_CARD_COMPANY', '카드사 거절'))),
+    });
+
+    await expect(
+      confirmPayment({ orderNo: '20260831-1234567', paymentKey: 'pk_1', amount: 289_000 }, user, gw),
+    ).rejects.toMatchObject({ code: 'REJECT_CARD_COMPANY' });
+
+    expect(captured, '한도 초과는 돈이 움직이지 않았다').toEqual([]);
+    setErrorSinksForTest(null);
+  });
 });
 
 describe('퍼널을 이어 붙인다', () => {

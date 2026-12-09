@@ -225,3 +225,71 @@ describe('응답을 어떻게 옮기는가', () => {
     expect(result.raw).toMatchObject({ paymentKey: 'pk_1', totalAmount: 289_000 });
   });
 });
+
+/**
+ * **200 인데 몸통이 깨진 경우.**
+ *
+ * 전에는 `json as TossPayment` 였다. 네 갈래를 실제로 먹여 보니 둘은 날것의 오류로 터지고
+ * (`TypeError`·`MoneyError`) 둘은 **그냥 성공했다** — 결제 키 없는 PAID 주문과 계좌번호 없는
+ * 가상계좌다. 앞 둘은 PaymentError 가 아니라서 부르는 쪽의 "돈이 움직였으면 남긴다" 가 돌지
+ * 않았고, 뒤 둘은 아무도 몰랐다.
+ */
+describe('깨진 200 을 어떻게 읽는가', () => {
+  const broken = async (body: unknown) => {
+    fetchMock.mockResolvedValue(ok(body as Record<string, unknown>));
+    return gateway().confirm({ paymentKey: 'pk_1', orderNo: '20260903-0000001', amount: won(289_000) });
+  };
+
+  it.each([
+    ['몸통이 JSON 이 아니다', null],
+    ['빈 객체', {}],
+    ['금액이 글자', payment({ totalAmount: '289000' })],
+    ['금액이 소수', payment({ totalAmount: 289_000.5 })],
+    ['결제 키가 없다 — 취소·환불을 그 키로 한다', payment({ paymentKey: undefined })],
+    ['결제 키가 빈 글자', payment({ paymentKey: '' })],
+    ['상태가 없다', payment({ status: undefined })],
+    ['가상계좌에 계좌번호가 없다', payment({ status: 'WAITING_FOR_DEPOSIT', virtualAccount: {} })],
+  ])('%s → 모양이 깨졌다고 말한다', async (_name, body) => {
+    await expect(broken(body)).rejects.toMatchObject({ name: 'PaymentError', code: 'BAD_RESPONSE' });
+  });
+
+  it('다시 보내라고 하지 않는다 — 승인은 이미 났을 수 있다', async () => {
+    /*
+     * 같은 결제 키로 다시 부르면 토스가 "이미 승인된 결제" 로 거절한다. 재시도를 권하면 손님은
+     * 막다른 길로 가고, 그 사이 돈은 빠져 있다. 답은 대사다.
+     */
+    await expect(broken(null)).rejects.toMatchObject({ retryable: false });
+  });
+
+  it('읽지 못한 몸통을 그대로 들고 간다 — 대사의 출발점이다', async () => {
+    await expect(broken({ 어라: '모르는 모양' })).rejects.toMatchObject({ raw: { 어라: '모르는 모양' } });
+  });
+
+  it('모르는 칸은 버리지 않는다 — rawResponse 에 그대로 남는다', async () => {
+    fetchMock.mockResolvedValue(ok(payment({ receipt: { url: 'https://dashboard.tosspayments.com/receipt/x' } })));
+    const result = await gateway().confirm({ paymentKey: 'pk_1', orderNo: '20260903-0000001', amount: won(289_000) });
+    expect(result.raw, '스키마가 모르는 칸을 걸러 버리면 대사할 자료가 사라진다').toMatchObject({
+      receipt: { url: 'https://dashboard.tosspayments.com/receipt/x' },
+    });
+  });
+
+  it('승인 시각이 날짜가 아니면 시각 없이 받는다 — 그 하나로 결제를 잃지 않는다', async () => {
+    fetchMock.mockResolvedValue(ok(payment({ approvedAt: '어제' })));
+    const result = await gateway().confirm({ paymentKey: 'pk_1', orderNo: '20260903-0000001', amount: won(289_000) });
+    // Invalid Date 를 그대로 저장하면 Prisma 가 쓰기에서 던진다 — 승인 뒤에 무너지는 쪽이다
+    expect(result.approvedAt).toBeNull();
+    expect(result.status, '시각 때문에 상태를 잃지는 않는다').toBe('DONE');
+  });
+
+  it('실패 몸통의 코드가 글자가 아니면 HTTP 상태로 적는다', async () => {
+    fetchMock.mockResolvedValue(fail(400, { code: 4000, message: 7 }));
+    await expect(broken2()).rejects.toMatchObject({ code: 'HTTP_400', message: 'PG 요청이 실패했습니다.' });
+  });
+});
+
+/** 위 검사 하나가 실패 몸통을 쓰므로 호출만 따로 둔다 */
+async function broken2() {
+  return createTossGateway('test_sk_abc').confirm({
+    paymentKey: 'pk_1', orderNo: '20260903-0000001', amount: won(289_000),
+  });
+}

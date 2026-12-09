@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { won } from '../src/money';
 import {
   PAYMENT_STATUS_CODE, PAYMENT_STATUS_LABEL, PAYMENT_METHOD_CODE,
-  isPaidStatus, assertPaymentAmount, PaymentError, awaitingDeposit, depositExpired,
+  isPaidStatus, assertPaymentAmount, mayHaveCharged, PaymentError, awaitingDeposit, depositExpired,
   depositDecision, mustCloseVirtualAccount, lateDepositStage,
 } from '../src/payment';
 import { isRepayable } from '../src/order-state';
@@ -160,5 +160,30 @@ describe('취소 뒤 들어온 입금이 손님에게 어디까지 왔나', () =
 
   it('처리 시각만 남은 줄은 입금이 없던 것으로 본다 — 받은 적 없는 돈을 돌려줬다고 하지 않는다', () => {
     expect(lateDepositStage({ lateDepositAt: null, lateDepositResolvedAt: at })).toBe('NONE');
+  });
+});
+
+/**
+ * **거절과 "모른다" 는 다르다.**
+ *
+ * 카드 한도 초과는 돈이 움직이지 않았다 — 장부에 남길 일이 아니다. 요청이 나갔는지 모르는 것과
+ * 200 을 받고도 몸통을 못 읽은 것은 **토스가 무언가 했을 수 있다**는 뜻이라, 흔적을 남기지
+ * 않으면 PG 기록을 뒤져야 한다.
+ */
+describe('승인이 났는지 모르는 실패', () => {
+  it('모르는 둘만 고른다', () => {
+    expect(mayHaveCharged(new PaymentError('NETWORK_ERROR', '연결 실패', true))).toBe(true);
+    expect(mayHaveCharged(new PaymentError('BAD_RESPONSE', '몸통을 못 읽었다'))).toBe(true);
+  });
+
+  it('분명한 거절은 고르지 않는다', () => {
+    expect(mayHaveCharged(new PaymentError('REJECT_CARD_COMPANY', '카드사 거절'))).toBe(false);
+    expect(mayHaveCharged(new PaymentError('HTTP_400', '잘못된 요청'))).toBe(false);
+  });
+
+  it('결제 오류가 아닌 것은 고르지 않는다 — 아무 오류나 장부로 보내지 않는다', () => {
+    expect(mayHaveCharged(new Error('BAD_RESPONSE'))).toBe(false);
+    expect(mayHaveCharged('BAD_RESPONSE')).toBe(false);
+    expect(mayHaveCharged(null)).toBe(false);
   });
 });
