@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { fieldsOf, shapeProblems } from './support/port-shape';
+import { join } from 'node:path';
+import { contractOf } from './support/contract-shape';
 
 /**
  * 두 창구가 **같은 약속**을 지킨다.
@@ -15,6 +16,9 @@ import { fieldsOf, shapeProblems } from './support/port-shape';
  * 그래서 **값을 보고 센다.** 기대하는 칸과 종류는 `port.ts` 에서 읽어 오므로 손으로 적은 목록이
  * 없다(support/port-shape). 같은 검사기를 운영 창구에도 쓴다(assistant-port 의 모양 단정).
  */
+/** 창구의 계약 — `port.ts` 에 적힌 인터페이스들 */
+const { fieldsOf, shapeProblems } = contractOf(join(process.cwd(), 'src', 'lib', 'assistant', 'port.ts'));
+
 const { loadCatalog } = await import('../eval/assistant/data');
 const { fixtureShopPort } = await import('../eval/assistant/fixture-port');
 

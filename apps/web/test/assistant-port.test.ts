@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { join } from 'node:path';
 
 /**
  * 도우미의 데이터 창구(운영 구현)와 주문의 개인정보 빼기.
@@ -32,7 +33,9 @@ vi.mock('~/lib/coupons/downloadable', () => ({ listDownloadableCoupons: lib.list
 vi.mock('~/lib/wishlist/wishlist', () => ({ getWishlist: lib.getWishlist }));
 
 const { liveShopPort } = await import('~/lib/assistant/port-live');
-const { shapeProblems } = await import('./support/port-shape');
+const { shapeProblems } = (await import('./support/contract-shape')).contractOf(
+  join(process.cwd(), 'src', 'lib', 'assistant', 'port.ts'),
+);
 const { redactOrder } = await import('~/lib/assistant/redact');
 
 const listItem = (i: number) => ({

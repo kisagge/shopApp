@@ -110,6 +110,7 @@ Capacitor 는 Next.js 의 서버 기능(RSC, Route Handler)을 기기 안에서 
 | `exempt-shape` | 면제 목록 서른 남짓 중 하나가 **이름만** 적고 있었다 — 까닭은 머리글에 한 번뿐이었다 |
 | `blocking-section-queries` | 막는 조각 열다섯 중 질의를 하는 하나 — 고장은 없었고, **그 성질을 못 박았다** |
 | `assistant-port-contract` | eval 의 고정 자료가 `as` 로 단정된 JSON 이라 **타입이 못 보는 자리**였다 — 계약에서 칸·종류를 끌어와 두 창구에 같은 검사기를 돌린다(자료는 멀쩡했고, 검사기의 버그를 잡았다) |
+| `eval-data-shape` | `as` 로 들어오는 경계를 세어 보니 **전부 eval 안**이었다(운영·도구에는 없다) — 남은 자료 다섯도 선언한 모양으로 잰다 |
 | `serial-awaits` | 서로를 안 보는 두 조회를 **차례로** 기다린 자리 — 후보 스물넷 중 둘만 진짜였다(상품 복제를 묶었다). 주석을 사이에 둔 짝 하나가 더 숨어 있었다 |
 | `cart-isolation` | 장바구니를 쥐는 명세가 계정을 나눠 쓰는 것 — 산발로 지는 원인이었다 |
 | 시드 자기검사 | 파생 칸(검색·판매가)이 원본과 어긋난 상품, **적립 원장이 빠진 구매확정 주문** |
@@ -230,7 +231,7 @@ pnpm db:migrate           # 마이그레이션 생성 + 적용 + 클라이언트
 | **백 로직** | `packages/*/test`, `apps/web/test/*-api.test.ts` | 금액 계산, 주문 상태 전이, 매출 인식, 권한 정책, 이벤트 퍼널, 입력 검증, enum 정합성 |
 
 ```
-core 1,738 · web 8,128 · contract 389 · ui 136 · auth 103 · i18n 39 · db 77 · native 31 · mail 7
+core 1,738 · web 8,134 · contract 389 · ui 136 · auth 103 · i18n 39 · db 77 · native 31 · mail 7
 e2e 996 (Playwright, 96 파일)
 ```
 
