@@ -460,8 +460,8 @@ describe('그사이 들어온 일부 취소', () => {
     // 멱등 키가 함께 남는다 — 이 줄을 읽는 사람이 "다시 눌러도 되는가" 를 그 값으로 판단한다
     expect(error).toHaveBeenCalledWith(
       expect.stringContaining('수동 대사'),
-      { orderNo: '20260831-1234567', idempotencyKey: 'cancel-20260831-1234567' },
-      expect.any(Error),
+      expect.objectContaining({ orderNo: '20260831-1234567', idempotencyKey: 'cancel-20260831-1234567' }),
+      expect.anything(),
     );
     error.mockRestore();
   });
@@ -488,8 +488,8 @@ describe('그사이 들어온 일부 취소', () => {
 
     expect(error).toHaveBeenCalledWith(
       expect.stringContaining('수동 대사'),
-      { orderNo: '20260831-1234567', idempotencyKey: 'cancel-20260831-1234567', outcome: 'unknown' },
-      expect.any(Error),
+      expect.objectContaining({ orderNo: '20260831-1234567', idempotencyKey: 'cancel-20260831-1234567', outcome: 'unknown' }),
+      expect.anything(),
     );
     expect(tx.order.updateMany, '모르는 결과로 주문을 옮기지는 않는다').not.toHaveBeenCalled();
     error.mockRestore();

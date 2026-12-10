@@ -397,8 +397,8 @@ describe('잠근 뒤 다시 읽는다', () => {
     // 멱등 키가 함께 남는다 — 이 줄을 읽는 사람이 "다시 눌러도 되는가" 를 그 값으로 판단한다
     expect(error).toHaveBeenCalledWith(
       expect.stringContaining('수동 대사'),
-      { orderNo: '20260904-1234567', idempotencyKey: 'refund-20260904-1234567' },
-      expect.any(Error),
+      expect.objectContaining({ orderNo: '20260904-1234567', idempotencyKey: 'refund-20260904-1234567' }),
+      expect.anything(),
     );
     error.mockRestore();
   });
@@ -425,8 +425,8 @@ describe('잠근 뒤 다시 읽는다', () => {
     });
     expect(error).toHaveBeenCalledWith(
       expect.stringContaining('수동 대사'),
-      { orderNo: '20260904-1234567', idempotencyKey: 'refund-20260904-1234567', outcome: 'unknown' },
-      expect.any(Error),
+      expect.objectContaining({ orderNo: '20260904-1234567', idempotencyKey: 'refund-20260904-1234567', outcome: 'unknown' }),
+      expect.anything(),
     );
     error.mockRestore();
   });

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { matchedFrom } from './support/source-text';
 
 /**
  * 돈은 움직였는데 장부가 어긋난 자리.
@@ -145,6 +146,36 @@ describe('대사가 필요한 자리', () => {
       offenders,
       `돈이 움직였는지 모르는 실패가 기록 없이 지나간다:\n${offenders.join('\n')}\n` +
         'core 의 mayHaveMoved(error) 로 가려내거나, 그 자리에서 error.retryable 을 보고 정한다.',
+    ).toEqual([]);
+  });
+
+  /**
+   * **열린 모양을 정확한 모양으로 재지 않는다.**
+   *
+   * 이 줄의 짐은 `{ orderNo, ...detail }` 다 — 걸음마다 다르고, 대사에 필요한 값이 생기면
+   * 늘어난다. 그런데 그 줄을 재는 검사 넷이 **객체를 정확히 비교**해서, 멱등 키를 더하자
+   * 두 번(취소 쪽·환불 쪽) 문지기에서 깨졌다. 기능은 멀쩡한데 검사가 깨지면 다음 사람은 값을
+   * 더하기를 망설인다 — 그게 더 나쁘다.
+   *
+   * 재려는 것은 "대사에 필요한 값이 **들어 있는가**" 다. 빠지면 여전히 진다.
+   */
+  it('장부 줄을 재는 검사는 담김으로 본다 — 값을 더해도 안 깨진다', () => {
+    const TESTS = join(process.cwd(), 'test');
+    const offenders = walk(TESTS)
+      .map((path) => ({ rel: path.slice(TESTS.length + 1), source: readFileSync(path, 'utf8') }))
+      .flatMap(({ rel, source }) =>
+        [...source.matchAll(/toHaveBeenCalledWith\(/g)].flatMap((m) => {
+          const args = matchedFrom(source, m.index + m[0].length - 1, '(', ')');
+          if (!args.includes('수동 대사')) return [];
+          if (args.includes('objectContaining')) return [];
+          return [`${rel}:${source.slice(0, m.index).split('\n').length}`];
+        }),
+      );
+
+    expect(
+      offenders,
+      `장부 줄을 정확한 객체로 비교한다:\n${offenders.join('\n')}\n` +
+        '짐은 `{ orderNo, ...detail }` 로 열려 있다 — expect.objectContaining 으로 담김을 본다.',
     ).toEqual([]);
   });
 });
