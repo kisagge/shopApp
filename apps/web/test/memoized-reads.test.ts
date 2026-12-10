@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { withoutComments } from './support/source-text';
+import { matchedFrom, withoutComments } from './support/source-text';
 
 /**
  * 한 요청에 한 번만 읽는다.
@@ -54,21 +54,13 @@ const FILES = walk(SRC).map((file) => ({
   source: withoutComments(readFileSync(file, 'utf8')),
 }));
 
-/** `cache( … )` 한 덩어리씩 — 괄호 짝을 맞춰 자른다 */
+/** `cache( … )` 한 덩어리씩 — 짝 맞추기는 공유 자리가 한다 */
 function cacheBodies(source: string): string[] {
   const bodies: string[] = [];
   for (const m of source.matchAll(/\bcache\(/g)) {
-    let depth = 0;
-    for (let i = m.index + m[0].length - 1; i < source.length; i += 1) {
-      if (source[i] === '(') depth += 1;
-      else if (source[i] === ')') {
-        depth -= 1;
-        if (depth === 0) {
-          bodies.push(source.slice(m.index, i + 1));
-          break;
-        }
-      }
-    }
+    const openAt = m.index + m[0].length - 1;
+    const span = matchedFrom(source, openAt, '(', ')');
+    if (span !== '') bodies.push(source.slice(m.index, openAt + span.length));
   }
   return bodies;
 }

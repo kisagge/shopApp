@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
+import { matchedFrom } from './support/source-text';
 
 /**
  * 라우트의 말미는 한 곳에서 만든다.
@@ -133,18 +134,8 @@ describe('라우트 말미', () => {
  */
 const DECLARES = /(?:export )?class (\w*Error\w*) extends Error \{/g;
 
-/** 그 클래스 몸통만 — 중괄호 짝을 맞춰 자른다 */
-function classBody(source: string, from: number): string {
-  let depth = 0;
-  for (let i = from; i < source.length; i += 1) {
-    if (source[i] === '{') depth += 1;
-    else if (source[i] === '}') {
-      depth -= 1;
-      if (depth === 0) return source.slice(from, i + 1);
-    }
-  }
-  return source.slice(from);
-}
+/** 그 클래스 몸통만 — 짝 맞추기는 공유 자리가 한다 */
+const classBody = (source: string, from: number): string => matchedFrom(source, from, '{', '}');
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

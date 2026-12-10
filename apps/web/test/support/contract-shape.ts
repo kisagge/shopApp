@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { matchedFrom } from './source-text';
 
 /**
  * **모양을 계약에서 끌어와 값을 센다.**
@@ -133,17 +134,14 @@ export function contractOf(sourcePath: string): Contract {
     const head = new RegExp(`interface ${name}\\b([^{]*)\\{`).exec(code);
     if (head === null) return null;
     const open = head.index + head[0].length - 1;
-    let depth = 0;
-    for (let i = open; i < code.length; i += 1) {
-      if (code[i] === '{') depth += 1;
-      else if (code[i] === '}') {
-        depth -= 1;
-        if (depth === 0) {
-          return { body: code.slice(open + 1, i), parent: /extends (\w+)/.exec(head[1]!)?.[1] ?? null, file };
-        }
-      }
-    }
-    return null;
+    // 짝 맞추기는 공유 자리가 한다 — 그 고리를 그물마다 적어 두었더니 여덟 자리였다
+    const span = matchedFrom(code, open, '{', '}');
+    if (span === '') return null;
+    return {
+      body: span.slice(1, -1),
+      parent: /extends (\w+)/.exec(head[1]!)?.[1] ?? null,
+      file,
+    };
   }
 
   /**

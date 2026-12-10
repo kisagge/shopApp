@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { withoutComments } from './support/source-text';
+import { bodyAfterParams, matchedFrom, withoutComments } from './support/source-text';
 
 /**
  * I/O 를 차례로 쌓지 않는다.
@@ -40,19 +40,6 @@ import { withoutComments } from './support/source-text';
  * 없다 — 그래서 면제에 까닭을 적는다.
  */
 const SRC = join(process.cwd(), 'src');
-
-/** 짝이 맞는 괄호까지 */
-function matchedFrom(text: string, at: number, open: string, close: string): string {
-  let depth = 0;
-  for (let i = at; i < text.length; i += 1) {
-    if (text[i] === open) depth += 1;
-    else if (text[i] === close) {
-      depth -= 1;
-      if (depth === 0) return text.slice(at, i + 1);
-    }
-  }
-  return '';
-}
 
 /** `~/` 와 상대 경로만 — 바깥 꾸러미는 이 질문의 대상이 아니다 */
 function resolveImport(from: string, spec: string): string | null {
@@ -169,22 +156,6 @@ const WRITE = /\b(?:prisma|tx)\.\w+\.(?:create|createMany|update|updateMany|upse
 
 const SKIP_CALL = new Set(['map', 'filter', 'then', 'catch', 'all', 'allSettled', 'push', 'slice', 'join']);
 
-/**
- * 선언 자리에서 **인자 목록을 지나** 몸통을 떼어 온다.
- *
- * **인자의 중괄호를 몸통으로 읽으면 안 된다.** 처음에 그랬다 — `function f(opts: { … })` 의
- * 첫 `{` 를 몸통으로 잡아서 1239자짜리 함수가 62자로 보였고, 그 안에 쓰기가 없으니 **"쓰기를
- * 나란히 돌리는 자리 0" 이 거짓으로 초록**이었다. 여는 괄호를 짝 맞춰 지난 뒤의 `{` 가 몸통이다.
- */
-function bodyAfterParams(code: string, from: number): string {
-  const open = code.indexOf('(', from);
-  if (open === -1) return '';
-  const params = matchedFrom(code, open, '(', ')');
-  if (params === '') return '';
-  const brace = code.indexOf('{', open + params.length);
-  return brace === -1 ? '' : matchedFrom(code, brace, '{', '}');
-}
-
 /** 그 이름의 함수 몸통 — 같은 파일에서 찾고, 없으면 수입을 두 겹까지 따라간다 */
 function bodyOfCall(file: string, code: string, name: string, depth = 0): string {
   if (depth > 2) return '';
@@ -232,20 +203,11 @@ describe('트랜잭션 안의 기다림', () => {
   /** `$transaction(async (tx) => { … })` 의 몸통과 그 이름 */
   function transactions(code: string): { name: string; body: string; at: number }[] {
     const out: { name: string; body: string; at: number }[] = [];
-    for (const m of code.matchAll(/\$transaction\(\s*async\s*\(\s*(\w+)\s*\)\s*=>/g)) {
-      const open = code.indexOf('{', m.index + m[0].length - 1);
-      if (open === -1) continue;
-      let depth = 0;
-      for (let i = open; i < code.length; i += 1) {
-        if (code[i] === '{') depth += 1;
-        else if (code[i] === '}') {
-          depth -= 1;
-          if (depth === 0) {
-            out.push({ name: m[1]!, body: code.slice(open, i + 1), at: m.index });
-            break;
-          }
-        }
-      }
+    // 여는 중괄호까지 정규식이 삼킨다 — 중괄호를 손으로 찾으면 그 자리가 함정이 된다
+    for (const m of code.matchAll(/\$transaction\(\s*async\s*\(\s*(\w+)\s*\)\s*=>\s*\{/g)) {
+      const open = m.index + m[0].length - 1;
+      const body = matchedFrom(code, open, '{', '}');
+      if (body !== '') out.push({ name: m[1]!, body, at: m.index });
     }
     return out;
   }

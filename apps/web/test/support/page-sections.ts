@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { bodyAfterParams } from './source-text';
 
 /**
  * 화면이 그리는 조각들 — **흘려보낸 것과 막는 것**.
@@ -31,20 +32,12 @@ export const pageFiles = (): string[] => tsxUnder(join(SRC, 'app'), (name) => na
 export const suspenseBlocks = (source: string): string[] =>
   [...source.matchAll(/<Suspense\b[^>]*>([\s\S]*?)<\/Suspense>/g)].map((m) => m[1]!);
 
-/** 같은 파일 안의 `async function X` 몸통 — 중괄호 짝을 맞춰 자른다 */
+/** 같은 파일 안의 `async function X` 몸통 — 인자 목록을 지나 중괄호 짝을 맞춰 자른다 */
 export function localBody(source: string, name: string): string | null {
   const head = new RegExp(`async function ${name}\\b`).exec(source);
   if (head === null) return null;
-  const open = source.indexOf('{', head.index);
-  let depth = 0;
-  for (let i = open; i < source.length; i += 1) {
-    if (source[i] === '{') depth += 1;
-    else if (source[i] === '}') {
-      depth -= 1;
-      if (depth === 0) return source.slice(open, i + 1);
-    }
-  }
-  return null;
+  const body = bodyAfterParams(source, head.index);
+  return body === '' ? null : body;
 }
 
 /** 그 화면이 이름으로 들여온 조각의 파일 */
