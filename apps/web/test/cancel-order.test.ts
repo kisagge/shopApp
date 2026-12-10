@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { won, type Actor, type PaymentGateway } from '@shop/core';
+import { PaymentError, won, type Actor, type PaymentGateway } from '@shop/core';
 
 const recordServerEvent = vi.hoisted(() => vi.fn<(...a: any[]) => any>(() => Promise.resolve()));
 vi.mock('~/lib/analytics/server', () => ({ recordServerEvent }));
@@ -457,7 +457,57 @@ describe('그사이 들어온 일부 취소', () => {
     tx.orderStatusLog.create.mockRejectedValueOnce(new Error('connection lost'));
 
     await expect(cancelOrder('20260831-1234567', customer, '변심', gateway())).rejects.toThrow('connection lost');
-    expect(error).toHaveBeenCalledWith(expect.stringContaining('수동 대사'), { orderNo: '20260831-1234567' }, expect.any(Error));
+    // 멱등 키가 함께 남는다 — 이 줄을 읽는 사람이 "다시 눌러도 되는가" 를 그 값으로 판단한다
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('수동 대사'),
+      { orderNo: '20260831-1234567', idempotencyKey: 'cancel-20260831-1234567' },
+      expect.any(Error),
+    );
+    error.mockRestore();
+  });
+
+  /**
+   * **취소가 "모르는 실패" 로 넘어지면 기록이 없었다.**
+   *
+   * 보고는 `pgDone` 뒤에만 났다 — 취소가 **성공한 뒤** DB 가 넘어진 자리다. 그런데 취소 자체가
+   * `NETWORK_ERROR`·`BAD_RESPONSE` 로 넘어지면 **돌려줬는지 모르는 채** 아무 데도 안 남았다.
+   * 같은 멱등 키로 다시 누르면 두 번 나가지는 않지만, 아무도 모르면 다시 누를 사람이 없다.
+   */
+  it('취소가 모르는 실패로 넘어져도 남긴다 — 돌려줬는지 모른다', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const g: PaymentGateway = {
+      ...gateway(),
+      cancel: vi.fn<(...a: any[]) => any>(() =>
+        Promise.reject(new PaymentError('NETWORK_ERROR', 'PG 에 연결하지 못했습니다.', true)),
+      ),
+    };
+
+    await expect(cancelOrder('20260831-1234567', customer, '변심', g)).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+    });
+
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('수동 대사'),
+      { orderNo: '20260831-1234567', idempotencyKey: 'cancel-20260831-1234567', outcome: 'unknown' },
+      expect.any(Error),
+    );
+    expect(tx.order.updateMany, '모르는 결과로 주문을 옮기지는 않는다').not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('분명한 거절은 남기지 않는다 — 돈이 움직이지 않았다', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const g: PaymentGateway = {
+      ...gateway(),
+      cancel: vi.fn<(...a: any[]) => any>(() =>
+        Promise.reject(new PaymentError('ALREADY_CANCELED_PAYMENT', '이미 취소된 결제')),
+      ),
+    };
+
+    await expect(cancelOrder('20260831-1234567', customer, '변심', g)).rejects.toMatchObject({
+      code: 'ALREADY_CANCELED_PAYMENT',
+    });
+    expect(error.mock.calls.some((c) => String(c[0]).includes('수동 대사'))).toBe(false);
     error.mockRestore();
   });
 });

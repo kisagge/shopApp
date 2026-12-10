@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { won } from '../src/money';
 import {
   PAYMENT_STATUS_CODE, PAYMENT_STATUS_LABEL, PAYMENT_METHOD_CODE,
-  isPaidStatus, assertPaymentAmount, mayHaveCharged, PaymentError, awaitingDeposit, depositExpired,
+  isPaidStatus, assertPaymentAmount, mayHaveMoved, PaymentError, awaitingDeposit, depositExpired,
   depositDecision, mustCloseVirtualAccount, lateDepositStage,
 } from '../src/payment';
 import { isRepayable } from '../src/order-state';
@@ -172,18 +172,18 @@ describe('취소 뒤 들어온 입금이 손님에게 어디까지 왔나', () =
  */
 describe('승인이 났는지 모르는 실패', () => {
   it('모르는 둘만 고른다', () => {
-    expect(mayHaveCharged(new PaymentError('NETWORK_ERROR', '연결 실패', true))).toBe(true);
-    expect(mayHaveCharged(new PaymentError('BAD_RESPONSE', '몸통을 못 읽었다'))).toBe(true);
+    expect(mayHaveMoved(new PaymentError('NETWORK_ERROR', '연결 실패', true))).toBe(true);
+    expect(mayHaveMoved(new PaymentError('BAD_RESPONSE', '몸통을 못 읽었다'))).toBe(true);
   });
 
   it('분명한 거절은 고르지 않는다', () => {
-    expect(mayHaveCharged(new PaymentError('REJECT_CARD_COMPANY', '카드사 거절'))).toBe(false);
-    expect(mayHaveCharged(new PaymentError('HTTP_400', '잘못된 요청'))).toBe(false);
+    expect(mayHaveMoved(new PaymentError('REJECT_CARD_COMPANY', '카드사 거절'))).toBe(false);
+    expect(mayHaveMoved(new PaymentError('HTTP_400', '잘못된 요청'))).toBe(false);
   });
 
   it('결제 오류가 아닌 것은 고르지 않는다 — 아무 오류나 장부로 보내지 않는다', () => {
-    expect(mayHaveCharged(new Error('BAD_RESPONSE'))).toBe(false);
-    expect(mayHaveCharged('BAD_RESPONSE')).toBe(false);
-    expect(mayHaveCharged(null)).toBe(false);
+    expect(mayHaveMoved(new Error('BAD_RESPONSE'))).toBe(false);
+    expect(mayHaveMoved('BAD_RESPONSE')).toBe(false);
+    expect(mayHaveMoved(null)).toBe(false);
   });
 });

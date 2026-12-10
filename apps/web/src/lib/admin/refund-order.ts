@@ -2,7 +2,7 @@ import 'server-only';
 import { reclaimPurchaseReward, reclaimReviewReward } from '~/lib/orders/reclaim-reward';
 import { prisma } from '@shop/db';
 import {
-  transition, canRefundOrder, remainingRefund, ORDER_STATUS_LABEL,
+  transition, canRefundOrder, mayHaveMoved, remainingRefund, ORDER_STATUS_LABEL,
   type Actor, type PaymentGateway,
 } from '@shop/core';
 import { getPaymentGateway } from '~/lib/payments';
@@ -283,9 +283,21 @@ export async function refundOrder(
       });
     }, { timeout: LOCK_TIMEOUT_MS, maxWait: LOCK_TIMEOUT_MS });
   } catch (error) {
-    if (pgDone) {
-      // 돈은 나갔는데 장부가 없다. 다시 누르면 같은 멱등 키가 나가 돈은 두 번 나가지 않고 장부만 채워진다
-      await reportLedgerMismatch({ stage: 'order.refund', orderNo, error });
+    /*
+     * **돈이 움직였는지 모르는 실패도 남긴다.**
+     *
+     * 전에는 `pgDone` 뒤에만 남겼다 — 취소가 **성공한 뒤** DB 가 넘어진 자리다. 그런데 취소
+     * 자체가 `NETWORK_ERROR`·`BAD_RESPONSE` 로 넘어지면 **돌려줬는지 모르는 채 기록이 없다.**
+     * 같은 멱등 키로 다시 누르면 두 번 나가지는 않지만, 아무도 모르면 다시 누를 사람이 없다.
+     */
+    if (pgDone || mayHaveMoved(error)) {
+      // 다시 누르면 같은 멱등 키가 나가 돈은 두 번 나가지 않고 장부만 채워진다 — 그 키를 남긴다
+      await reportLedgerMismatch({
+        stage: 'order.refund',
+        orderNo,
+        detail: { idempotencyKey: `refund-${orderNo}`, ...(pgDone ? {} : { outcome: 'unknown' }) },
+        error,
+      });
     }
     throw error;
   }

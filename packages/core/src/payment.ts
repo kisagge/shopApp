@@ -111,17 +111,20 @@ export class PaymentError extends Error {
 }
 
 /**
- * **승인이 났는지 알 수 없는 실패.** 돈이 움직였을 수 있으니 장부에 남겨야 한다.
+ * **돈이 움직였는지 알 수 없는 실패.** 장부에 남겨야 한다.
+ *
+ * 방향은 둘 다다 — 승인이면 빠져나갔을 수 있고, 취소·환불이면 돌려줬을 수 있다. 어느 쪽이든
+ * 우리 장부에는 안 적혀 있으니 사람이 PG 기록과 맞춰 봐야 한다.
  *
  * 카드 한도 초과처럼 PG 가 분명히 거절한 실패는 여기 들지 않는다 — 그건 돈이 움직이지 않았고,
  * 그런 것까지 장부에 남기면 정작 봐야 할 줄이 묻힌다. 두 가지만 모른다:
  *
  *   · `NETWORK_ERROR` — 요청이 나갔는지 모른다
- *   · `BAD_RESPONSE` — 200 은 왔는데 몸통을 읽지 못했다. 토스는 무언가 했다
+ *   · `BAD_RESPONSE` — 200 은 왔는데 몸통을 읽지 못했다. PG 는 무언가 했다
  */
 const UNCERTAIN = new Set(['NETWORK_ERROR', 'BAD_RESPONSE']);
 
-export function mayHaveCharged(error: unknown): boolean {
+export function mayHaveMoved(error: unknown): boolean {
   return error instanceof PaymentError && UNCERTAIN.has(error.code);
 }
 

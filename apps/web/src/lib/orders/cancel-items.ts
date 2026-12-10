@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { prisma } from '@shop/db';
 import {
-  canRefundOrder, isPaidStatus, planPartialCancel, remainingRefund, shippingPolicyFrom, PartialCancelError, PARTIAL_CANCELLABLE_STATUS, UNSHIPPED_LINE_STATUS, won, type Actor, type OrderStatus, type PaymentGateway, type ShippingPolicy, type Won,
+  canRefundOrder, isPaidStatus, mayHaveMoved, planPartialCancel, remainingRefund, shippingPolicyFrom, PartialCancelError, PARTIAL_CANCELLABLE_STATUS, UNSHIPPED_LINE_STATUS, won, type Actor, type OrderStatus, type PaymentGateway, type ShippingPolicy, type Won,
 } from '@shop/core';
 import { getPaymentGateway } from '~/lib/payments';
 import { getShippingPolicy } from '~/lib/shipping-policy';
@@ -329,15 +329,22 @@ export async function cancelOrderItems(
       shippingDeducted = plan.shippingDeducted;
     }, { timeout: LOCK_TIMEOUT_MS, maxWait: LOCK_TIMEOUT_MS });
   } catch (error) {
-    if (pgDone) {
+    /*
+     * **돈이 움직였는지 모르는 실패도 남긴다.**
+     *
+     * 전에는 `pgDone` 뒤에만 남겼다 — 취소가 **성공한 뒤** DB 가 넘어진 자리다. 그런데 취소
+     * 자체가 `NETWORK_ERROR`·`BAD_RESPONSE` 로 넘어지면 **돌려줬는지 모르는 채 기록이 없다.**
+     * 같은 멱등 키로 다시 누르면 두 번 나가지는 않지만, 아무도 모르면 다시 누를 사람이 없다.
+     */
+    if (pgDone || mayHaveMoved(error)) {
       /*
-       * 돈은 나갔는데 장부가 없다. 같은 줄로 다시 누르면 같은 멱등 키가 나가서 돈은 두 번
-       * 나가지 않고 장부만 채워진다 — 그걸 할 수 있게 무엇이 나갔는지 남긴다.
+       * 같은 줄로 다시 누르면 같은 멱등 키가 나가서 돈은 두 번 나가지 않고 장부만 채워진다 —
+       * 그걸 할 수 있게 무엇이 나갔는지 남긴다.
        */
       await reportLedgerMismatch({
         stage: 'order.cancelItems',
         orderNo,
-        detail: { idempotencyKey, itemIds: wanted },
+        detail: { idempotencyKey, itemIds: wanted, ...(pgDone ? {} : { outcome: 'unknown' }) },
         error,
       });
     }

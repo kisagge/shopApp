@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { prisma } from '@shop/db';
 import {
-  canRefundOrder, isPaidStatus, planPartialCancel, shippingBorneBy, statusBeforeReturn, transition,
+  canRefundOrder, isPaidStatus, mayHaveMoved, planPartialCancel, shippingBorneBy, statusBeforeReturn, transition,
   PartialCancelError, RETURN_REASON,
   type Actor, type PaymentGateway, type ReturnReason, type Won,
 } from '@shop/core';
@@ -330,11 +330,18 @@ export async function completeReturn(
       };
     }, { timeout: LOCK_TIMEOUT_MS, maxWait: LOCK_TIMEOUT_MS });
   } catch (error) {
-    if (pgDone) {
+    /*
+     * **돈이 움직였는지 모르는 실패도 남긴다.**
+     *
+     * 전에는 `pgDone` 뒤에만 남겼다 — 취소가 **성공한 뒤** DB 가 넘어진 자리다. 그런데 취소
+     * 자체가 `NETWORK_ERROR`·`BAD_RESPONSE` 로 넘어지면 **돌려줬는지 모르는 채 기록이 없다.**
+     * 같은 멱등 키로 다시 누르면 두 번 나가지는 않지만, 아무도 모르면 다시 누를 사람이 없다.
+     */
+    if (pgDone || mayHaveMoved(error)) {
       await reportLedgerMismatch({
         stage: 'return.complete',
         orderNo,
-        detail: { idempotencyKey },
+        detail: { idempotencyKey, ...(pgDone ? {} : { outcome: 'unknown' }) },
         error,
       });
     }

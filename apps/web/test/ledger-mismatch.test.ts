@@ -117,4 +117,34 @@ describe('대사가 필요한 자리', () => {
         'lib/errors/ledger 의 reportLedgerMismatch 를 쓰면 운영 화면과 메일로 닿는다.',
     ).toEqual([]);
   });
+
+  /**
+   * **보고할지 말지는 오류를 보고 정한다.**
+   *
+   * 다섯 자리가 전부 `pgDone` 같은 **성공 표시**로만 걸어 두었다 — PG 왕복이 끝난 뒤 DB 가
+   * 넘어진 자리다. 그런데 PG 왕복 **자체가** `NETWORK_ERROR`·`BAD_RESPONSE` 로 넘어지면 돈이
+   * 움직였는지 모르는 채 **아무 데도 안 남았다.** 멱등 키가 있으니 다시 누르면 두 번 나가지는
+   * 않지만, 아무도 모르면 다시 누를 사람이 없다.
+   *
+   * 그래서 오류 자체를 보게 한다 — `mayHaveMoved(error)`(모르는 실패) 나 `error.retryable`
+   * (다시 보내면 되는가) 가운데 하나는 반드시 본다.
+   */
+  it('보고할지를 오류를 보고 정한다 — 성공 표시만 보면 모르는 실패가 빠진다', () => {
+    const callers = walk(SRC)
+      .map((path) => ({ rel: path.slice(SRC.length + 1), source: readFileSync(path, 'utf8') }))
+      .filter((f) => f.rel !== join('lib', 'errors', 'ledger.ts'))
+      .filter((f) => f.source.includes('reportLedgerMismatch('));
+
+    expect(callers.length, '보고하는 자리를 못 찾았다 — 아래가 헛돈다').toBeGreaterThanOrEqual(6);
+
+    const offenders = callers
+      .filter((f) => !/mayHaveMoved\(|\.retryable/.test(f.source))
+      .map((f) => f.rel);
+
+    expect(
+      offenders,
+      `돈이 움직였는지 모르는 실패가 기록 없이 지나간다:\n${offenders.join('\n')}\n` +
+        'core 의 mayHaveMoved(error) 로 가려내거나, 그 자리에서 error.retryable 을 보고 정한다.',
+    ).toEqual([]);
+  });
 });

@@ -3,7 +3,7 @@ import { prisma } from '@shop/db';
 import { afterResponse } from '~/lib/api/after-response';
 import { deliverOrderNotice, orderLocale, shipToLine } from '~/lib/orders/notify';
 import {
-  assertPaymentAmount, isPaidStatus, mayHaveCharged, transition, won,
+  assertPaymentAmount, isPaidStatus, mayHaveMoved, transition, won,
   PaymentError, type OrderStatus, type PaymentGateway, type Won,
 } from '@shop/core';
 import { getPaymentGateway } from '~/lib/payments';
@@ -163,7 +163,7 @@ export async function confirmPayment(
         detail: { paymentKey: result.paymentKey, amount: result.amount },
         error,
       });
-    } else if (mayHaveCharged(error)) {
+    } else if (mayHaveMoved(error)) {
       await reportLedgerMismatch({
         stage: 'payment.confirm',
         orderNo: order.orderNo,

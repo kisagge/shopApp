@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { Actor } from '@shop/core';
+import { PaymentError, type Actor, type PaymentGateway } from '@shop/core';
 
 const reclaimPurchaseReward = vi.hoisted(() =>
   vi.fn<(...a: any[]) => any>(() => Promise.resolve({ reclaimed: 0, shortfall: 0 })),
@@ -394,7 +394,40 @@ describe('잠근 뒤 다시 읽는다', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     tx.orderStatusLog.create.mockRejectedValueOnce(new Error('connection lost'));
     await expect(refundOrder('20260904-1234567', admin, '반품', gateway)).rejects.toThrow('connection lost');
-    expect(error).toHaveBeenCalledWith(expect.stringContaining('수동 대사'), { orderNo: '20260904-1234567' }, expect.any(Error));
+    // 멱등 키가 함께 남는다 — 이 줄을 읽는 사람이 "다시 눌러도 되는가" 를 그 값으로 판단한다
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('수동 대사'),
+      { orderNo: '20260904-1234567', idempotencyKey: 'refund-20260904-1234567' },
+      expect.any(Error),
+    );
+    error.mockRestore();
+  });
+
+  /**
+   * **환불이 "모르는 실패" 로 넘어지면 기록이 없었다.** 보고가 `pgDone` 뒤에만 났다 — PG 왕복이
+   * 끝난 뒤 DB 가 넘어진 자리다. 왕복 자체가 모르게 넘어지면 돌려줬는지 모르는 채 아무 데도
+   * 안 남았다.
+   */
+  it('환불이 모르는 실패로 넘어져도 남긴다 — 돌려줬는지 모른다', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // 위의 `gateway` 는 `as never` 라 펼칠 수 없다 — 이 검사가 쓰는 창구만 적는다
+    const gw = {
+      provider: 'test',
+      cancel: vi.fn<(...a: any[]) => any>(() =>
+        Promise.reject(new PaymentError('BAD_RESPONSE', 'PG 응답을 읽지 못했습니다.')),
+      ),
+      confirm: vi.fn<(...a: any[]) => any>(),
+      inquire: vi.fn<(...a: any[]) => any>(),
+    } as unknown as PaymentGateway;
+
+    await expect(refundOrder('20260904-1234567', admin, '반품', gw)).rejects.toMatchObject({
+      code: 'BAD_RESPONSE',
+    });
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('수동 대사'),
+      { orderNo: '20260904-1234567', idempotencyKey: 'refund-20260904-1234567', outcome: 'unknown' },
+      expect.any(Error),
+    );
     error.mockRestore();
   });
 });
