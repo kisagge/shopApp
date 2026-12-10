@@ -1,10 +1,11 @@
 import 'server-only';
 import { prisma } from '@shop/db';
-import { depositDecision, isPaidStatus, transition, type PaymentGateway } from '@shop/core';
+import { depositDecision, isPaidStatus, transition, PaymentError, type PaymentGateway } from '@shop/core';
 import { deliverOrderNotice, orderLocale, shipToLine } from '~/lib/orders/notify';
 import { getPaymentGateway } from './index';
 import { recordServerEvent } from '~/lib/analytics/server';
 import { notifyLateDepositFound } from '~/lib/notifications/late-deposit';
+import { reportLedgerMismatch } from '~/lib/errors/ledger';
 
 /**
  * 가상계좌 입금 반영.
@@ -58,7 +59,30 @@ export async function applyDeposit(
     return { applied: false, reason: '이미 반영된 입금입니다' };
   }
 
-  const result = await gateway.inquire(paymentKey);
+  /*
+   * **다시 물어도 같은 답이 올 실패는 웹훅에 500 을 주지 않는다.**
+   *
+   * 조회가 넘어지면 그대로 던져 손잡이가 500 을 줬다. 일시적 장애라면 그편이 맞다 — 토스가
+   * 다시 보내 준다. 그런데 `NOT_FOUND_PAYMENT`·`UNAUTHORIZED_KEY` 처럼 **다시 물어도 같은
+   * 답**인 실패에는 재전송이 한 번도 성공할 수 없다. 재전송 횟수만 태우고, 토스가 포기하면
+   * 들어온 돈은 아무 데도 적히지 않은 채 남는다 — 그 모양으로 한 번 터진 적이 있다.
+   *
+   * 그래서 PG 가 "다시 보내도 같다" 고 말한 실패는 **사람에게 넘긴다.** 주문번호를 아는 자리가
+   * 여기다(손잡이는 paymentKey 하나만 안다). 그리고 웹훅에는 처리했다고 답한다.
+   */
+  let result: Awaited<ReturnType<PaymentGateway['inquire']>>;
+  try {
+    result = await gateway.inquire(paymentKey);
+  } catch (error) {
+    if (!(error instanceof PaymentError) || error.retryable) throw error;
+    await reportLedgerMismatch({
+      stage: 'payment.deposit',
+      orderNo: payment.order.orderNo,
+      detail: { paymentKey, code: error.code },
+      error,
+    });
+    return { applied: false, reason: 'PG 가 이 결제를 확인해 주지 않습니다 — 사람이 확인해야 합니다' };
+  }
 
   if (!isPaidStatus(result.status)) {
     return { applied: false, reason: `아직 입금 전입니다 (${result.status})` };

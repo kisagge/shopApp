@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { PaymentGateway } from '@shop/core';
+import { PaymentError, type PaymentGateway } from '@shop/core';
+import { setErrorSinksForTest } from '~/lib/errors';
 
 const db = vi.hoisted(() => ({
   payment: {
@@ -360,5 +361,72 @@ describe('입금 확인 안내', () => {
 
     expect(db.eventLog.createMany).toHaveBeenCalled();
     expect(deliverOrderNotice).toHaveBeenCalled();
+  });
+});
+
+/**
+ * **다시 물어도 같은 답일 실패에 500 을 주면 재전송만 태운다.**
+ *
+ * 조회가 넘어지면 그대로 던져 손잡이가 500 을 줬다. 일시적 장애라면 그편이 맞다 — 토스가 다시
+ * 보내 준다. 그런데 `NOT_FOUND_PAYMENT` 처럼 **다시 물어도 같은 답**인 실패에는 재전송이 한
+ * 번도 성공할 수 없고, 토스가 포기하면 들어온 돈이 아무 데도 적히지 않는다.
+ */
+describe('조회가 넘어질 때', () => {
+  const sink = () => {
+    const captured: { severity: string; routePath: string }[] = [];
+    setErrorSinksForTest([{
+      name: 'spy',
+      report: (report: { severity: string; routePath: string }) => {
+        captured.push(report);
+        return Promise.resolve();
+      },
+    }]);
+    return captured;
+  };
+
+  it('다시 물어도 같은 답이면 사람에게 넘기고 처리했다고 답한다', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const captured = sink();
+    db.payment.findUnique.mockResolvedValue(payment());
+    const gw = gateway({
+      inquire: vi.fn<(...a: any[]) => any>(() =>
+        Promise.reject(new PaymentError('NOT_FOUND_PAYMENT', '존재하지 않는 결제', false)),
+      ),
+    });
+
+    const outcome = await applyDeposit('pk_1', gw);
+
+    expect(outcome.applied, '재전송을 태워도 같은 답이 온다').toBe(false);
+    expect(captured, '사람이 볼 자리에 안 남았다 — 받은 돈이 조용히 사라진다').toHaveLength(1);
+    expect(captured[0]!.routePath).toBe('ledger:payment.deposit');
+    expect(captured[0]!.severity, '돈이 걸린 자리다').toBe('fatal');
+    // 주문번호를 아는 자리가 여기다 — 손잡이는 paymentKey 하나만 안다
+    expect(logged.mock.calls.some((c) => JSON.stringify(c).includes('20260903-0000001'))).toBe(true);
+    expect(db.order.updateMany, '확인하지 못한 입금으로 주문을 옮기지는 않는다').not.toHaveBeenCalled();
+
+    setErrorSinksForTest(null);
+    logged.mockRestore();
+  });
+
+  it('다시 물으면 될 실패는 그대로 던진다 — 손잡이가 500 을 주고 토스가 다시 보낸다', async () => {
+    const captured = sink();
+    db.payment.findUnique.mockResolvedValue(payment());
+    const gw = gateway({
+      inquire: vi.fn<(...a: any[]) => any>(() =>
+        Promise.reject(new PaymentError('NETWORK_ERROR', 'PG 에 연결하지 못했습니다.', true)),
+      ),
+    });
+
+    await expect(applyDeposit('pk_1', gw)).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    expect(captured, '다시 보내 주면 될 일까지 장부에 쌓으면 볼 줄이 묻힌다').toEqual([]);
+    setErrorSinksForTest(null);
+  });
+
+  it('결제 오류가 아닌 것도 그대로 던진다 — 우리 쪽 장애다', async () => {
+    db.payment.findUnique.mockResolvedValue(payment());
+    const gw = gateway({
+      inquire: vi.fn<(...a: any[]) => any>(() => Promise.reject(new Error('DB 다운'))),
+    });
+    await expect(applyDeposit('pk_1', gw)).rejects.toThrow('DB 다운');
   });
 });

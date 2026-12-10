@@ -19,7 +19,13 @@ import { reportError } from './index';
  */
 export async function reportLedgerMismatch(input: {
   /** 어느 걸음에서 어긋났는가. 같은 걸음끼리 묶인다 */
-  readonly stage: 'payment.confirm' | 'order.cancel' | 'order.cancelItems' | 'return.complete' | 'order.refund';
+  readonly stage:
+    | 'payment.confirm'
+    | 'payment.deposit'
+    | 'order.cancel'
+    | 'order.cancelItems'
+    | 'return.complete'
+    | 'order.refund';
   readonly orderNo: string;
   /** 대사에 필요한 것 — 멱등 키·금액처럼 "다시 눌러도 되는가" 를 판단할 값 */
   readonly detail?: Readonly<Record<string, unknown>>;

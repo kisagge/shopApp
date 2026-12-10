@@ -253,13 +253,37 @@ describe('깨진 200 을 어떻게 읽는가', () => {
     await expect(broken(body)).rejects.toMatchObject({ name: 'PaymentError', code: 'BAD_RESPONSE' });
   });
 
-  it('다시 보내라고 하지 않는다 — 승인은 이미 났을 수 있다', async () => {
+  it('승인은 다시 보내라고 하지 않는다 — 이미 났을 수 있다', async () => {
     /*
      * 같은 결제 키로 다시 부르면 토스가 "이미 승인된 결제" 로 거절한다. 재시도를 권하면 손님은
      * 막다른 길로 가고, 그 사이 돈은 빠져 있다. 답은 대사다.
      */
     await expect(broken(null)).rejects.toMatchObject({ retryable: false });
   });
+
+  /**
+   * **다시 보내도 되는 호출인지는 호출마다 다르다.**
+   *
+   * 조회는 묻기만 한다. 입금 웹훅이 이 길로 오는데, 거기서 "다시 보내지 마라" 고 하면 토스가
+   * 재전송을 멈추고 **들어온 돈이 반영되지 않은 채** 남는다.
+   */
+  it('조회는 다시 물어도 된다고 말한다', async () => {
+    fetchMock.mockResolvedValue(ok(null as unknown as Record<string, unknown>));
+    await expect(gateway().inquire('pk_1')).rejects.toMatchObject({ code: 'BAD_RESPONSE', retryable: true });
+  });
+
+  it('멱등키를 든 취소도 다시 보내도 된다고 말한다', async () => {
+    fetchMock.mockResolvedValue(ok(null as unknown as Record<string, unknown>));
+    await expect(
+      gateway().cancel({ paymentKey: 'pk_1', amount: null, reason: '고객 요청', idempotencyKey: 'idem-1' }),
+    ).rejects.toMatchObject({ retryable: true });
+  });
+
+  /*
+   * 멱등키 **없는** 취소는 재 보지 않는다 — `PaymentCancelRequest` 가 키를 필수로 들고 있어
+   * 타입으로 만들 수 없다. 그 조건이 결정하는 것은 승인(키를 안 보내는 유일한 POST)이고,
+   * 위의 "승인은 다시 보내라고 하지 않는다" 가 그 자리를 잰다.
+   */
 
   it('읽지 못한 몸통을 그대로 들고 간다 — 대사의 출발점이다', async () => {
     await expect(broken({ 어라: '모르는 모양' })).rejects.toMatchObject({ raw: { 어라: '모르는 모양' } });

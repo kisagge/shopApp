@@ -134,11 +134,18 @@ export function createTossGateway(secretKey: string): PaymentGateway {
     const payment = tossPaymentSchema.safeParse(json);
     if (!payment.success) {
       /*
-       * **다시 보내라고 하지 않는다.** 200 이 왔으니 승인은 이미 났을 수 있고, 같은 결제 키로
-       * 다시 부르면 토스가 "이미 승인된 결제" 로 거절한다 — 손님에게는 막다른 길이다. 답은
+       * **다시 보내도 되는 호출인지는 호출마다 다르다.**
+       *
+       * 승인(POST)은 안 된다. 200 이 왔으니 승인은 이미 났을 수 있고, 같은 결제 키로 다시
+       * 부르면 토스가 "이미 승인된 결제" 로 거절한다 — 손님에게는 막다른 길이다. 그 길의 답은
        * 재시도가 아니라 대사이고, 부르는 쪽이 이 코드를 보고 장부에 남긴다.
+       *
+       * 조회(GET)와 멱등키를 든 취소는 **다시 물어도 같은 일이 한 번만 일어난다.** 입금 웹훅이
+       * 이 길로 온다 — 거기서 "다시 보내지 마라" 고 하면 토스가 재전송을 멈추고, 들어온 돈이
+       * 반영되지 않은 채로 남는다.
        */
-      throw new PaymentError('BAD_RESPONSE', 'PG 응답을 읽지 못했습니다.', false, json);
+      const repeatable = method === 'GET' || idempotencyKey !== undefined;
+      throw new PaymentError('BAD_RESPONSE', 'PG 응답을 읽지 못했습니다.', repeatable, json);
     }
     return payment.data;
   }
