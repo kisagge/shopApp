@@ -44,8 +44,11 @@ describe('브라우저 코드 안의 사전', () => {
   const built = existsSync(CHUNKS);
 
   it.runIf(built)('어떤 청크도 사전 한 벌을 통째로 들고 있지 않다', () => {
-    const heavy = readdirSync(CHUNKS)
-      .filter((f) => f.endsWith('.js'))
+    const chunks = readdirSync(CHUNKS).filter((f) => f.endsWith('.js'));
+    // 읽은 청크가 없으면 아래 초록은 "사전이 없다" 가 아니라 "본 것이 없다" 다
+    expect(chunks.length, '청크를 하나도 못 읽었다').toBeGreaterThan(0);
+
+    const heavy = chunks
       .map((f) => {
         const source = readFileSync(join(CHUNKS, f), 'utf8');
         return {
@@ -119,8 +122,17 @@ describe('브라우저 코드 안의 사전', () => {
       join(ROOT, `packages/i18n/src/messages/${l}.ts`),
     );
 
-    const offenders = walk(src)
-      .filter((f) => /^\s*['"]use client['"]/.test(readFileSync(f, 'utf8')))
+    /*
+     * **세는 장치부터 못 박는다.** 사전 파일 경로가 바뀌거나 `'use client'` 찾기가 헛돌면 닿는
+     * 곳이 없어 조용히 초록이 된다 — 사전 세 벌이 거기 있는지, 화면 코드를 실제로 골라냈는지.
+     */
+    for (const dictionary of dictionaries) {
+      expect(existsSync(dictionary), `${dictionary} 가 없다 — 사전이 옮겨졌으면 이 목록을 고친다`).toBe(true);
+    }
+    const clients = walk(src).filter((f) => /^\s*['"]use client['"]/.test(readFileSync(f, 'utf8')));
+    expect(clients.length, "'use client' 파일을 하나도 못 찾았다").toBeGreaterThan(20);
+
+    const offenders = clients
       .flatMap((f) => {
         const files = reachable(f);
         const hit = dictionaries.filter((d) => files.has(d));

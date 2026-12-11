@@ -45,6 +45,13 @@ describe('반품지 등록 자리', () => {
   it('그 주소를 손으로 짓는 자리가 없다', () => {
     const SRC = join(process.cwd(), 'src');
     const offenders: string[] = [];
+    /*
+     * **제외한 그 파일은 실제로 걸려야 한다.** 훑기가 비거나 아래 정규식이 헛돌면 어긴 것도
+     * 당연히 없어서 아무 말 없이 초록이 된다 — 주소를 만드는 그 함수는 당연히 그 모양을 쓰니,
+     * 세는 장치가 멀쩡하면 반드시 걸린다.
+     */
+    let home = 0;
+    let read = 0;
 
     const walk = (dir: string) => {
       for (const name of readdirSync(dir)) {
@@ -53,15 +60,21 @@ describe('반품지 등록 자리', () => {
           walk(full);
           continue;
         }
-        if (!/\.tsx?$/.test(name) || full.endsWith('return-address-path.ts')) continue;
+        if (!/\.tsx?$/.test(name)) continue;
+        read += 1;
         const code = readFileSync(full, 'utf8');
-        if (/\/admin\/merchants\/\$\{[^}]+\}\/return-address/.test(code)) {
-          offenders.push(full.replace(SRC, ''));
+        const builds = /\/admin\/merchants\/\$\{[^}]+\}\/return-address/.test(code);
+        if (full.endsWith('return-address-path.ts')) {
+          if (builds) home += 1;
+          continue;
         }
+        if (builds) offenders.push(full.replace(SRC, ''));
       }
     };
     walk(SRC);
 
+    expect(read, '소스를 하나도 못 읽었다').toBeGreaterThan(300);
+    expect(home, 'returnAddressPath 를 만드는 그 파일조차 안 걸린다 — 세는 장치가 깨졌다').toBe(1);
     expect(offenders, 'returnAddressPath 를 쓰지 않고 주소를 손으로 짓는다').toEqual([]);
   });
 });

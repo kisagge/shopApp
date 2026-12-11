@@ -78,6 +78,14 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'components/reset-password-form.tsx': '새 비밀번호를 SDK 로 넘긴다.',
 };
 
+/** SDK 를 **정적으로** 들이는 파일들 — 묶음 기준 경로 */
+function importersOfAuthClient(): string[] {
+  return walk(SRC)
+    .filter((f) => [...readFileSync(f, 'utf8').matchAll(STATIC_IMPORT)].some((m) => m[1] === AUTH_CLIENT))
+    .map((f) => f.slice(SRC.length + 1))
+    .sort();
+}
+
 describe('인증 SDK 의 경계', () => {
   it('루트 레이아웃에서 정적으로 닿을 수 없다 — 닿으면 모든 화면이 받는다', () => {
     const path = reachesAuthClient(join(SRC, 'app/layout.tsx'));
@@ -94,14 +102,33 @@ describe('인증 SDK 의 경계', () => {
     expect(reachesAuthClient(join(SRC, 'components/site-header.tsx'))).toBeNull();
   });
 
+  /**
+   * **찾아낸 수를 함께 못 박는다.**
+   *
+   * 아래 둘은 "어긴 것이 없다" 를 말한다. 훑기가 비거나 수입을 읽는 정규식이 깨지면 어긴 것도
+   * 당연히 없어서 **아무 말 없이 초록**이 된다. 그 모양으로 이미 여러 번 속았다 — 길이 하나,
+   * 그리고 허용 목록이 아직 살아 있는지를 함께 본다.
+   */
+  it('세는 장치가 멀쩡하다 — 수입처를 찾아내고, 닿는 길도 찾아낸다', () => {
+    expect(walk(SRC).length, '소스를 하나도 못 읽었다').toBeGreaterThan(300);
+    expect(importersOfAuthClient().length, 'SDK 를 들이는 자리를 하나도 못 찾았다').toBeGreaterThan(0);
+
+    // 닿음 추적이 도는지 — 허용된 화면 하나는 반드시 닿는다(그것이 그 화면의 일이다)
+    const anyAllowed = Object.keys(ALLOWED)[0]!;
+    expect(reachesAuthClient(join(SRC, anyAllowed)), `${anyAllowed} 에서 닿는 길을 못 찾았다`).not.toBeNull();
+  });
+
+  it('허용 목록이 낡지 않았다 — 적어 둔 화면이 아직 SDK 를 들인다', () => {
+    /*
+     * 목록에 적힌 화면이 이름이 바뀌거나 SDK 를 더 안 쓰게 되면, 그 줄은 아무것도 허용하지
+     * 않으면서 남는다 — 다음 사람은 "여기는 원래 되는 자리" 로 읽는다.
+     */
+    const importers = importersOfAuthClient();
+    expect(Object.keys(ALLOWED).filter((file) => !importers.includes(file))).toEqual([]);
+  });
+
   it('정적으로 들이는 곳은 인증 화면뿐이다', () => {
-    const importers = walk(SRC)
-      .filter((f) => {
-        const source = readFileSync(f, 'utf8');
-        return [...source.matchAll(STATIC_IMPORT)].some((m) => m[1] === AUTH_CLIENT);
-      })
-      .map((f) => f.slice(SRC.length + 1))
-      .sort();
+    const importers = importersOfAuthClient();
 
     expect(
       importers.filter((f) => !(f in ALLOWED)),

@@ -86,6 +86,26 @@ function walk(dir: string): string[] {
 }
 
 describe('판정하는 자리', () => {
+  /**
+   * **찾아낸 것이 없으면 "어긴 것이 없다" 도 아무 뜻이 없다.**
+   *
+   * 아래 검사는 훑어서 비면 그냥 통과한다 — 훑기가 비거나 글자를 잘못 찾아도 초록이다. 그
+   * 자리를 **제외한 파일로** 증명한다: 판정을 모아 둔 그 파일은 당연히 `P2002` 를 알고 있으니,
+   * 제외를 걷으면 반드시 걸려야 한다. 걸리지 않으면 세는 장치가 깨진 것이다.
+   */
+  it('세는 장치가 멀쩡하다 — 제외한 그 파일은 실제로 걸린다', () => {
+    const files = walk(SRC);
+    expect(files.length, '소스를 하나도 못 읽었다').toBeGreaterThan(300);
+
+    const home = join('lib', 'db', 'unique-violation.ts');
+    const found = files
+      .map((path) => ({ rel: path.slice(SRC.length + 1), source: readFileSync(path, 'utf8') }))
+      .filter((f) => f.source.includes('P2002'))
+      .map((f) => f.rel);
+
+    expect(found, `${home} 가 안 걸린다 — 훑기나 글자 찾기가 깨졌다`).toContain(home);
+  });
+
   it('P2002 를 아는 곳은 이 한 파일뿐이다', () => {
     const offenders = walk(SRC)
       .map((path) => ({ rel: path.slice(SRC.length + 1), source: readFileSync(path, 'utf8') }))

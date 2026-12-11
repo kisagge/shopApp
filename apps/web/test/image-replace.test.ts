@@ -152,6 +152,27 @@ function walk(dir: string): string[] {
 const DOORKEEPERS = ['lib/storage/index.ts', 'lib/images/upload-files.ts'];
 
 describe('저장소를 여는 곳', () => {
+  const opensStorage = () =>
+    walk(SRC)
+      .map((path) => ({ path: path.slice(SRC.length + 1), source: readFileSync(path, 'utf8') }))
+      .filter((f) => /getStorage\(\)/.test(f.source))
+      .map((f) => f.path);
+
+  /**
+   * **제외한 그 파일들은 실제로 걸려야 한다.**
+   *
+   * 아래 검사는 훑어서 비면 그냥 통과한다. 문지기로 적어 둔 둘은 저장소를 **당연히** 쥐고 있으니,
+   * 제외를 걷었을 때 걸리지 않으면 세는 장치가 깨진 것이다. 목록이 낡은 것도 같이 잡힌다 —
+   * 파일이 옮겨지면 여기서 진다.
+   */
+  it('세는 장치가 멀쩡하다 — 문지기로 적어 둔 둘은 실제로 저장소를 쥔다', () => {
+    const openers = opensStorage();
+    expect(openers.length, '저장소를 쥔 자리를 하나도 못 찾았다').toBeGreaterThan(0);
+    for (const doorkeeper of DOORKEEPERS) {
+      expect(openers, `${doorkeeper} 가 안 걸린다 — 옮겼으면 목록을 고친다`).toContain(doorkeeper);
+    }
+  });
+
   it('올리고 지우는 길은 upload-files 하나다', () => {
     const offenders = walk(SRC)
       .map((path) => ({ path: path.slice(SRC.length + 1), source: readFileSync(path, 'utf8') }))
