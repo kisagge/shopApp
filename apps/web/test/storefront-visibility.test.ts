@@ -109,6 +109,16 @@ describe('카탈로그 조회는 빠짐없이 매대 조건을 쓴다', () => {
     expect(modules.length).toBeGreaterThanOrEqual(5);
   });
 
+  it('빼 둔 모듈이 아직 거기 있다 — 이름이 바뀌면 그 줄은 아무것도 빼지 않는다', () => {
+    /*
+     * 파일 이름이 바뀌면 면제는 죽은 줄로 남는다. 바뀐 파일 자신은 훑기에 들어와 큰 소리로
+     * 걸리니 위험하지는 않지만, **까닭을 읽을 대상이 없는 줄**이 목록에 쌓인다.
+     */
+    const all = readdirSync(DIR).filter((f) => f.endsWith('.ts'));
+    const stale = Object.keys(EXEMPT).filter((f) => !all.includes(f));
+    expect(stale, `면제 목록이 낡았다:\n${stale.join('\n')}`).toEqual([]);
+  });
+
   it.each(modules)('%s 가 상품을 읽으면 onDisplay 를 거친다', (name) => {
     const source = readFileSync(join(DIR, name), 'utf8');
 

@@ -231,6 +231,23 @@ describe('요청 제한이 붙은 자리', () => {
     expect(stale, `면제 목록이 낡았다:\n${stale.join('\n')}`).toEqual([]);
   });
 
+  /**
+   * **구역도 낡는다.** 위의 한 줄은 라우트 면제만 본다 — 구역(`EXEMPT_ZONE`)은 접두사라서
+   * 그 접두사에 걸리는 라우트가 하나도 없어도 조용히 남는다. 그러면 그 줄은 아무것도 면제하지
+   * 않으면서 "이 구역은 원래 제한을 안 건다" 고 말한다 — 다음 사람이 그 아래에 라우트를 새로
+   * 만들면 제한 없이 지나간다.
+   */
+  it('면제 구역마다 라우트가 하나는 있다', () => {
+    const empty = EXEMPT_ZONE.filter((zone) => !ROUTES.some((rel) => rel.startsWith(zone.prefix)))
+      .map((zone) => zone.prefix);
+
+    expect(
+      empty,
+      `면제 구역에 라우트가 없다:\n${empty.join('\n')}\n` +
+        '그 구역이 사라졌으면 줄을 지운다 — 남겨 두면 새로 만든 라우트가 제한 없이 지나간다.',
+    ).toEqual([]);
+  });
+
   it.each(GUARDED)('%s 가 제한을 건다', (rel) => {
     expect(
       read(rel),
