@@ -454,3 +454,35 @@ describe('큰 판을 건너 올린 tar 의 까닭', () => {
     expect(read(join(DIST, 'util', 'template.js'))).toMatch(/function extractTemplate\(src,/);
   });
 });
+
+describe('동기화 단계', () => {
+  /**
+   * **문지기가 네이티브를 고쳐 쓰지는 않는다.**
+   *
+   * 동기화 단계는 `cap sync` 다 — 웹 산출물을 네이티브 폴더로 **복사**하고 플러그인을 맞춘다.
+   * `cap migrate` 는 그와 달리 네이티브 프로젝트 파일을 **고쳐 쓴다**(Gradle·Podfile·설정). 그것이
+   * 문지기 길에 들어오면 사람이 손으로 맞춰 둔 셸을 기계가 덮고, 그 변경은 커밋되지 않은 채
+   * 드리프트 검사만 울린다.
+   *
+   * 이 자리를 재는 그물이 없었다. 돌연변이는 적혀 있었는데(`sync-gate` 의 "cap migrate 를
+   * 부르기 시작하면 진다") **살아남는 줄 아무도 몰랐다** — 묶음을 전부 돌려 보고 알았다.
+   */
+  it('모바일 묶음의 스크립트는 네이티브를 고쳐 쓰지 않는다', () => {
+    const scripts: Readonly<Record<string, string>> =
+      (JSON.parse(read(join(ROOT, 'apps', 'mobile', 'package.json'))) as { scripts?: Record<string, string> })
+        .scripts ?? {};
+
+    expect(Object.keys(scripts).length, '스크립트를 하나도 못 읽었다').toBeGreaterThan(0);
+    expect(scripts['sync'], '동기화는 cap sync 하나다').toBe('cap sync');
+
+    const rewriting = Object.entries(scripts)
+      .filter(([, command]) => /cap\s+(?:migrate|add|update)\b/.test(command))
+      .map(([name, command]) => `${name}: ${command}`);
+
+    expect(
+      rewriting,
+      `네이티브를 고쳐 쓰는 스크립트가 있다:\n${rewriting.join('\n')}\n` +
+        '문지기가 밟는 길에서 네이티브 파일이 기계로 덮이면, 손으로 맞춘 셸이 조용히 사라진다.',
+    ).toEqual([]);
+  });
+});
