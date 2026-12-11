@@ -168,13 +168,22 @@ describe('Mock 스위치가 운영으로 새지 않는다', () => {
     const { join } = await import('node:path');
     const root = join(process.cwd(), '..', '..');
     const files = [
-      join(process.cwd(), '.env.example'),
-      join(root, 'vercel.json'),
+      /*
+       * **여기를 `apps/web/.env.example` 로 적어 두었다 — 그 파일은 한 번도 없었다.**
+       * 뿌리에 있고(첫 커밋부터), `.filter(existsSync)` 가 조용히 떨어뜨렸다. `vercel.json`
+       * 도 그랬다 — 그것은 반대로 **이 묶음 안**에 있는데 뿌리로 적어 두었다. 둘이 빠지고도
+       * 남은 둘이 있으니 `length > 0` 은 통과했다 — 그래서 **사람이 복사하는 바로 그 파일**과
+       * 배포 설정을, 적힌 날부터 아무도 안 봤다.
+       */
+      join(root, '.env.example'),
+      // 배포 설정은 이 묶음 안에 있다 — 뿌리로 적어 두어서 이것도 조용히 빠졌다
+      join(process.cwd(), 'vercel.json'),
       join(root, '.github', 'workflows', 'ci.yml'),
       join(root, 'tooling', 'ci-local.sh'),
-    ].filter((f) => existsSync(f));
+    ];
 
-    expect(files.length).toBeGreaterThan(0);
+    // 없으면 조용히 건너뛰지 않고 여기서 진다 — 옮겨졌으면 알아야 한다
+    for (const file of files) expect(existsSync(file), `${file} 이 없다 — 옮겼으면 이 목록을 고친다`).toBe(true);
     for (const file of files) {
       const text = readFileSync(file, 'utf8');
       expect(text, file).not.toContain('PAYMENT_GATEWAY');

@@ -49,6 +49,35 @@ function run(args) {
 const WEB = join(ROOT, 'apps', 'web');
 
 /**
+ * **목록의 생김새를 먼저 본다.**
+ *
+ * 목록에 항목을 더하면서 `why` 를 `because` 로 적고 첫째 잠금을 글자로 적었다. 이 도구는
+ * 그런 것을 모른다 — name·file·from·to 만 읽으니 **초록이었다.** 생김새를 보는 검사는 따로
+ * 있는데(`mutation-survivors.test.ts`·`exempt-shape.test.ts`) 목록을 고친 사람이 그 둘을
+ * 떠올려야 했다. 그래서 여기서 먼저 돌린다 — 목록을 고친 뒤 부르는 명령은 이것 하나다.
+ */
+function shapeCheck() {
+  return new Promise((done) => {
+    const child = spawn(
+      join(WEB, 'node_modules', '.bin', 'vitest'),
+      ['run', 'test/mutation-survivors.test.ts', 'test/exempt-shape.test.ts'],
+      {
+        cwd: WEB,
+        stdio: 'inherit',
+        env: { ...process.env, DATABASE_URL: 'postgresql://dummy:dummy@localhost:5432/unit_only' },
+      },
+    );
+    child.on('close', (code) => done(code ?? 1));
+  });
+}
+
+console.log('목록의 생김새부터 봅니다 — 까닭과 첫째 잠금이 규칙대로 적혔는지.');
+if ((await shapeCheck()) !== 0) {
+  console.log('\n✗ 목록의 생김새가 규칙과 다릅니다 — 위의 검사가 어디가 다른지 말합니다.');
+  process.exit(1);
+}
+
+/**
  * 고른 검사가 그 파일을 지나는가. 줄 덮임을 백분율로 돌려준다(못 재면 0).
  */
 function coverageOf(/** @type {{ file: string, tests: string[] }} */ entry, /** @type {string} */ out) {

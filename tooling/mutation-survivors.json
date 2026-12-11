@@ -229,5 +229,22 @@
     "tests": [
       "test/blocking-section-queries.test.ts"
     ]
+  },
+  {
+    "name": "설정 목록의 '없으면 진다'(둘째 잠금)",
+    "file": "test/payment-gateway.test.ts",
+    "from": "    for (const file of files) expect(existsSync(file), `${file} 이 없다 — 옮겼으면 이 목록을 고친다`).toBe(true);",
+    "to": "    const _skip = files.length;",
+    "first": [
+      {
+        "file": "apps/web/test/net-roots.test.ts",
+        "tell": "없는 자리를 보고 있다:"
+      }
+    ],
+    "tests": [
+      "test/payment-gateway.test.ts",
+      "test/net-roots.test.ts"
+    ],
+    "why": "경로가 지금은 다 맞으니 이 줄을 지워도 아무 검사가 안 진다. 그래도 둔다 — 틀린 경로를 먼저 잡는 것은 net-roots 이고, 이 줄은 **그 자리에서** 어느 파일이 없는지 말한다. 설정 파일이 옮겨지는 날 둘이 같이 말하는 편이 낫다."
   }
 ]
