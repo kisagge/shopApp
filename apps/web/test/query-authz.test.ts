@@ -21,7 +21,7 @@ const { getAdminOrders, getAdminOrder } = await import('~/lib/queries/admin/orde
 const { getAdminProducts, getAdminProductDetail } = await import('~/lib/queries/admin/products');
 const { getSettlements } = await import('~/lib/queries/admin/settlements');
 const { getMerchants } = await import('~/lib/queries/admin/merchants');
-const { assertAdminQuery } = await import('~/lib/queries/admin/scope');
+const { assertAdminQuery, scopeOf, ScopeError } = await import('~/lib/queries/admin/scope');
 
 const customer: Actor = { id: 'u-c', role: 'CUSTOMER', merchantId: null };
 const merchantNoScope: Actor = { id: 'u-m', role: 'MERCHANT', merchantId: null };
@@ -99,6 +99,25 @@ describe('소속 없는 가맹점 계정', () => {
   it('아무 범위도 없으므로 막힌다', async () => {
     // role 만 MERCHANT 이고 merchantId 가 비면 hasPermission 이 false 다
     await expect(getSettlements(merchantNoScope)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  /**
+   * **둘째 잠금을 그 자리에서 잰다.**
+   *
+   * 위의 한 줄은 **첫째 잠금**(권한 확인)이 먼저 막는 것을 잰다. 그래서 `scopeOf` 의 가드는
+   * 실행조차 되지 않았다 — 살아남을 돌연변이 목록에 "둘째 잠금" 으로 적혀 있었는데, 줄 단위로
+   * 재 보니 **그 줄이 아예 안 돌았다.** 그러면 "살아남았다" 는 잠금이 둘이라는 뜻이 아니라
+   * 그냥 아무도 안 본다는 뜻이다.
+   *
+   * 권한 확인이 언젠가 바뀌면 이 가드가 유일한 벽이 된다 — 범위를 모르는 계정에게 `null`(전체)
+   * 을 주면 남의 가맹점 자료가 그대로 열린다. 그 자리는 그 자리에서 잰다.
+   */
+  it('범위를 모르는 계정은 조회 범위를 받지 못한다 — null(전체)이 아니다', () => {
+    expect(() => scopeOf(merchantNoScope)).toThrow(ScopeError);
+    expect(() => scopeOf(customer)).toThrow(ScopeError);
+    // 멀쩡한 쪽도 함께 — 운영진은 전체(null), 가맹점은 자기 것
+    expect(scopeOf({ id: 'u-s', role: 'ADMIN', merchantId: null })).toBeNull();
+    expect(scopeOf({ id: 'u-m', role: 'MERCHANT', merchantId: 'm-a' })).toBe('m-a');
   });
 });
 

@@ -127,22 +127,6 @@
     ]
   },
   {
-    "name": "어드민 조회의 범위 없음(둘째 잠금)",
-    "file": "src/lib/queries/admin/scope.ts",
-    "from": "  if (scope === undefined) throw new ScopeError();\n",
-    "to": "",
-    "first": [
-      {
-        "file": "packages/core/src/authz.ts",
-        "tell": "if (actor.role === 'MERCHANT' && actor.merchantId === null) return false;"
-      }
-    ],
-    "why": "범위를 `where` 절에 싣는 조회들과 **한 짝**이다 — 범위 없이 돌면 남의 가맹점 데이터가 그대로 읽힌다. 첫째 잠금은 권한 판정이라 조회마다 먼저 돈다(`assertAdminQuery`).",
-    "tests": [
-      "test/query-authz.test.ts"
-    ]
-  },
-  {
     "name": "내려받기 창구의 ScopeError 갈래",
     "file": "src/app/api/admin/orders/export/route.ts",
     "from": "error instanceof ForbiddenError || error instanceof ScopeError",
@@ -199,7 +183,10 @@
     "because": "이 칸은 비어도 Prisma 가 `null` 로 준다 — 스키마가 nullable 이고 select 가 늘 싣는다.",
     "why": "읽는 쪽이 \"없다(null)\" 와 \"모른다(undefined)\" 를 가르지 않아도 되게 하는 **타입을 위한 다짐**이다.",
     "tests": [
-      "test/policy-read.test.ts"
+      "test/policy-read.test.ts",
+      "test/policy-in-force.test.ts",
+      "test/policy-revision-list.test.ts",
+      "test/support.test.ts"
     ]
   },
   {

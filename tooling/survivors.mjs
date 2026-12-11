@@ -85,7 +85,7 @@ function coverageOf(/** @type {{ file: string, tests: string[] }} */ entry, /** 
     const child = spawn(
       './node_modules/.bin/vitest',
       ['run', ...entry.tests, '--coverage.enabled', '--coverage.include', entry.file,
-       '--coverage.reporter=json-summary', '--coverage.reportsDirectory', out],
+       '--coverage.reporter=json-summary', '--coverage.reporter=json', '--coverage.reportsDirectory', out],
       {
         cwd: WEB,
         stdio: 'ignore',
@@ -99,12 +99,44 @@ function coverageOf(/** @type {{ file: string, tests: string[] }} */ entry, /** 
       try {
         const summary = JSON.parse(readFileSync(join(out, 'coverage-summary.json'), 'utf8'));
         const file = Object.keys(summary).find((key) => key !== 'total');
-        done(file ? summary[file].lines.pct : 0);
+        done({ pct: file ? summary[file].lines.pct : 0, ran: ranThatLine(entry, out) });
       } catch {
-        done(0);
+        done({ pct: 0, ran: null });
       }
     });
   });
+}
+
+/**
+ * **그 줄 자체가 돌기는 하는가.**
+ *
+ * 파일 덮임이 33% 라고 해서 그 줄을 지나지 않는다는 뜻은 아니다 — 한 파일에 내보내는 것이 다섯이면
+ * 다른 넷은 다른 검사가 잰다. 반대로 덮임이 100% 여도 **그 줄만** 비껴갈 수 있다. 그래서 줄
+ * 단위로 묻는다: 고른 검사가 **그 줄을 실행하는가.**
+ *
+ * 실행되는데 살아남는다면 그것이 바로 `first`(둘째 잠금)가 말하는 자리다 — 코드는 돌지만 실패하는
+ * 길이 앞에서 막혀 있다. 실행조차 안 된다면 `because`(구조로 닿지 않는다)의 자리다. 둘 다 적어 둘
+ * 값어치가 있고, **섞여 있으면 무엇을 믿는지 모른다.**
+ */
+function ranThatLine(/** @type {{ file: string, from: string }} */ entry, /** @type {string} */ out) {
+  try {
+    const source = readFileSync(join(WEB, entry.file), 'utf8');
+    const at = source.indexOf(entry.from);
+    if (at === -1) return null;
+    const line = source.slice(0, at).split('\n').length;
+    const final = JSON.parse(readFileSync(join(out, 'coverage-final.json'), 'utf8'));
+    const key = Object.keys(final)[0];
+    if (key === undefined) return null;
+    const { statementMap, s: hits } = final[key];
+    const ids = Object.keys(statementMap).filter((id) => {
+      const { start, end } = statementMap[id];
+      return start.line <= line && line <= end.line;
+    });
+    if (ids.length === 0) return null;
+    return ids.some((id) => (hits[id] ?? 0) > 0);
+  } catch {
+    return null;
+  }
 }
 
 console.log(`살아남아야 하는 자리 ${entries.length} 개를 하나씩 확인합니다.\n`);
@@ -120,13 +152,32 @@ for (const entry of entries) {
    * 검사 파일은 계량 대상이 아니라 늘 0% 로 나온다 — 그런데 그 검사를 돌리면 그 파일은
    * 반드시 지나간다(돌리는 것이 그것이다). 재 보려다 한 항목을 거짓으로 걸렀다.
    */
-  const covered = entry.file.startsWith('test/') ? 100 : await coverageOf(entry, join(scratch, `cov-${index}`));
+  const measured = entry.file.startsWith('test/')
+    ? { pct: 100, ran: null }
+    : await coverageOf(entry, join(scratch, `cov-${index}`));
+  const covered = measured.pct;
   if (covered === 0) {
     console.log(`  ✗  ${entry.name}: 고른 검사가 그 파일을 지나지 않는다 — 살아남아도 뜻이 없다`);
     empty.push(entry.name);
     continue;
   }
-  console.log(`  (덮임 ${covered}%)`);
+  const ranNote = measured.ran === null ? '' : measured.ran ? ' · 그 줄이 돈다' : ' · 그 줄은 안 돈다';
+  console.log(`  (덮임 ${covered}%${ranNote})`);
+
+  /*
+   * **둘째 잠금이라 적었으면 그 줄은 돌아야 한다.**
+   *
+   * `first`(먼저 막는 것)가 적힌 자리는 "코드는 도는데 실패하는 길이 앞에서 막혀 있다" 는 뜻이다.
+   * 그 줄이 **아예 안 돌면** 살아남은 까닭은 잠금이 둘이어서가 아니라 **아무도 그 자리를 안
+   * 보기** 때문이다 — 그 둘은 전혀 다른 이야기인데 결과가 똑같이 "살아남았다" 로 나온다.
+   * 실제로 한 항목이 그랬다(어드민 조회의 범위 가드). 구조로 닿지 않는 자리는 `first` 없이
+   * `because` 로 적는다.
+   */
+  if (measured.ran === false && (entry.first?.length ?? 0) > 0) {
+    console.log(`  ✗  ${entry.name}: 둘째 잠금이라 적었는데 그 줄이 돌지 않는다 — 아무도 그 자리를 안 본다`);
+    empty.push(entry.name);
+    continue;
+  }
 
   const one = join(scratch, `${index}.json`);
   writeFileSync(one, JSON.stringify([entry]));
