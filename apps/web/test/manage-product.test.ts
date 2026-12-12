@@ -55,6 +55,8 @@ const input = createProductSchema.parse({
   slug: 'oat-coat', name: '오트 코트',
   brandId: 'clh1abc2300000000000000000', categoryId: 'clh1abc2300000000000000001',
   listPrice: 413_000, salePrice: 289_000, status: 'ACTIVE',
+  // 예약 할인의 창 — 흉내도 진짜 select 와 같은 칸을 담는다(없으면 undefined 가 null 자리를 메운다)
+  saleStartsAt: null, saleEndsAt: null,
 });
 const patch = (raw: unknown) => updateProductSchema.parse(raw);
 
@@ -68,11 +70,15 @@ const draftInput = createProductSchema.parse({
   slug: 'oat-coat', name: '오트 코트',
   brandId: 'clh1abc2300000000000000000', categoryId: 'clh1abc2300000000000000001',
   listPrice: 413_000, salePrice: 289_000, status: 'DRAFT',
+  // 예약 할인의 창 — 흉내도 진짜 select 와 같은 칸을 담는다(없으면 undefined 가 null 자리를 메운다)
+  saleStartsAt: null, saleEndsAt: null,
 });
 
 const existing = {
   id: 'p-1', slug: 'oat-coat', name: '오트 코트', description: '',
   listPrice: 413_000, salePrice: 289_000, status: 'ACTIVE',
+  // 예약 할인의 창 — 흉내도 진짜 select 와 같은 칸을 담는다(없으면 undefined 가 null 자리를 메운다)
+  saleStartsAt: null, saleEndsAt: null,
   brandId: 'clh1abc2300000000000000000', categoryId: 'clh1abc2300000000000000001',
   publishedAt: new Date('2026-01-01'),
   brand: { merchantId: 'm-a' },
@@ -379,6 +385,60 @@ describe('파생 컬럼 — 정렬과 검색을 위해 저장하는 값', () => 
   it('할인을 없애면 판매가가 정가로 돌아간다', async () => {
     await updateProduct(merchantA, 'p-1', patch({ salePrice: null }));
     expect(db.product.update.mock.calls[0]?.[0].data.sellingPrice).toBe(413_000);
+  });
+
+  /**
+   * **예약 할인(타임세일).** 창은 "언제" 고 `salePrice` 는 "얼마에" 다.
+   *
+   * 색인 칸(`sellingPrice`)은 **지금 시각의 답**이다 — 아직 시작 안 한 세일은 정가로, 지금
+   * 열린 세일은 할인가로 적힌다. 경계에서 뒤집는 것은 배치가 한다.
+   */
+  it('아직 시작 안 한 세일은 색인 칸이 정가다', async () => {
+    const later = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    await updateProduct(merchantA, 'p-1', patch({ saleStartsAt: later }));
+
+    const data = db.product.update.mock.calls[0]?.[0].data;
+    expect(data.sellingPrice, '예약만 했는데 벌써 할인가로 팔린다').toBe(413_000);
+    expect(data.saleStartsAt).toEqual(new Date(later));
+  });
+
+  it('지금 열린 세일은 색인 칸이 할인가다', async () => {
+    const past = new Date(Date.now() - 60_000).toISOString();
+    await updateProduct(merchantA, 'p-1', patch({ saleStartsAt: past }));
+
+    expect(db.product.update.mock.calls[0]?.[0].data.sellingPrice).toBe(289_000);
+  });
+
+  it('창만 보내도 가격 칸 넷을 함께 다시 쓴다', async () => {
+    const past = new Date(Date.now() - 60_000).toISOString();
+    await updateProduct(merchantA, 'p-1', patch({ saleEndsAt: past }));
+
+    const data = db.product.update.mock.calls[0]?.[0].data;
+    // 이미 끝난 세일이므로 정가로 돌아간다 — 창만 보냈는데 색인이 안 바뀌면 그 상품은 계속 할인가다
+    expect(data.sellingPrice).toBe(413_000);
+    expect(data.saleEndsAt).toEqual(new Date(past));
+  });
+
+  /**
+   * **합친 뒤에야 알 수 있는 어긋남.** 계약은 보낸 것만 본다 — 창만 보내고 판매가를 안 보낸
+   * 요청은 저장된 값과 합쳐야 판단할 수 있다. 할인가 없는 창은 아무 일도 하지 않으면서
+   * "할인 예약됨" 처럼 보이는 상태다.
+   */
+  it('판매가를 지우면서 창을 남기면 거절한다', async () => {
+    db.product.findFirst.mockResolvedValue({ ...existing, saleStartsAt: new Date('2026-12-20T00:00:00+09:00') });
+
+    await expect(updateProduct(merchantA, 'p-1', patch({ salePrice: null }))).rejects.toMatchObject({
+      code: 'SALE_WINDOW_INVALID',
+    });
+    expect(db.product.update).not.toHaveBeenCalled();
+  });
+
+  it('종료가 시작보다 앞인 창은 거절한다 — 저장된 시작과 합쳐서 본다', async () => {
+    db.product.findFirst.mockResolvedValue({ ...existing, saleStartsAt: new Date('2026-12-20T00:00:00+09:00') });
+
+    await expect(
+      updateProduct(merchantA, 'p-1', patch({ saleEndsAt: '2026-12-19T00:00:00+09:00' })),
+    ).rejects.toMatchObject({ code: 'SALE_WINDOW_INVALID' });
   });
 
   it('이름을 바꾸면 검색 문자열도 바꾼다', async () => {
@@ -737,6 +797,8 @@ describe('브랜드 주인이 아니면', () => {
   const foreign = () => db.product.findFirst.mockResolvedValue({
     id: 'p-1', slug: 'coat', name: '코트', description: '설명',
     listPrice: 100_000, salePrice: 90_000, status: 'ACTIVE',
+    // 예약 할인의 창 — 흉내도 진짜 select 와 같은 칸을 담는다(없으면 undefined 가 null 자리를 메운다)
+    saleStartsAt: null, saleEndsAt: null,
     brandId: 'b-b', categoryId: 'c-1', publishedAt: null,
     brand: { merchantId: 'm-b' },
   });

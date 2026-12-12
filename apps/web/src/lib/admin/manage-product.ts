@@ -43,13 +43,52 @@ export async function slugTaken(slug: string, selfId?: string): Promise<boolean>
   });
 }
 
-function priceFields(input: { listPrice: number; salePrice: number | null }) {
+/**
+ * 가격 넷을 함께 쓴다 — 정가·할인가·창 둘. 그리고 색인용 파생값.
+ *
+ * **`sellingPrice` 는 지금 시각의 답이다.** 예약 할인이 생기면서 이 칸은 쓰기 없이도 낡는다
+ * (창이 열리거나 닫히는 순간). 경계에서 뒤집는 것은 배치가 하고, 돈의 진실은 언제나
+ * `sellingPriceOf(product, now)` 다 — 이 칸은 정렬·범위 필터용 색인이다.
+ */
+function priceFields(input: {
+  listPrice: number;
+  salePrice: number | null;
+  saleStartsAt: Date | null;
+  saleEndsAt: Date | null;
+}) {
   return {
     listPrice: input.listPrice,
     salePrice: input.salePrice,
+    saleStartsAt: input.saleStartsAt,
+    saleEndsAt: input.saleEndsAt,
     // 파생 규칙은 core 에 있다 — 시드도 같은 것을 쓴다
     sellingPrice: sellingPriceOf(input, new Date()),
   };
+}
+
+/** ISO 글자(계약이 받는 모양)를 날짜로. 빈 값은 null 이다 */
+const asDate = (value: string | null | undefined): Date | null =>
+  value === null || value === undefined ? null : new Date(value);
+
+/**
+ * **창이 있으면 할인가가 있어야 한다.** 합친 뒤에야 알 수 있어서 여기서 본다 — 계약은 보낸 것만
+ * 보므로, 창만 보내고 할인가를 안 보낸 부분 수정은 거기서 판단할 수 없다. 할인가 없는 창은
+ * 아무 일도 하지 않으면서 "할인 예약됨" 처럼 보이는 상태다.
+ */
+function assertSaleWindow(merged: {
+  salePrice: number | null;
+  saleStartsAt: Date | null;
+  saleEndsAt: Date | null;
+}): void {
+  const hasWindow = merged.saleStartsAt !== null || merged.saleEndsAt !== null;
+  if (hasWindow && merged.salePrice === null) throw new ProductError('SALE_WINDOW_INVALID', 400);
+  if (
+    merged.saleStartsAt !== null &&
+    merged.saleEndsAt !== null &&
+    merged.saleEndsAt.getTime() <= merged.saleStartsAt.getTime()
+  ) {
+    throw new ProductError('SALE_WINDOW_INVALID', 400);
+  }
 }
 
 // 검색 대상 문자열을 만드는 규칙은 core 에 있다 — 시드도 같은 것을 쓴다
@@ -134,6 +173,15 @@ export async function createProduct(actor: Actor, input: CreateProductInput) {
 
   if (await slugTaken(input.slug)) throw new ProductError('SLUG_TAKEN', 409);
 
+  /** 등록은 보낸 값이 전부다 — 합칠 것이 없다 */
+  const fresh = {
+    listPrice: input.listPrice,
+    salePrice: input.salePrice,
+    saleStartsAt: asDate(input.saleStartsAt),
+    saleEndsAt: asDate(input.saleEndsAt),
+  };
+  assertSaleWindow(fresh);
+
   // 새 상품은 게시된 적이 없다. 곧바로 매대 상태로 만들려면 권한이 필요하다.
   assertCanPublish(actor, input.status, null);
   // 그리고 돌려받을 곳이 있어야 한다 — 새 상품은 아무 데도 올라가 있지 않은 자리에서 출발한다
@@ -146,7 +194,7 @@ export async function createProduct(actor: Actor, input: CreateProductInput) {
       description: input.description,
       brandId: input.brandId,
       categoryId: input.categoryId,
-      ...priceFields(input),
+      ...priceFields(fresh),
       searchText: searchTextFor({ name: input.name, brandName: brand.name }),
       status: input.status,
       /*
@@ -178,7 +226,7 @@ async function loadProductForAudit(actor: Actor, productId: string) {
     },
     select: {
       id: true, slug: true, name: true, description: true,
-      listPrice: true, salePrice: true, status: true,
+      listPrice: true, salePrice: true, saleStartsAt: true, saleEndsAt: true, status: true,
       brandId: true, categoryId: true, publishedAt: true,
       brand: { select: { merchantId: true } },
     },
@@ -226,6 +274,23 @@ export async function updateProduct(
     throw new ProductError('SLUG_TAKEN', 409);
   }
 
+  /*
+   * **창은 저장된 값과 합쳐서 본다.** 창만 보내고 할인가는 안 보낸 부분 수정이 있어서, 계약은
+   * 그것을 판단할 수 없다(보낸 것만 본다).
+   */
+  const merged = {
+    listPrice: input.listPrice ?? before.listPrice,
+    salePrice: input.salePrice !== undefined ? input.salePrice : before.salePrice,
+    /*
+     * **읽히지 않은 칸은 "창 없음" 이다.** 타입으로는 `Date | null` 인데 흉내가 그 칸을 빼면
+     * `undefined` 가 들어와 `.getTime()` 에서 터졌다(검사 두 파일이 그 모양이었다). 창이 없는
+     * 행과 칸을 안 읽은 행은 여기서 같게 본다 — 날것의 TypeError 보다 낫다.
+     */
+    saleStartsAt: input.saleStartsAt !== undefined ? asDate(input.saleStartsAt) : (before.saleStartsAt ?? null),
+    saleEndsAt: input.saleEndsAt !== undefined ? asDate(input.saleEndsAt) : (before.saleEndsAt ?? null),
+  };
+  assertSaleWindow(merged);
+
   assertCanPublish(actor, input.status, before.publishedAt);
   // 옮겨 가는 중이면 **옮겨 갈** 판매처의 반품지를 본다 — 거기로 돌아올 물건이다
   await assertReturnAddress(owner, { from: before.status, to: input.status });
@@ -253,11 +318,13 @@ export async function updateProduct(
       ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
       // 둘 중 하나만 바뀌어도 판매가가 달라지므로 셋을 함께 다시 쓴다.
       // 보내지 않은 쪽은 기존 값을 그대로 쓴다.
-      ...(input.listPrice !== undefined || input.salePrice !== undefined
-        ? priceFields({
-            listPrice: input.listPrice ?? before.listPrice,
-            salePrice: input.salePrice !== undefined ? input.salePrice : before.salePrice,
-          })
+      // 넷 중 하나만 바뀌어도 파는 가격이 달라지므로 함께 다시 쓴다.
+      // 보내지 않은 쪽은 기존 값을 그대로 쓴다.
+      ...(input.listPrice !== undefined ||
+      input.salePrice !== undefined ||
+      input.saleStartsAt !== undefined ||
+      input.saleEndsAt !== undefined
+        ? priceFields(merged)
         : {}),
       ...(input.status !== undefined ? { status: input.status } : {}),
       ...(nameChanged || brandChanged
@@ -277,7 +344,8 @@ export async function updateProduct(
     },
     select: {
       id: true, slug: true, name: true, description: true,
-      listPrice: true, salePrice: true, status: true, brandId: true, categoryId: true,
+      listPrice: true, salePrice: true, saleStartsAt: true, saleEndsAt: true,
+      status: true, brandId: true, categoryId: true,
     },
     });
 

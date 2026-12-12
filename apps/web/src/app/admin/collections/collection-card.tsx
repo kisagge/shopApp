@@ -9,6 +9,7 @@ import {
 import { failureMessage } from '~/lib/client/failure-message';
 import { ProductPicker } from './product-picker';
 import type { CollectionItem, PickedProduct } from './types';
+import { toKstInput, fromKstInput } from '~/lib/admin/kst-input';
 
 const TONE_CLASS: Record<string, string> = {
   sand: 'bg-ph-sand', stone: 'bg-ph-stone', clay: 'bg-ph-clay',
@@ -19,17 +20,9 @@ const STATUS_TONE: Record<string, 'success' | 'info' | 'neutral' | 'danger'> = {
   LIVE: 'success', SCHEDULED: 'info', ENDED: 'neutral', PAUSED: 'danger',
 };
 
-/** datetime-local 입력이 쓰는 'YYYY-MM-DDTHH:mm' 로 (KST 기준) */
-function toLocalInput(iso: string | null): string {
-  if (!iso) return '';
-  const kst = new Date(new Date(iso).getTime() + 9 * 60 * 60 * 1000);
-  return kst.toISOString().slice(0, 16);
-}
-
-/** 입력값은 KST 로 읽고 UTC ISO 로 되돌린다 */
-function fromLocalInput(value: string): string | null {
-  return value ? new Date(`${value}:00+09:00`).toISOString() : null;
-}
+/** KST 변환은 공유 자리가 한다 — 같은 것이 세 화면에 흩어져 있었다 */
+const toLocalInput = toKstInput;
+const fromLocalInput = fromKstInput;
 
 /** 화면에 적는 상한. 서버가 거절하는 기준과 같은 값에서 나온다 */
 const MAX_IMAGE_MB = MAX_IMAGE_BYTES / 1024 / 1024;

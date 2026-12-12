@@ -1124,6 +1124,8 @@ export const ko = {
   'valid.freeThresholdTooLow': '무료배송 기준은 기본 배송비보다 커야 합니다.',
   'valid.fileRequired': '파일을 골라 주세요.',
   'valid.salePriceOverList': '판매가가 정가보다 클 수 없습니다',
+  'valid.saleWindowNeedsPrice': '할인 기간을 적었으면 할인가도 입력하세요',
+  'valid.saleWindowOrder': '할인 종료는 시작보다 뒤여야 합니다',
   'valid.suspendNeedsReason': '정지·해지에는 사유가 필요합니다',
   'valid.merchantNeedsScope': '가맹점 계정에는 소속 가맹점이 필요합니다',
   'valid.nonMerchantNoScope': '가맹점 계정이 아니면 소속을 비워야 합니다',

@@ -9,6 +9,7 @@ import {
   BANNER_TONE, BANNER_TONE_LABEL, BANNER_STATUS_LABEL, MAX_IMAGE_BYTES, type BannerTone,
 } from '@shop/core';
 import { failureMessage } from '~/lib/client/failure-message';
+import { toKstInput, fromKstInput } from '~/lib/admin/kst-input';
 
 /** 화면에 적는 상한. 서버가 거절하는 기준과 같은 값에서 나온다 */
 const MAX_IMAGE_MB = MAX_IMAGE_BYTES / 1024 / 1024;
@@ -39,19 +40,9 @@ const STATUS_TONE: Record<string, 'success' | 'info' | 'neutral' | 'danger'> = {
   LIVE: 'success', SCHEDULED: 'info', ENDED: 'neutral', PAUSED: 'danger',
 };
 
-/** datetime-local 입력이 쓰는 'YYYY-MM-DDTHH:mm' 로 (KST 기준) */
-function toLocalInput(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
-  return kst.toISOString().slice(0, 16);
-}
-
-/** 입력값은 KST 로 읽고 UTC ISO 로 되돌린다 */
-function fromLocalInput(value: string): string | null {
-  if (!value) return null;
-  return new Date(`${value}:00+09:00`).toISOString();
-}
+/** KST 변환은 공유 자리가 한다 — 같은 것이 세 화면에 흩어져 있었다 */
+const toLocalInput = toKstInput;
+const fromLocalInput = fromKstInput;
 
 export function BannerEditor({ initial }: { initial: readonly BannerItem[] }) {
   const router = useRouter();

@@ -87,6 +87,83 @@ describe('상품 수정 계약', () => {
   });
 });
 
+/**
+ * **예약 할인(타임세일)의 창.**
+ *
+ * `salePrice` 는 얼마에, 창은 언제다. 둘이 어긋나면 "할인 예약됨" 처럼 보이면서 아무 일도
+ * 하지 않는 상태가 되므로 계약에서 막는다.
+ */
+describe('예약 할인 계약', () => {
+  const START = '2026-12-20T00:00:00+09:00';
+  const END = '2026-12-25T00:00:00+09:00';
+
+  it('창을 안 적으면 예전과 같다 — 둘 다 null 이 된다', () => {
+    const parsed = createProductSchema.parse(valid);
+    expect(parsed.saleStartsAt).toBeNull();
+    expect(parsed.saleEndsAt).toBeNull();
+  });
+
+  it('창과 판매가가 함께 오면 통과한다', () => {
+    expect(
+      createProductSchema.safeParse({ ...valid, saleStartsAt: START, saleEndsAt: END }).success,
+    ).toBe(true);
+  });
+
+  it('시작만 적어도 된다 — 그때부터 끝없이 할인', () => {
+    expect(createProductSchema.safeParse({ ...valid, saleStartsAt: START }).success).toBe(true);
+  });
+
+  it('판매가 없이 창만 적으면 거절한다', () => {
+    const result = createProductSchema.safeParse({ ...valid, salePrice: null, saleEndsAt: END });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['salePrice']);
+  });
+
+  it('종료가 시작보다 앞이면 거절한다', () => {
+    const result = createProductSchema.safeParse({ ...valid, saleStartsAt: END, saleEndsAt: START });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['saleEndsAt']);
+  });
+
+  it('종료와 시작이 같은 시각이면 거절한다 — 아무 때도 할인이 아니다', () => {
+    expect(createProductSchema.safeParse({ ...valid, saleStartsAt: START, saleEndsAt: START }).success)
+      .toBe(false);
+  });
+
+  /*
+   * **같은 시각을 다르게 적은 ISO 를 글자로 견주면 틀린다.** `2026-12-25T00:00:00+09:00` 과
+   * `2026-12-24T15:00:00Z` 는 같은 순간인데 사전순으로는 뒤가 앞이다. 시각으로 읽어서 견준다.
+   */
+  it('시간대 표기가 달라도 같은 순간으로 본다', () => {
+    const sameMomentAsEnd = '2026-12-24T15:00:00Z';
+    expect(
+      createProductSchema.safeParse({ ...valid, saleStartsAt: START, saleEndsAt: sameMomentAsEnd }).success,
+      '+09:00 과 Z 를 글자로 견주고 있다',
+    ).toBe(true);
+    expect(
+      createProductSchema.safeParse({ ...valid, saleStartsAt: sameMomentAsEnd, saleEndsAt: END }).success,
+    ).toBe(false);
+  });
+
+  it('시간대 없는 글자는 거절한다 — 어느 시각인지 알 수 없다', () => {
+    expect(createProductSchema.safeParse({ ...valid, saleStartsAt: '2026-12-20T00:00:00' }).success)
+      .toBe(false);
+  });
+
+  it('수정은 창만 보내도 된다 — 합친 판단은 쓰기 경로가 한다', () => {
+    expect(updateProductSchema.safeParse({ saleEndsAt: END }).success).toBe(true);
+  });
+
+  it('수정에서도 순서는 본다', () => {
+    expect(updateProductSchema.safeParse({ saleStartsAt: END, saleEndsAt: START }).success).toBe(false);
+  });
+
+  it('수정에서 판매가를 지우며 창을 남기면 거절한다', () => {
+    const result = updateProductSchema.safeParse({ salePrice: null, saleStartsAt: START });
+    expect(result.success).toBe(false);
+  });
+});
+
 describe('재고 계약', () => {
   const variantId = 'clh1abc2300000000000000002';
 

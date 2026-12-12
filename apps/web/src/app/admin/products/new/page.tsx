@@ -46,7 +46,8 @@ export default async function NewProductPage() {
               initial={{
                 slug: '', name: '', description: '',
                 brandId: options.brands.length === 1 ? (options.brands[0]?.id ?? '') : '',
-                categoryId: '', listPrice: '', salePrice: '', status: 'DRAFT',
+                categoryId: '', listPrice: '', salePrice: '',
+                saleStartsAt: '', saleEndsAt: '', status: 'DRAFT',
               }}
               canPublish={hasPermission(actor, 'product:publish')}
             />

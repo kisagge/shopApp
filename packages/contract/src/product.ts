@@ -48,6 +48,14 @@ const productShape = {
   listPrice: wonSchema,
   /** null 이면 할인 없이 정가로 판다 */
   salePrice: wonSchema.nullable(),
+  /**
+   * 예약 할인(타임세일)의 창. **얼마에** 는 `salePrice`, **언제** 는 이 둘이다.
+   *
+   * 구간은 `[시작, 끝)` — 끝 시각 그 순간부터 정가다. 시작이 null 이면 "지금부터"(예전처럼 바로
+   * 걸린 할인), 끝이 null 이면 "끝이 없다". 판정은 core 의 `sellingPriceOf` 한 곳에 있다.
+   */
+  saleStartsAt: z.string().datetime({ offset: true, error: 'valid.dateFormat' }).nullable(),
+  saleEndsAt: z.string().datetime({ offset: true, error: 'valid.dateFormat' }).nullable(),
   status: z.enum(PRODUCT_STATUS),
 };
 
@@ -58,24 +66,64 @@ const priceRule = {
   path: ['salePrice'] as const,
 };
 
+/**
+ * 창의 규칙 — 등록과 수정이 같은 것을 쓴다.
+ *
+ * **글자로 견주지 않는다.** ISO 는 `+09:00` 과 `Z` 가 같은 시각을 다르게 적으므로 사전순 비교가
+ * 틀릴 수 있다 — 시각으로 읽어서 견준다.
+ */
+const windowNeedsPrice = {
+  check: (v: {
+    salePrice?: number | null | undefined;
+    saleStartsAt?: string | null | undefined;
+    saleEndsAt?: string | null | undefined;
+  }) =>
+    v.salePrice !== null || ((v.saleStartsAt ?? null) === null && (v.saleEndsAt ?? null) === null),
+  message: 'valid.saleWindowNeedsPrice',
+  path: ['salePrice'] as const,
+};
+
+const windowOrder = {
+  check: (v: { saleStartsAt?: string | null | undefined; saleEndsAt?: string | null | undefined }) =>
+    v.saleStartsAt == null || v.saleEndsAt == null || Date.parse(v.saleEndsAt) > Date.parse(v.saleStartsAt),
+  message: 'valid.saleWindowOrder',
+  path: ['saleEndsAt'] as const,
+};
+
 export const createProductSchema = z
   .object({
     ...productShape,
     description: productShape.description.default(''),
     salePrice: productShape.salePrice.default(null),
+    saleStartsAt: productShape.saleStartsAt.default(null),
+    saleEndsAt: productShape.saleEndsAt.default(null),
   })
-  .refine(priceRule.check, { message: priceRule.message, path: [...priceRule.path] });
+  .refine(priceRule.check, { message: priceRule.message, path: [...priceRule.path] })
+  .refine(windowNeedsPrice.check, { message: windowNeedsPrice.message, path: [...windowNeedsPrice.path] })
+  .refine(windowOrder.check, { message: windowOrder.message, path: [...windowOrder.path] });
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 
 /** 수정은 부분 갱신을 허용한다. 보내지 않은 필드는 그대로 둔다. */
-export const updateProductSchema = z.object(productShape).partial().refine(
-  (v) =>
-    v.listPrice === undefined ||
-    v.salePrice === undefined ||
-    v.salePrice === null ||
-    v.salePrice <= v.listPrice,
-  { message: priceRule.message, path: [...priceRule.path] },
-);
+export const updateProductSchema = z
+  .object(productShape)
+  .partial()
+  .refine(
+    (v) =>
+      v.listPrice === undefined ||
+      v.salePrice === undefined ||
+      v.salePrice === null ||
+      v.salePrice <= v.listPrice,
+    { message: priceRule.message, path: [...priceRule.path] },
+  )
+  /*
+   * **부분 수정은 보낸 것만 본다.** 창만 보내고 할인가는 안 보낸 요청은 여기서 판단할 수 없다 —
+   * 저장된 값과 합친 뒤에야 알 수 있고, 그 판단은 쓰기 경로가 한다(`manage-product`).
+   */
+  .refine((v) => v.salePrice === undefined || windowNeedsPrice.check(v), {
+    message: windowNeedsPrice.message,
+    path: [...windowNeedsPrice.path],
+  })
+  .refine(windowOrder.check, { message: windowOrder.message, path: [...windowOrder.path] });
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 
 /** 재고는 상품과 따로 고친다. 가격 수정과 재고 조정은 성격이 다른 일이다. */
@@ -121,7 +169,7 @@ export const PRODUCT_ERROR = [
   'SLUG_TAKEN', 'BRAND_NOT_ALLOWED', 'PRODUCT_NOT_FOUND', 'CATEGORY_NOT_FOUND', 'SKU_TAKEN',
   'PUBLISH_NOT_ALLOWED', 'NOT_AWAITING_REVIEW', 'REJECT_REASON_REQUIRED', 'RETURN_ADDRESS_REQUIRED',
   'ALREADY_ARCHIVED', 'NOT_ARCHIVED', 'RESTORE_NOT_ALLOWED',
-  'STOCK_CHANGED',
+  'STOCK_CHANGED', 'SALE_WINDOW_INVALID',
 ] as const;
 export type ProductErrorCode = (typeof PRODUCT_ERROR)[number];
 
@@ -138,6 +186,7 @@ export const PRODUCT_ERROR_MESSAGE: Readonly<Record<ProductErrorCode, string>> =
   ALREADY_ARCHIVED: '이미 보관한 상품입니다',
   NOT_ARCHIVED: '보관함에 없는 상품입니다',
   RESTORE_NOT_ALLOWED: '운영진이 보관한 상품은 운영진만 되돌릴 수 있습니다',
+  SALE_WINDOW_INVALID: '할인 기간을 적었으면 할인가도 있어야 합니다',
   STOCK_CHANGED: '읽은 뒤 재고가 바뀌었습니다(그사이 팔렸거나 누가 고쳤습니다). 새로 불러와 다시 고쳐 주세요',
 };
 

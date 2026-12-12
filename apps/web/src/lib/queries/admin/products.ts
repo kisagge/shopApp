@@ -207,6 +207,9 @@ export interface AdminProductDetail {
   readonly categoryName: string;
   readonly listPrice: Won;
   readonly salePrice: Won | null;
+  /** 예약 할인의 창 — 화면이 KST 입력으로 되돌린다 */
+  readonly saleStartsAt: Date | null;
+  readonly saleEndsAt: Date | null;
   readonly status: string;
   /** 지난 반려 사유. 고치는 화면에서 보여야 무엇을 고칠지 안다. */
   readonly publishRejection: string | null;
@@ -236,7 +239,8 @@ export async function getAdminProductDetail(
     },
     select: {
       id: true, slug: true, name: true, description: true,
-      listPrice: true, salePrice: true, status: true, publishRejection: true,
+      listPrice: true, salePrice: true, saleStartsAt: true, saleEndsAt: true,
+      status: true, publishRejection: true,
       brand: { select: { id: true, name: true } },
       category: { select: { id: true, name: true } },
       variants: {
@@ -257,6 +261,8 @@ export async function getAdminProductDetail(
     categoryId: p.category.id, categoryName: p.category.name,
     listPrice: won(p.listPrice),
     salePrice: p.salePrice === null ? null : won(p.salePrice),
+    saleStartsAt: p.saleStartsAt,
+    saleEndsAt: p.saleEndsAt,
     status: p.status,
     publishRejection: p.publishRejection,
     variants: p.variants.map((v) => ({

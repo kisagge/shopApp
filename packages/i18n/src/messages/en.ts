@@ -1085,6 +1085,8 @@ export const en: Dictionary = {
   'valid.freeThresholdTooLow': 'The free-shipping threshold must be higher than the base fee.',
   'valid.fileRequired': 'Please choose a file.',
   'valid.salePriceOverList': 'The sale price cannot be above the list price',
+  'valid.saleWindowNeedsPrice': 'Enter a sale price when you schedule a sale period',
+  'valid.saleWindowOrder': 'The sale must end after it starts',
   'valid.suspendNeedsReason': 'Suspending or ending needs a reason',
   'valid.merchantNeedsScope': 'A merchant account needs a merchant to belong to',
   'valid.nonMerchantNoScope': 'Only merchant accounts can belong to a merchant',

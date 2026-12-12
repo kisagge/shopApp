@@ -6,9 +6,10 @@ import { failureMessage } from '~/lib/client/failure-message';
 import { Button, Field } from '@shop/ui';
 import { generateCouponCode, COUPON_KIND, COUPON_KIND_LABEL } from '@shop/core';
 import type { CouponRow, NamedOption, Target } from './types';
+import { fromKstInput } from '~/lib/admin/kst-input';
 
-/** 'YYYY-MM-DDTHH:mm' (datetime-local) 을 KST 로 해석해 ISO 로 */
-const toIso = (value: string) => new Date(`${value}:00+09:00`).toISOString();
+/** KST 변환은 공유 자리가 한다 — 빈 칸을 null 로 주므로 여기서는 반드시 값이 있을 때만 부른다 */
+const toIso = (value: string) => fromKstInput(value) ?? '';
 
 /**
  * 새 쿠폰.

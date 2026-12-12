@@ -40,6 +40,7 @@ const admin: Actor = { id: 'u-admin', role: 'ADMIN', merchantId: null };
 const existing = {
   id: 'p-1', slug: 'oat-coat', name: '오트 코트', description: '',
   listPrice: 413_000, salePrice: 289_000, status: 'ACTIVE',
+  saleStartsAt: null, saleEndsAt: null,
   brandId: 'clh1abc2300000000000000000', categoryId: 'clh1abc2300000000000000001',
   publishedAt: new Date('2026-01-01'),
   brand: { merchantId: null },

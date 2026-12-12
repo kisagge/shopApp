@@ -11,6 +11,7 @@ import type { ProductStatusInput } from '@shop/contract';
 import { MERCHANT_SELECTABLE_STATUS, isSaleBound } from '@shop/core';
 import { returnAddressPath } from '~/lib/admin/return-address-path';
 import { discountRateOf, won } from '@shop/core';
+import { fromKstInput } from '~/lib/admin/kst-input';
 
 export interface ProductFormOption {
   readonly id: string;
@@ -38,6 +39,9 @@ export interface ProductFormValues {
   readonly categoryId: string;
   readonly listPrice: string;
   readonly salePrice: string;
+  /** `datetime-local` 글자(KST). 빈 칸이면 창이 없다 */
+  readonly saleStartsAt: string;
+  readonly saleEndsAt: string;
   readonly status: ProductStatusInput;
 }
 
@@ -86,6 +90,17 @@ export function ProductForm({
 
   const list = Number(values.listPrice);
   const sale = values.salePrice === '' ? null : Number(values.salePrice);
+
+  /*
+   * **창을 적었으면 판매가가 있어야 한다.** 서버도 막지만(계약과 쓰기 경로) 화면에서 먼저
+   * 말해 준다 — 할인가 없는 창은 아무 일도 하지 않으면서 "할인 예약됨" 처럼 보인다.
+   */
+  const hasWindow = values.saleStartsAt !== '' || values.saleEndsAt !== '';
+  const windowNeedsPrice = hasWindow && sale === null;
+  const windowOutOfOrder =
+    values.saleStartsAt !== '' &&
+    values.saleEndsAt !== '' &&
+    new Date(values.saleEndsAt).getTime() <= new Date(values.saleStartsAt).getTime();
   const rate =
     sale !== null && Number.isInteger(list) && Number.isInteger(sale) && sale > 0 && sale <= list
       ? discountRateOf(won(list), won(sale))
@@ -132,6 +147,8 @@ export function ProductForm({
       categoryId: values.categoryId,
       listPrice: Number(values.listPrice),
       salePrice: values.salePrice === '' ? null : Number(values.salePrice),
+      saleStartsAt: fromKstInput(values.saleStartsAt),
+      saleEndsAt: fromKstInput(values.saleEndsAt),
       status: values.status,
     };
 
@@ -328,6 +345,29 @@ export function ProductForm({
             error={saleOverList ? '판매가는 정가보다 클 수 없습니다.' : errors.salePrice}
             hint={rate > 0 ? `${rate}% 할인으로 표시됩니다` : '비워 두면 정가로 판매합니다'}
             className="tnum"
+          />
+        </div>
+
+        {/*
+          **예약 할인(타임세일).** 비워 두면 예전처럼 바로 걸린 할인이다. 종료 시각 **그 순간부터**
+          정가로 돌아가므로, 화면에 "까지" 로 적고 싶은 시각의 다음 순간을 넣는다.
+        */}
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field
+            label="할인 시작"
+            type="datetime-local"
+            value={values.saleStartsAt}
+            onChange={(e) => set('saleStartsAt', e.target.value)}
+            error={windowNeedsPrice ? '할인 기간을 적었으면 판매가도 입력하세요.' : errors.saleStartsAt}
+            hint="비워 두면 지금부터 할인입니다"
+          />
+          <Field
+            label="할인 종료"
+            type="datetime-local"
+            value={values.saleEndsAt}
+            onChange={(e) => set('saleEndsAt', e.target.value)}
+            error={windowOutOfOrder ? '종료는 시작보다 뒤여야 합니다.' : errors.saleEndsAt}
+            hint="비워 두면 끝나지 않습니다 · 이 시각부터 정가로 돌아갑니다"
           />
         </div>
 

@@ -16,6 +16,7 @@ import { ImageManager } from '../image-manager';
 import { DuplicateProductButton } from '../duplicate-button';
 import { ArchiveProductButton } from '../archive-button';
 import { countUnshippedLines } from '~/lib/admin/archive-product';
+import { toKstInput } from '~/lib/admin/kst-input';
 
 export const metadata: Metadata = { title: '상품 수정' };
 export const dynamic = 'force-dynamic';
@@ -86,6 +87,8 @@ export default async function AdminProductDetailPage({
                 categoryId: product.categoryId,
                 listPrice: String(product.listPrice),
                 salePrice: product.salePrice === null ? '' : String(product.salePrice),
+                saleStartsAt: toKstInput(product.saleStartsAt),
+                saleEndsAt: toKstInput(product.saleEndsAt),
                 status: product.status as ProductStatusInput,
               }}
               canPublish={hasPermission(actor, 'product:publish')}

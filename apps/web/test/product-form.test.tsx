@@ -16,7 +16,7 @@ const categories = [{ id: 'c-1', label: '아우터 > 코트' }];
 const initial = {
   slug: 'oat-coat', name: '오트 코트', description: '',
   brandId: 'b-a', categoryId: 'c-1',
-  listPrice: '413000', salePrice: '289000', status: 'ACTIVE' as const,
+  listPrice: '413000', salePrice: '289000', saleStartsAt: '', saleEndsAt: '', status: 'ACTIVE' as const,
 };
 
 function setup(mode: 'create' | 'edit' = 'edit', over: Record<string, unknown> = {}) {
@@ -96,6 +96,64 @@ describe('제출', () => {
     expect(url).toBe('/api/admin/products/p-1');
     expect(init.method).toBe('PATCH');
     expect(JSON.parse(init.body as string).salePrice).toBeNull();
+  });
+
+  /**
+   * **예약 할인(타임세일).** 운영진은 KST 로 적고, 서버는 시간대가 붙은 ISO 를 받는다.
+   *
+   * 브라우저 시간대로 읽으면 **같은 입력이 접속 위치에 따라 다른 시각**이 된다 — 변환은
+   * `lib/admin/kst-input` 한 곳에 있다(배너·쿠폰·기획전이 같은 것을 쓴다).
+   */
+  it('할인 기간은 KST 로 읽어 ISO 로 보낸다', async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ id: 'p-1' }), { status: 200 }));
+    setup('edit');
+
+    await user.type(screen.getByLabelText(/할인 시작/), '2026-12-20T00:00');
+    await user.type(screen.getByLabelText(/할인 종료/), '2026-12-25T00:00');
+    await user.click(screen.getByRole('button', { name: '변경 사항 저장' }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const [, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as { saleStartsAt: string; saleEndsAt: string };
+    // KST 자정은 UTC 15:00(전날)이다
+    expect(body.saleStartsAt).toBe('2026-12-19T15:00:00.000Z');
+    expect(body.saleEndsAt).toBe('2026-12-24T15:00:00.000Z');
+  });
+
+  it('기간을 안 적으면 창 없이 보낸다 — 예전처럼 바로 걸린 할인', async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ id: 'p-1' }), { status: 200 }));
+    setup('edit');
+
+    await user.click(screen.getByRole('button', { name: '변경 사항 저장' }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const [, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as { saleStartsAt: null; saleEndsAt: null };
+    expect(body.saleStartsAt).toBeNull();
+    expect(body.saleEndsAt).toBeNull();
+  });
+
+  it('판매가 없이 기간만 적으면 그 자리에서 말해 준다', async () => {
+    const user = userEvent.setup();
+    setup('edit');
+
+    await user.clear(screen.getByLabelText(/판매가/));
+    await user.type(screen.getByLabelText(/할인 종료/), '2026-12-25T00:00');
+
+    // 서버도 막지만(계약·쓰기 경로) 눌러 본 뒤에 알게 되면 무엇이 잘못됐는지 모른다
+    expect(screen.getByText('할인 기간을 적었으면 판매가도 입력하세요.')).toBeDefined();
+  });
+
+  it('종료가 시작보다 앞이면 그 자리에서 말해 준다', async () => {
+    const user = userEvent.setup();
+    setup('edit');
+
+    await user.type(screen.getByLabelText(/할인 시작/), '2026-12-25T00:00');
+    await user.type(screen.getByLabelText(/할인 종료/), '2026-12-20T00:00');
+
+    expect(screen.getByText('종료는 시작보다 뒤여야 합니다.')).toBeDefined();
   });
 
   it('등록은 POST 로 보내고 새 상품 상세로 이동한다', async () => {

@@ -1080,6 +1080,8 @@ export const ja: Dictionary = {
   'valid.freeThresholdTooLow': '送料無料の基準は基本送料より大きくしてください。',
   'valid.fileRequired': 'ファイルを選択してください。',
   'valid.salePriceOverList': '販売価格は定価を超えられません',
+  'valid.saleWindowNeedsPrice': 'セール期間を入れたらセール価格も入力してください',
+  'valid.saleWindowOrder': 'セールの終了は開始より後でなければなりません',
   'valid.suspendNeedsReason': '停止・解除には理由が必要です',
   'valid.merchantNeedsScope': '加盟店アカウントには所属加盟店が必要です',
   'valid.nonMerchantNoScope': '加盟店アカウント以外は所属を空にしてください',
