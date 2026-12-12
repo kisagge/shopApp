@@ -1,6 +1,6 @@
 import 'server-only';
 import { prisma } from '@shop/db';
-import { planReorder, won, type ReorderVariant } from '@shop/core';
+import { planReorder, sellingPriceOf, won, type ReorderVariant } from '@shop/core';
 import type { ReorderResponse } from '@shop/contract';
 import { variantStateOf } from '~/lib/queries/cart';
 
@@ -22,6 +22,7 @@ export async function planReorderFor(
   orderNo: string,
   cartVariantIds: readonly string[],
 ): Promise<ReorderResponse | null> {
+  const now = new Date();
   const order = await prisma.order.findFirst({
     where: { orderNo, userId },
     select: {
@@ -70,7 +71,7 @@ export async function planReorderFor(
       const r = byId.get(line.variantId);
       if (!r) return [];
       const listPrice = won(r.product.listPrice);
-      const base = r.product.salePrice === null ? listPrice : won(r.product.salePrice);
+      const base = won(sellingPriceOf(r.product, now));
       return [{
         variantId: r.id,
         productId: r.product.id,

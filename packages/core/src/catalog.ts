@@ -214,8 +214,39 @@ export function searchTextFor(input: { name: string; brandName: string }): strin
  *
  * 파생 규칙은 파생값을 쓰는 모든 경로가 같은 것을 봐야 한다. 그래서 여기다.
  */
-export function sellingPriceOf(input: { listPrice: number; salePrice: number | null }): number {
-  return input.salePrice ?? input.listPrice;
+export interface SalePricing {
+  readonly listPrice: number;
+  readonly salePrice: number | null;
+  /** null 이면 "지금부터" */
+  readonly saleStartsAt?: Date | null;
+  /** null 이면 "끝이 없다" */
+  readonly saleEndsAt?: Date | null;
+}
+
+/**
+ * 세일 창이 **그 시각에** 열려 있는가.
+ *
+ * **구간은 `[시작, 끝)` 이다.** 끝 시각 그 순간부터는 정가다. 두 세일을 잇대어 예약할 때
+ * 겹치지 않아야 하고(앞 세일의 끝 = 뒤 세일의 시작), "언제부터 정가인가" 가 한 시각으로
+ * 정해져야 환불·재주문 금액을 설명할 수 있다. 화면 문구는 "23:59 까지" 처럼 사람 말로 쓰되
+ * 저장하는 값은 그 다음 순간(24:00)이다.
+ *
+ * 값이 없는 창(`salePrice === null`)은 창이 아니다 — 할인 없이 정가로 판다.
+ */
+export function saleIsOn(input: SalePricing, now: Date): boolean {
+  if (input.salePrice === null) return false;
+  if (input.saleStartsAt != null && now.getTime() < input.saleStartsAt.getTime()) return false;
+  if (input.saleEndsAt != null && now.getTime() >= input.saleEndsAt.getTime()) return false;
+  return true;
+}
+
+/**
+ * **지금 시각을 받는다.** 예약 할인이 생기면서 "파는 가격" 은 쓰기 없이도 시간이 지나면
+ * 바뀐다 — 그래서 시계를 숨기지 않고 부르는 쪽이 넘긴다. 함수를 둘로 나누지 않는 까닭도
+ * 같다: 창을 보는 것과 안 보는 것이 둘 다 있으면 **누군가 안 보는 쪽을 고른다.**
+ */
+export function sellingPriceOf(input: SalePricing, now: Date): number {
+  return saleIsOn(input, now) ? input.salePrice! : input.listPrice;
 }
 
 /**

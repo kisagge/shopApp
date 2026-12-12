@@ -44,13 +44,19 @@ for (const name of sets) {
   const entries = JSON.parse(readFileSync(join(DIR, name), 'utf8'));
   const header = entries.find((/** @type {Record<string, unknown>} */ e) => e['//'] !== undefined && e.from === undefined);
   const tests = header?.tests ?? [];
+  /*
+   * **묶음 뿌리는 묶음마다 다를 수 있다.** 돌연변이 도구는 뿌리 하나를 받아 그 안에서 검사를
+   * 돌리고 `file` 도 그 뿌리 기준이다. 코어의 규칙을 코어 검사로 재려면 뿌리가 packages/core 다.
+   * 적지 않으면 apps/web 이다(거의 다 그쪽이다).
+   */
+  const pkg = header?.pkg ?? 'apps/web';
   if (tests.length === 0) {
     console.log(`\n✗ ${name}: 머리말에 돌릴 검사가 없다 — 적어야 돌릴 수 있다`);
     broken.push(name);
     continue;
   }
-  console.log(`\n── ${name} (${tests.join(' ')})`);
-  const code = await run(['apps/web', join(DIR, name), ...tests]);
+  console.log(`\n── ${name} [${pkg}] (${tests.join(' ')})`);
+  const code = await run([pkg, join(DIR, name), ...tests]);
   if (code !== 0) broken.push(name);
 }
 

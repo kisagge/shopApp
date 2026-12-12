@@ -1,6 +1,6 @@
 import 'server-only';
 import { Prisma } from '@shop/db';
-import { discountRateOf, searchWords, won, VISIBLE_STATUS, type Won } from '@shop/core';
+import { discountRateOf, searchWords, sellingPriceOf, won, VISIBLE_STATUS, type Won } from '@shop/core';
 
 /*
  * 카탈로그 질의가 공유하는 바닥.
@@ -104,7 +104,7 @@ const epochOf = (value: Date | string): number =>
 
 export function toListItem(p: ListRow, now: number): ProductListItem {
   const listPrice = won(p.listPrice);
-  const price = p.salePrice === null ? listPrice : won(p.salePrice);
+  const price = won(sellingPriceOf(p, new Date(now)));
   // 표시 할인율은 저장하지 않고 두 값에서 계산한다
   const rate = discountRateOf(listPrice, price);
 

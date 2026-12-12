@@ -3,6 +3,7 @@ import { prisma } from '@shop/db';
 import {
   discountRateOf, gte, won,
   type ComparableProduct,
+  sellingPriceOf,
 } from '@shop/core';
 import { onDisplay, sellableBrand } from './shelf';
 import { getShippingPolicy } from '~/lib/shipping-policy';
@@ -28,6 +29,7 @@ export async function getComparableProducts(
   slugs: readonly string[],
 ): Promise<CompareItem[]> {
   if (slugs.length === 0) return [];
+  const now = new Date();
 
   // 무료배송 표시가 결제 금액과 갈리면 안 된다 — 같은 정책을 읽는다
   const shipping = await getShippingPolicy();
@@ -70,7 +72,7 @@ export async function getComparableProducts(
     if (row === undefined) return [];
 
     const listPrice = won(row.listPrice);
-    const price = row.salePrice === null ? listPrice : won(row.salePrice);
+    const price = won(sellingPriceOf(row, now));
     const rate = discountRateOf(listPrice, price);
     const image = row.images[0];
 

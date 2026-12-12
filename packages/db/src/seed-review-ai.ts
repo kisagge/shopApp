@@ -17,7 +17,7 @@
  *
  * 무작위는 고정 시드 난수다. 여러 번 돌려도(새 DB 에서) 같은 데이터가 나온다.
  */
-import { GRADE_REWARD_PERCENT, percentOf, type Won } from '@shop/core';
+import { GRADE_REWARD_PERCENT, percentOf, sellingPriceOf, type Won } from '@shop/core';
 import { prisma } from './client';
 
 /** 이 시드가 만든 주문의 표지 */
@@ -112,7 +112,7 @@ export async function seedReviewAi(): Promise<{ products: number; reviews: numbe
   for (const product of products) {
     const variant = product.variants[0];
     if (!variant) continue;
-    const unitPrice = variant.priceOverride ?? product.salePrice ?? product.listPrice;
+    const unitPrice = variant.priceOverride ?? sellingPriceOf(product, new Date());
 
     for (let n = 0; n < REVIEWS_PER_PRODUCT; n += 1) {
       const problem = n < PROBLEMS.length ? PROBLEMS[n]! : null;

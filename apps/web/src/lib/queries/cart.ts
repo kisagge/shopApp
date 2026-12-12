@@ -4,6 +4,7 @@ import {
   calculateCart, discountRateOf, won, ZERO, variantUnavailable, type VariantState, type ProductStatus,
   type CartLine, type Coupon, type LineShare, type ShippingPolicy,
   couponOffers, bestCoupon, couponChoice,
+  sellingPriceOf,
 } from '@shop/core';
 import {
   type CartQuoteRequest, type CartQuoteResponse, type CartQuoteLine, type LineIssue,
@@ -92,6 +93,8 @@ export async function quoteCartDetailed(
     getShippingPolicy(),
   ]);
   const byId = new Map(variants.map((v) => [v.id, v]));
+  // 예약 할인이 걸린 상품은 시간이 지나면 값이 바뀐다 — 이 견적의 '지금' 을 한 번 정한다
+  const quotedAt = new Date();
 
   const lines: CartQuoteLine[] = input.lines.map((l) => {
     const v = byId.get(l.variantId);
@@ -106,7 +109,7 @@ export async function quoteCartDetailed(
     }
 
     const listPrice = won(v.product.listPrice);
-    const base = v.product.salePrice === null ? listPrice : won(v.product.salePrice);
+    const base = won(sellingPriceOf(v.product, quotedAt));
     const unitPrice = v.priceOverride === null ? base : won(v.priceOverride);
 
     // 재고보다 많이 담겨 있으면 재고만큼만 계산한다. 조용히 실패시키지 않고 알린다.

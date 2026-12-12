@@ -1,6 +1,6 @@
 import 'server-only';
 import { prisma } from '@shop/db';
-import { variantUnavailable, won } from '@shop/core';
+import { sellingPriceOf, variantUnavailable, won } from '@shop/core';
 import type { CartOptionsResponse } from '@shop/contract';
 import { variantStateOf } from '~/lib/queries/cart';
 
@@ -18,6 +18,7 @@ import { variantStateOf } from '~/lib/queries/cart';
  * 상품이 사라졌으면 null — 바꿀 것이 없다.
  */
 export async function getCartOptions(variantId: string): Promise<CartOptionsResponse | null> {
+  const now = new Date();
   const current = await prisma.productVariant.findUnique({
     where: { id: variantId },
     select: { productId: true },
@@ -40,7 +41,7 @@ export async function getCartOptions(variantId: string): Promise<CartOptionsResp
   if (!product || product.deletedAt !== null || product.status === 'DRAFT') return null;
 
   const listPrice = won(product.listPrice);
-  const base = product.salePrice === null ? listPrice : won(product.salePrice);
+  const base = won(sellingPriceOf(product, now));
 
   return {
     productId: product.id,

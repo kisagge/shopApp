@@ -1,6 +1,6 @@
 import 'server-only';
 import { prisma } from '@shop/db';
-import { mergeCartLines, type CartLineState } from '@shop/core';
+import { mergeCartLines, sellingPriceOf, type CartLineState } from '@shop/core';
 import { isUniqueViolation } from '~/lib/db/unique-violation';
 
 /**
@@ -60,6 +60,7 @@ export async function getServerCart(userId: string): Promise<ServerCartItem[]> {
     },
   });
 
+  const now = new Date();
   return rows.map((row) => {
     const product = row.variant.product;
     return {
@@ -69,7 +70,7 @@ export async function getServerCart(userId: string): Promise<ServerCartItem[]> {
       brand: product.brand.name,
       optionLabel: row.variant.label,
       listPrice: product.listPrice,
-      salePrice: row.variant.priceOverride ?? product.salePrice ?? product.listPrice,
+      salePrice: row.variant.priceOverride ?? sellingPriceOf(product, now),
       quantity: row.quantity,
       selected: row.selected,
       imageUrl: product.images[0]?.url ?? null,

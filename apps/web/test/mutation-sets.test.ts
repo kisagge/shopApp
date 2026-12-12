@@ -29,6 +29,7 @@ const DIR = join(WEB, '..', '..', 'tooling', 'mutations');
 
 type Entry = {
   '//'?: string;
+  pkg?: string;
   name?: string;
   file?: string;
   from?: string;
@@ -59,8 +60,10 @@ describe.runIf(sets.length > 0)('돌연변이 묶음', () => {
     const rotten: string[] = [];
 
     for (const { name, entries } of sets) {
+      // 묶음 뿌리는 머리말이 정한다 — 적지 않으면 apps/web
+      const root = join(WEB, '..', '..', headerOf(entries)?.pkg ?? join('apps', 'web'));
       for (const entry of bodyOf(entries)) {
-        const path = join(WEB, entry.file ?? '');
+        const path = join(root, entry.file ?? '');
         if (!existsSync(path)) {
           rotten.push(`${name} :: ${entry.name} → 파일이 없다 (${entry.file})`);
           continue;
@@ -97,7 +100,9 @@ describe.runIf(sets.length > 0)('돌연변이 묶음', () => {
 
   it('적어 둔 검사 파일이 전부 있다', () => {
     const missing = sets.flatMap(({ name, entries }) =>
-      (headerOf(entries)?.tests ?? []).filter((test) => !existsSync(join(WEB, test))).map((test) => `${name} → ${test}`),
+      (headerOf(entries)?.tests ?? [])
+        .filter((test) => !existsSync(join(WEB, '..', '..', headerOf(entries)?.pkg ?? join('apps', 'web'), test)))
+        .map((test) => `${name} → ${test}`),
     );
     expect(missing, `적어 둔 검사가 없다:\n${missing.join('\n')}`).toEqual([]);
   });

@@ -1,6 +1,6 @@
 import 'server-only';
 import { prisma } from '@shop/db';
-import { isOnDisplay } from '@shop/core';
+import { isOnDisplay, sellingPriceOf } from '@shop/core';
 
 /**
  * 찜.
@@ -76,6 +76,7 @@ export async function removeFromWishlist(userId: string, productId: string): Pro
  * 판단을 한 곳으로 모은 것이다(core 주석: 셋이 각자 적었더니 하나가 다른 답을 냈다).
  */
 export async function getWishlist(userId: string): Promise<WishlistProduct[]> {
+  const now = new Date();
   const rows = await prisma.wishlistItem.findMany({
     where: { userId },
     orderBy: { createdAt: 'desc' },
@@ -102,7 +103,7 @@ export async function getWishlist(userId: string): Promise<WishlistProduct[]> {
       slug: p.slug,
       name: p.name,
       brand: p.brand.name,
-      price: p.salePrice ?? p.listPrice,
+      price: sellingPriceOf(p, now),
       listPrice: p.listPrice,
       imageUrl: image?.url ?? null,
       imageAlt: image?.alt ?? null,

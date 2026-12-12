@@ -1,6 +1,9 @@
 import { resolve } from 'node:path';
 import { config } from 'dotenv';
 
+/** 시드가 쓰는 '지금' — 예약 할인이 생겨 파는 가격이 시각에 달렸다. 한 번 정해 전부 같은 값을 쓴다 */
+const seededAt = new Date();
+
 // 모노레포 루트의 .env 를 읽는다 (cwd 는 packages/db)
 config({ path: resolve(import.meta.dirname, '../../../.env'), quiet: true });
 
@@ -834,7 +837,7 @@ async function main(): Promise<void> {
         // 검색이 보는 칸. 어드민 쓰기 경로와 같은 규칙을 쓴다 — 여기서
         // 빠뜨렸더니 갓 시드한 DB 에서 검색이 아무것도 못 찾았다.
         searchText: searchTextFor({ name: p.name, brandName: brand.name }),
-        salePrice: p.salePrice, sellingPrice: sellingPriceOf(p),
+        salePrice: p.salePrice, sellingPrice: sellingPriceOf(p, seededAt),
         brandId: brand.id, categoryId: category.id,
         status: totalStock === 0 ? 'SOLD_OUT' : 'ACTIVE',
         // 평점 집계는 여기서 건드리지 않는다. reviews 테이블이 진실이고
@@ -849,7 +852,7 @@ async function main(): Promise<void> {
         listPrice: p.listPrice, salePrice: p.salePrice,
         // 파는 가격은 파생값이지만 컬럼이다. 여기서 빠뜨리면 기본값 0 이
         // 되고, 가격 범위 필터와 가격순 정렬에서 상품이 통째로 사라진다.
-        sellingPrice: sellingPriceOf(p),
+        sellingPrice: sellingPriceOf(p, seededAt),
         brandId: brand.id, categoryId: category.id,
         status: totalStock === 0 ? 'SOLD_OUT' : 'ACTIVE',
         // 평점은 0 에서 시작한다. 뒷받침하는 Review 행 없이 숫자만 넣으면
@@ -1074,14 +1077,14 @@ async function assertDerivedColumns(): Promise<void> {
 
   const broken = rows.filter(
     (r) =>
-      r.sellingPrice !== sellingPriceOf(r) ||
+      r.sellingPrice !== sellingPriceOf(r, seededAt) ||
       r.searchText !== searchTextFor({ name: r.name, brandName: r.brand.name }),
   );
 
   if (broken.length > 0) {
     for (const r of broken) {
       console.error(
-        `  ${r.slug}  파는가격 ${r.sellingPrice} (${sellingPriceOf(r)} 여야 함)` +
+        `  ${r.slug}  파는가격 ${r.sellingPrice} (${sellingPriceOf(r, seededAt)} 여야 함)` +
           `  검색칸 "${r.searchText}"`,
       );
     }

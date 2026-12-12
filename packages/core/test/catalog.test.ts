@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  normalizeSearchTerm, normalizePriceRange, emptyResultReason, searchWords, MAX_SEARCH_WORDS,
-  isProductSort, PRODUCT_SORT, MIN_SEARCH_LENGTH, sellingPriceOf,
-  PRICE_BUCKET, resolvePriceRange, PRICE_BUCKET_IDS, isPriceBucketId, searchTextFor,
+  MAX_SEARCH_WORDS, MIN_SEARCH_LENGTH, PRICE_BUCKET, PRICE_BUCKET_IDS, PRODUCT_SORT, emptyResultReason, isPriceBucketId, isProductSort, normalizePriceRange, normalizeSearchTerm, resolvePriceRange, saleIsOn, searchTextFor, searchWords, sellingPriceOf,
 } from '../src/catalog';
 
 describe('검색어 정규화', () => {
@@ -159,18 +157,78 @@ describe('빈 결과 안내', () => {
 
 
 describe('파는 가격', () => {
+  /** 창이 없는 할인 — 예약 없이 바로 거는 평소 모양 */
+  const NOW = new Date('2026-12-12T03:00:00Z');
+
   it('할인가가 있으면 그것이 파는 가격이다', () => {
-    expect(sellingPriceOf({ listPrice: 413_000, salePrice: 289_000 })).toBe(289_000);
+    expect(sellingPriceOf({ listPrice: 413_000, salePrice: 289_000 }, NOW)).toBe(289_000);
   });
 
   it('할인가가 없으면 정가로 판다', () => {
     // null 을 0 으로 접으면 그 상품은 가격 필터에서 통째로 사라진다.
-    expect(sellingPriceOf({ listPrice: 198_000, salePrice: null })).toBe(198_000);
+    expect(sellingPriceOf({ listPrice: 198_000, salePrice: null }, NOW)).toBe(198_000);
   });
 
   it('무료 상품이라도 0 을 정가로 되돌리지 않는다', () => {
     // ?? 가 아니라 || 를 쓰면 0원이 정가로 뒤집힌다.
-    expect(sellingPriceOf({ listPrice: 10_000, salePrice: 0 })).toBe(0);
+    expect(sellingPriceOf({ listPrice: 10_000, salePrice: 0 }, NOW)).toBe(0);
+  });
+});
+
+/**
+ * **예약 할인(타임세일).**
+ *
+ * 파는 가격이 쓰기 없이도 **시간이 지나면** 바뀌는 첫 자리다. 그래서 규칙을 한 함수에 두고
+ * 시계를 부르는 쪽이 넘긴다 — 창을 보는 함수와 안 보는 함수가 둘 다 있으면 누군가 안 보는
+ * 쪽을 고른다.
+ */
+describe('세일 창', () => {
+  const START = new Date('2026-12-20T00:00:00+09:00');
+  const END = new Date('2026-12-25T00:00:00+09:00');
+  const sale = { listPrice: 100_000, salePrice: 70_000, saleStartsAt: START, saleEndsAt: END };
+
+  it('창 안에서는 할인가다', () => {
+    expect(sellingPriceOf(sale, new Date('2026-12-22T12:00:00+09:00'))).toBe(70_000);
+  });
+
+  it('시작 전에는 정가다 — 예약은 미리 적어 두는 것이다', () => {
+    expect(sellingPriceOf(sale, new Date('2026-12-19T23:59:59+09:00'))).toBe(100_000);
+  });
+
+  it('시작 그 순간부터 할인가다', () => {
+    expect(sellingPriceOf(sale, START)).toBe(70_000);
+  });
+
+  /*
+   * **끝 시각은 포함하지 않는다(`[시작, 끝)`).** 두 세일을 잇대어 예약할 때 앞의 끝과 뒤의
+   * 시작이 같은 시각이어야 겹치지 않고, "언제부터 정가인가" 가 한 시각으로 정해져야 환불·재주문
+   * 금액을 설명할 수 있다. 화면에는 "24일 23:59 까지" 로 쓰고 저장하는 값은 25일 00:00 이다.
+   */
+  it('끝 그 순간부터 정가다', () => {
+    expect(sellingPriceOf(sale, END)).toBe(100_000);
+    expect(sellingPriceOf(sale, new Date(END.getTime() - 1))).toBe(70_000);
+  });
+
+  it('시작만 있으면 그때부터 끝없이 할인이다', () => {
+    const open = { listPrice: 100_000, salePrice: 70_000, saleStartsAt: START, saleEndsAt: null };
+    expect(sellingPriceOf(open, new Date('2030-01-01T00:00:00Z'))).toBe(70_000);
+  });
+
+  it('끝만 있으면 그때까지 할인이다 — 이미 걸려 있는 할인에 종료만 예약한 모양', () => {
+    const until = { listPrice: 100_000, salePrice: 70_000, saleStartsAt: null, saleEndsAt: END };
+    expect(sellingPriceOf(until, new Date('2026-01-01T00:00:00Z'))).toBe(70_000);
+    expect(sellingPriceOf(until, END)).toBe(100_000);
+  });
+
+  it('값 없는 창은 창이 아니다 — 할인가가 없으면 정가다', () => {
+    const empty = { listPrice: 100_000, salePrice: null, saleStartsAt: START, saleEndsAt: END };
+    expect(saleIsOn(empty, new Date('2026-12-22T12:00:00+09:00'))).toBe(false);
+    expect(sellingPriceOf(empty, new Date('2026-12-22T12:00:00+09:00'))).toBe(100_000);
+  });
+
+  it('창을 적지 않은 상품은 예전과 똑같다', () => {
+    expect(saleIsOn({ listPrice: 100_000, salePrice: 70_000 }, new Date())).toBe(true);
+    expect(sellingPriceOf({ listPrice: 100_000, salePrice: 70_000 }, new Date())).toBe(70_000);
   });
 });
 

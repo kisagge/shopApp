@@ -48,7 +48,7 @@ function priceFields(input: { listPrice: number; salePrice: number | null }) {
     listPrice: input.listPrice,
     salePrice: input.salePrice,
     // 파생 규칙은 core 에 있다 — 시드도 같은 것을 쓴다
-    sellingPrice: sellingPriceOf(input),
+    sellingPrice: sellingPriceOf(input, new Date()),
   };
 }
 

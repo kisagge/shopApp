@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Badge } from '@shop/ui';
 import {
-  format, discountRateOf, hasPermission,
+  format, discountRateOf, hasPermission, sellingPriceOf, won,
   PRODUCT_STATUS_LABEL, isAwaitingReview, checkArchive, LOW_STOCK_THRESHOLD, type ProductStatus,
 } from '@shop/core';
 import { ProductReview } from '~/components/admin/product-review';
@@ -64,6 +64,7 @@ export default async function AdminProductsPage({
     page: asked, status: filter, archived: archivedView, stock: stockFilter,
   });
   const products = result.rows;
+  const now = new Date();
   const canWrite = hasPermission(actor, 'product:write');
   const canPublish = hasPermission(actor, 'product:publish');
 
@@ -242,8 +243,8 @@ export default async function AdminProductsPage({
                 </thead>
                 <tbody>
                   {products.map((p) => {
-                    const price = p.salePrice ?? p.listPrice;
-                    const rate = p.salePrice === null ? 0 : discountRateOf(p.listPrice, p.salePrice);
+                    const price = won(sellingPriceOf(p, now));
+                    const rate = discountRateOf(p.listPrice, price);
                     return (
                       <tr key={p.id} className="border-b border-[var(--surface-2)] last:border-0">
                         <td className="px-4 py-3">

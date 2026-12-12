@@ -2,7 +2,7 @@ import { cache } from 'react';
 import 'server-only';
 import { cachedRead, TAG, TTL } from '~/lib/cache';
 import { prisma } from '@shop/db';
-import { discountRateOf, won, type Won } from '@shop/core';
+import { discountRateOf, sellingPriceOf, won, type Won } from '@shop/core';
 import {
   onDisplay, sellableBrand, listSelect, toListItem, type ProductListItem,
 } from './shelf';
@@ -196,11 +196,13 @@ const productRow = cachedRead(
  * 주문을 만들 때 서버가 재고를 다시 보므로 초과 판매로 이어지지 않는다.
  */
 export async function getProductBySlug(slug: string): Promise<ProductDetail | null> {
+  // 예약 할인은 시간이 지나면 쓰기 없이도 바뀐다 — 이 읽기의 '지금' 을 한 번 정해 쓴다
+  const now = new Date();
   const p = await productRow(slug);
   if (!p) return null;
 
   const listPrice = won(p.listPrice);
-  const price = p.salePrice === null ? listPrice : won(p.salePrice);
+  const price = won(sellingPriceOf(p, now));
 
   return {
     id: p.id, slug: p.slug, name: p.name, description: p.description,

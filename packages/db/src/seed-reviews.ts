@@ -12,7 +12,7 @@
  * 무작위를 쓰지 않고 고정 시드 난수를 쓴다. 여러 번 돌려도 같은 데이터가
  * 나와야 화면을 비교하며 개발할 수 있다.
  */
-import { GRADE_REWARD_PERCENT, percentOf, rewardExpiresAt, type Won } from '@shop/core';
+import { GRADE_REWARD_PERCENT, percentOf, rewardExpiresAt, sellingPriceOf, type Won } from '@shop/core';
 import { prisma } from './client';
 
 /** 고정 시드 선형 합동 생성기. Math.random 을 쓰면 매번 다른 데이터가 나온다. */
@@ -194,7 +194,7 @@ export async function seedReviews(): Promise<void> {
       const reviewer = reviewers[(n * 5 + orderSeq) % reviewers.length];
       if (!reviewer) continue;
 
-      const unitPrice = variant.priceOverride ?? product.salePrice ?? product.listPrice;
+      const unitPrice = variant.priceOverride ?? sellingPriceOf(product, new Date());
       // 최근 6개월 안쪽으로 흩어 둔다
       const daysAgo = 7 + Math.floor(random() * 170);
       const placedAt = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000);
