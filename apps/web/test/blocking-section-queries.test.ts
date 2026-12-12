@@ -36,10 +36,17 @@ function calledImports(source: string): { name: string }[] {
     for (const part of m[2]!.split(',')) {
       const raw = part.trim();
       if (raw.startsWith('type ')) continue; // `{ type Foo }` 도 같다
-      const name = raw.split(' as ')[0]!.trim();
+      const [imported, alias] = raw.split(' as ').map((piece) => piece.trim());
+      const name = imported!;
       if (name === '') continue;
-      // 실제로 부르는가 — 타입 자리에만 쓰는 이름은 질의를 하지 않는다
-      if (new RegExp(`\\b${name}\\(`).test(source)) out.push({ name });
+      /*
+       * **부르는 이름은 지역 이름이다.** 처음에는 들여온 이름으로만 찾았다 —
+       * `import { getPolicy as read }` 를 하고 `read()` 로 부르면 **그 질의를 못 셌다.**
+       * 저장소에 그 모양이 이미 하나 있다(`actionLabel as labelOf`, 라벨이라 지금은 질의가
+       * 아니다). 들여온 이름은 그 모듈을 찾는 데 쓰고, 부르는지는 지역 이름으로 본다.
+       */
+      const local = alias === undefined || alias === '' ? name : alias;
+      if (new RegExp(`\\b${local}\\(`).test(source)) out.push({ name });
     }
   }
   return out;
@@ -82,6 +89,32 @@ for (const section of blocking) {
 }
 
 describe('막는 조각', () => {
+  /**
+   * **그물이 실제로 뜬다 — 지어낸 수입으로 재 본다.**
+   *
+   * 아래 검사들은 "막는 조각이 질의를 하지 않는다" 를 말한다. 가려내기가 헛돌면 부르는 이름을
+   * 하나도 못 찾고, 그러면 **무엇을 넣어도 지나간다.** 저장소에 남은 수로 확인할 수는 없다 —
+   * 그 수는 일을 잘할수록 줄어든다. 그래서 아는 모양을 넣어 본다.
+   */
+  it('섞어 들여온 수입에서 타입만 쓰는 이름은 세지 않고, 별칭으로 부르는 것은 센다', () => {
+    const sample = [
+      "import { PolicyDoc, savePolicy } from '~/lib/policies/policy';",
+      "import { getAdminOrders as listOrders } from '~/lib/queries/admin/orders';",
+      "import type { Viewer } from '~/lib/viewer';",
+      '',
+      'export async function Section({ doc }: { doc: PolicyDoc }) {',
+      '  const rows = await listOrders();',
+      '  await savePolicy(doc);',
+      '  return rows.length;',
+      '}',
+    ].join('\n');
+
+    const names = calledImports(sample).map((c) => c.name).sort();
+
+    // PolicyDoc 은 타입 자리에만 있고, Viewer 는 `import type` 이다
+    expect(names, '가려내기가 헛돈다 — 이 검사는 아무것도 막지 못한다').toEqual(['getAdminOrders', 'savePolicy']);
+  });
+
   it('막는 자리를 실제로 찾아냈다 — 못 찾으면 아래가 전부 헛돈다', () => {
     expect(pageFiles().length).toBeGreaterThan(20);
     expect(blocking.length).toBeGreaterThan(10);

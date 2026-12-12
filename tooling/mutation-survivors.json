@@ -202,22 +202,6 @@
     ]
   },
   {
-    "name": "막는 조각 검사의 호출 확인(둘째 잠금)",
-    "file": "test/blocking-section-queries.test.ts",
-    "from": "      if (new RegExp(`\\\\b${name}\\\\(`).test(source)) out.push({ name });",
-    "to": "      out.push({ name });",
-    "first": [
-      {
-        "file": "packages/config/tsconfig/base.json",
-        "tell": "\"verbatimModuleSyntax\": true,"
-      }
-    ],
-    "why": "타입 자리만 쓰는 이름을 질의로 세지 않으려고 둔 줄이다. 지금은 닿지 않는다 — 그런 이름은 전부 `import type` 으로 들어오고 앞의 가드가 먼저 거른다. **섞어 들여오는 모양**(`import { PolicyDoc, savePolicy } from …`)이 생기는 날, 또는 verbatimModuleSyntax 가 꺼지는 날 이 줄이 받는다. 없으면 방침 화면·공지 같은 막는 조각들이 \"DB 를 묻는다\" 로 걸려 면제가 목록으로 되돌아간다.",
-    "tests": [
-      "test/blocking-section-queries.test.ts"
-    ]
-  },
-  {
     "name": "설정 목록의 '없으면 진다'(둘째 잠금)",
     "file": "test/payment-gateway.test.ts",
     "from": "    for (const file of files) expect(existsSync(file), `${file} 이 없다 — 옮겼으면 이 목록을 고친다`).toBe(true);",
