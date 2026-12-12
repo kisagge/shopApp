@@ -131,6 +131,14 @@ interface SeedProduct {
   listPrice: number;
   /** 실제 판매가. null 이면 정가 판매 */
   salePrice: number | null;
+  /**
+   * 예약 할인(타임세일)의 창. 적지 않으면 "지금부터 끝없이"(예전처럼 바로 걸린 할인).
+   *
+   * **시연 자료에 하나는 둔다.** 창이 걸린 상품이 없으면 파생 칸 자가 점검이 그 길을 한 번도
+   * 지나지 않는다 — 시드를 돌려도 "예약 할인은 멀쩡하다" 가 아무 뜻이 없다.
+   */
+  saleStartsAt?: Date;
+  saleEndsAt?: Date;
   colors: { value: string; hex: string }[];
   sizes: string[];
   /** 사이즈별 재고. 없는 사이즈는 0(품절)으로 둔다. */
@@ -223,6 +231,9 @@ const PRODUCTS: SeedProduct[] = [
     description: '두께감 있는 코튼 트윌. 밑단이 접히지 않게 기장을 넉넉히 뒀습니다.',
     brandSlug: 'moor', categorySlug: 'pants-wide',
     listPrice: 89_000, salePrice: 71_000,
+    // 지금 열려 있고 사흘 뒤 끝나는 타임세일 — 상세의 남은 시간과 경계 배치가 밟는 자리다
+    saleStartsAt: new Date(seededAt.getTime() - 24 * 60 * 60 * 1000),
+    saleEndsAt: new Date(seededAt.getTime() + 3 * 24 * 60 * 60 * 1000),
     colors: [{ value: '베이지', hex: '#D9CEC4' }, { value: '블랙', hex: '#181613' }],
     sizes: ['28', '30', '32', '34'],
     stock: { '28': 40, '30': 88, '32': 76, '34': 42 },
@@ -838,6 +849,7 @@ async function main(): Promise<void> {
         // 빠뜨렸더니 갓 시드한 DB 에서 검색이 아무것도 못 찾았다.
         searchText: searchTextFor({ name: p.name, brandName: brand.name }),
         salePrice: p.salePrice, sellingPrice: sellingPriceOf(p, seededAt),
+        saleStartsAt: p.saleStartsAt ?? null, saleEndsAt: p.saleEndsAt ?? null,
         brandId: brand.id, categoryId: category.id,
         status: totalStock === 0 ? 'SOLD_OUT' : 'ACTIVE',
         // 평점 집계는 여기서 건드리지 않는다. reviews 테이블이 진실이고
@@ -853,6 +865,7 @@ async function main(): Promise<void> {
         // 파는 가격은 파생값이지만 컬럼이다. 여기서 빠뜨리면 기본값 0 이
         // 되고, 가격 범위 필터와 가격순 정렬에서 상품이 통째로 사라진다.
         sellingPrice: sellingPriceOf(p, seededAt),
+        saleStartsAt: p.saleStartsAt ?? null, saleEndsAt: p.saleEndsAt ?? null,
         brandId: brand.id, categoryId: category.id,
         status: totalStock === 0 ? 'SOLD_OUT' : 'ACTIVE',
         // 평점은 0 에서 시작한다. 뒷받침하는 Review 행 없이 숫자만 넣으면
@@ -1070,6 +1083,8 @@ async function assertDerivedColumns(): Promise<void> {
   const rows = await prisma.product.findMany({
     select: {
       slug: true, name: true, listPrice: true, salePrice: true,
+      // 창도 읽는다 — 안 읽으면 `sellingPriceOf` 가 "창 없음" 으로 보고 예약 할인을 못 본다
+      saleStartsAt: true, saleEndsAt: true,
       sellingPrice: true, searchText: true,
       brand: { select: { name: true } },
     },

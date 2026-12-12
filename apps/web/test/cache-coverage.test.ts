@@ -113,7 +113,16 @@ const COLLECTION_WRITERS = [
  * 보여야 하는데, 캐시를 그대로 두면 최대 캐시 수명만큼 품절인 채로 남는다.
  * 사람이 누른 것이 아니라 배치가 한 일이라 아무도 새로고침하지 않는다.
  */
-const CRON_WRITERS = ['app/api/cron/release-holds/route.ts'] as const;
+/**
+ * 카탈로그를 터는 배치들.
+ *
+ * 재고 홀드 해제는 품절로 보이던 것을 되살리고, 예약 할인 경계는 **가격이 바뀐 상품**을 만든다 —
+ * 둘 다 목록과 상세가 새로 읽어야 하는 변화다.
+ */
+const CRON_WRITERS = [
+  'app/api/cron/release-holds/route.ts',
+  'app/api/cron/sale-window/route.ts',
+] as const;
 
 /**
  * 별점이 목록에 나오므로 리뷰 쓰기도 카탈로그를 턴다.

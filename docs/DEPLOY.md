@@ -250,11 +250,12 @@ SEED_REMOTE=yes DATABASE_URL="<운영 풀링 주소>" pnpm db:seed
 
 ## 5. 크론
 
-`apps/web/vercel.json` 에 여덟 개가 정의돼 있다. **크론 표현식은 UTC 로 읽힌다** —
+`apps/web/vercel.json` 에 아홉 개가 정의돼 있다. **크론 표현식은 UTC 로 읽힌다** —
 아래 시각은 거기에 9시간을 더한 값이다.
 
 | 경로 | 주기 | 하는 일 |
 |---|---|---|
+| `/api/cron/sale-window` | 매일 KST 00:05 | 예약 할인의 경계를 넘긴 상품의 정렬·필터용 가격 칸을 맞춘다 |
 | `/api/cron/expire-points` | 매일 KST 02:00 | 기한이 지난 적립금을 소멸시킴 |
 | `/api/cron/reconcile-points` | 매일 KST 03:00 | 포인트 잔액을 원장에 맞춤 |
 | `/api/cron/rollup-events` | 매일 KST 04:00 | 어제치 이벤트를 일별 집계로 접고, 90일 지난 원본을 지움 |
