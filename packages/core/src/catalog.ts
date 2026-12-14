@@ -269,6 +269,24 @@ export function isLimitedTimeSale(input: SalePricing, now: Date): boolean {
   return saleIsOn(input, now) && input.saleEndsAt != null;
 }
 
+/**
+ * 예약 할인의 상태 — **운영진이 보는 말.**
+ *
+ * `none` 은 창이 없는 것이다(상시 할인이거나 할인 없음). 나머지 셋은 창이 적힌 상품의
+ * 지금 자리다: 아직 안 시작했는지(`scheduled`), 열려 있는지(`live`), 끝났는지(`ended`).
+ *
+ * **끝난 세일이 남아 있는 것이 실제 위험이다.** 창은 지난 값인데 아무도 지우지 않아서,
+ * 다음에 그 상품의 할인가를 고칠 때 **왜 할인이 안 걸리는지** 모른다.
+ */
+export type SaleState = 'none' | 'scheduled' | 'live' | 'ended';
+
+export function saleStateOf(input: SalePricing, now: Date): SaleState {
+  if (input.saleStartsAt == null && input.saleEndsAt == null) return 'none';
+  if (saleIsOn(input, now)) return 'live';
+  if (input.saleEndsAt != null && now.getTime() >= msOf(input.saleEndsAt)) return 'ended';
+  return 'scheduled';
+}
+
 export function sellingPriceOf(input: SalePricing, now: Date): number {
   return saleIsOn(input, now) ? input.salePrice! : input.listPrice;
 }

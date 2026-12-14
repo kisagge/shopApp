@@ -1,7 +1,7 @@
 import 'server-only';
 import { prisma } from '@shop/db';
 import { won, type Actor, type Won, type ProductStatus, type ProductArchiver, type StockLevel,
-  offsetOf, stockLevel, STOCK_LEVEL_RANGE, VISIBLE_STATUS,
+  type SaleState, offsetOf, saleStateOf, stockLevel, STOCK_LEVEL_RANGE, VISIBLE_STATUS,
 } from '@shop/core';
 import {
   assertAdminQuery, scopeOf, PAGE_SIZE, MAX_PAGE_SIZE, type Paged,
@@ -27,6 +27,13 @@ export interface AdminProductRow {
   readonly categoryName: string;
   readonly listPrice: Won;
   readonly salePrice: Won | null;
+  /**
+   * 예약 할인의 지금 자리 — `none`·`scheduled`·`live`·`ended`.
+   *
+   * 판정은 코어가 한다(`saleStateOf`). **끝난 세일이 남아 있는 것**이 실제 위험이라, 목록이
+   * 그것을 말해 주지 않으면 아무도 안 지운다.
+   */
+  readonly saleState: SaleState;
   readonly status: string;
   readonly totalStock: number;
   /**
@@ -73,6 +80,17 @@ export type StockAttention = Exclude<StockLevel, 'OK'>;
  * · 매대에 오른 상품만(VISIBLE_STATUS) — 작성 중·숨긴 상품의 품절은 할 일이 아니다
  * · 보관한 상품은 뺀다
  */
+/**
+ * 예약 할인이 **적힌** 상품 — 상태는 묻지 않는다.
+ *
+ * **창 판정을 SQL 로 옮겨 적지 않는다.** `지금 열린 것만` 을 DB 에 물으려면 시각 비교 세 줄을
+ * 여기 다시 적어야 하고, 그 순간 규칙이 둘이 된다(코어의 `saleIsOn`). 대신 거칠게 모아 오고
+ * 상태는 코어가 판정한다 — 경계 배치가 쓰는 조건과 같다.
+ */
+export function saleWindowWhere() {
+  return { OR: [{ saleStartsAt: { not: null } }, { saleEndsAt: { not: null } }] };
+}
+
 export function stockAttentionWhere(level: StockAttention, merchantId: string | null) {
   return {
     deletedAt: null,
@@ -92,6 +110,13 @@ export async function getAdminProducts(
     archived?: boolean;
     /** 품절·임박 옵션이 있는 상품만. 대시보드의 "처리가 필요한 일" 이 여기로 보낸다 */
     stock?: StockAttention | undefined;
+    /**
+     * 예약 할인이 **적힌** 상품만(상태는 묻지 않는다).
+     *
+     * 걸어 두고 잊는 것이 이 기능의 위험이라, 예약한 것을 한 자리에 모아 본다 — 끝난 것까지
+     * 함께 나오는 것이 요점이다.
+     */
+    sale?: boolean;
   } = {},
 ): Promise<Paged<AdminProductRow> & {
   readonly awaitingReview: number;
@@ -110,8 +135,12 @@ export async function getAdminProducts(
     ? archivedWhere
     : query.stock
       ? stockAttentionWhere(query.stock, scope)
-      : { ...scoped, ...(query.status ? { status: query.status } : {}) };
+      : query.sale
+        ? { ...scoped, ...saleWindowWhere() }
+        : { ...scoped, ...(query.status ? { status: query.status } : {}) };
 
+  // 한 쪽을 읽는 동안의 '지금' 을 한 번 정한다 — 줄마다 다른 시각으로 판정하면 경계에서 갈린다
+  const listedAt = new Date();
   const page = query.page ?? 1;
   const readAt = (at: number) =>
     prisma.product.findMany({
@@ -130,6 +159,7 @@ export async function getAdminProducts(
     skip: offsetOf(at, take),
     select: {
       id: true, slug: true, name: true, listPrice: true, salePrice: true,
+      saleStartsAt: true, saleEndsAt: true,
       status: true, createdAt: true, reviewRequestedAt: true, publishRejection: true,
       deletedAt: true, archivedBy: true,
       brand: { select: { name: true } },
@@ -165,6 +195,7 @@ export async function getAdminProducts(
       brandName: p.brand.name, categoryName: p.category.name,
       listPrice: won(p.listPrice),
       salePrice: p.salePrice === null ? null : won(p.salePrice),
+      saleState: saleStateOf(p, listedAt),
       status: p.status,
       totalStock: p.variants.reduce((s, v) => s + v.stock, 0),
       /*

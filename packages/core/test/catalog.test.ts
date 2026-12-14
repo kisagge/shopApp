@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  MAX_SEARCH_WORDS, MIN_SEARCH_LENGTH, PRICE_BUCKET, PRICE_BUCKET_IDS, PRODUCT_SORT, emptyResultReason, isLimitedTimeSale, isPriceBucketId, isProductSort, normalizePriceRange, normalizeSearchTerm, resolvePriceRange, saleIsOn, searchTextFor, searchWords, sellingPriceOf,
+  MAX_SEARCH_WORDS, MIN_SEARCH_LENGTH, PRICE_BUCKET, PRICE_BUCKET_IDS, PRODUCT_SORT, emptyResultReason, isLimitedTimeSale, isPriceBucketId, isProductSort, normalizePriceRange, normalizeSearchTerm, resolvePriceRange, saleIsOn, saleStateOf, searchTextFor, searchWords, sellingPriceOf,
 } from '../src/catalog';
 
 describe('검색어 정규화', () => {
@@ -264,6 +264,34 @@ describe('세일 창', () => {
     expect(isLimitedTimeSale(sale, END)).toBe(false);
     // 창 없는 보통 할인도 아니다
     expect(isLimitedTimeSale({ listPrice: 100_000, salePrice: 70_000 }, inWindow)).toBe(false);
+  });
+
+  /**
+   * **운영진이 보는 네 자리.**
+   *
+   * 끝난 창이 남아 있는 것이 이 기능의 실제 위험이다 — 아무도 안 지우면 다음에 할인가를 고칠 때
+   * 왜 할인이 안 걸리는지 모른다. 목록이 그것을 말해 주려면 상태를 한 낱말로 셀 수 있어야 한다.
+   */
+  it('창이 없으면 상태도 없다 — 상시 할인은 예약이 아니다', () => {
+    expect(saleStateOf({ listPrice: 100_000, salePrice: 70_000 }, new Date())).toBe('none');
+    expect(saleStateOf({ listPrice: 100_000, salePrice: null }, new Date())).toBe('none');
+  });
+
+  it('창이 있으면 지금 자리를 말한다', () => {
+    expect(saleStateOf(sale, new Date('2026-12-19T00:00:00+09:00'))).toBe('scheduled');
+    expect(saleStateOf(sale, new Date('2026-12-22T12:00:00+09:00'))).toBe('live');
+    expect(saleStateOf(sale, END)).toBe('ended');
+  });
+
+  it('값 없는 창은 열리지 않는다 — 예약했다가 할인가를 지운 자리', () => {
+    const empty = { ...sale, salePrice: null };
+    expect(saleStateOf(empty, new Date('2026-12-22T12:00:00+09:00'))).toBe('scheduled');
+    expect(saleStateOf(empty, END)).toBe('ended');
+  });
+
+  it('끝만 지난 창도 끝난 것이다 — 시작을 안 적어 두었어도', () => {
+    const until = { listPrice: 100_000, salePrice: 70_000, saleStartsAt: null, saleEndsAt: END };
+    expect(saleStateOf(until, END)).toBe('ended');
   });
 
   it('창을 적지 않은 상품은 예전과 똑같다', () => {

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Badge } from '@shop/ui';
 import {
-  format, discountRateOf, hasPermission, sellingPriceOf, won,
+  format, discountRateOf, hasPermission, sellingPriceOf, won, type SaleState,
   PRODUCT_STATUS_LABEL, isAwaitingReview, checkArchive, LOW_STOCK_THRESHOLD, type ProductStatus,
 } from '@shop/core';
 import { ProductReview } from '~/components/admin/product-review';
@@ -22,12 +22,21 @@ export const dynamic = 'force-dynamic';
  * 조건(stockAttentionWhere)을 쓴다 — 전에는 필터 없는 전체 목록으로 보내서, 눌러 들어온
  * 사람이 그 숫자에 해당하는 상품을 찾을 길이 없었다.
  */
-const TABS = ['all', 'PENDING_REVIEW', 'OUT', 'LOW', 'archived'] as const;
+/** 예약 할인의 지금 자리를 운영진 말로 */
+const SALE_STATE_LABEL: Record<Exclude<SaleState, 'none'>, string> = {
+  scheduled: '할인 예약됨',
+  live: '할인 중',
+  ended: '할인 기간 지남',
+};
+
+const TABS = ['all', 'PENDING_REVIEW', 'OUT', 'LOW', 'sale', 'archived'] as const;
 const TAB_LABEL: Record<(typeof TABS)[number], string> = {
   all: '전체',
   PENDING_REVIEW: '검수 대기',
   OUT: '품절',
   LOW: '재고 임박',
+  // 예약한 할인을 한 자리에 모은다 — **끝난 것까지** 함께 나오는 것이 요점이다
+  sale: '할인 예약',
   archived: '보관함',
 };
 /** 주소에는 소문자로 싣는다 — 대시보드 링크가 이 값을 쓴다 */
@@ -43,12 +52,13 @@ export default async function AdminProductsPage({
   searchParams,
 }: {
   searchParams: Promise<{
-    page?: string; status?: string; view?: string; stock?: string; archived?: string; restored?: string;
+    page?: string; status?: string; view?: string; stock?: string; sale?: string;
+    archived?: string; restored?: string;
   }>;
 }) {
   const actor = await requireAdmin('product:read');
   const {
-    page: pageParam, status, view, stock, archived: justArchived, restored: justRestored,
+    page: pageParam, status, view, stock, sale, archived: justArchived, restored: justRestored,
   } = await searchParams;
   const asked = Math.max(Number.parseInt(pageParam ?? '1', 10) || 1, 1);
 
@@ -57,11 +67,12 @@ export default async function AdminProductsPage({
   const stockFilter: StockAttention | undefined = archivedView
     ? undefined
     : stock === 'out' ? 'OUT' : stock === 'low' ? 'LOW' : undefined;
+  const saleFilter = !archivedView && !stockFilter && sale === 'on';
   const filter: ProductStatus | undefined =
-    !archivedView && !stockFilter && status === 'PENDING_REVIEW' ? status : undefined;
+    !archivedView && !stockFilter && !saleFilter && status === 'PENDING_REVIEW' ? status : undefined;
 
   const result = await getAdminProducts(actor, {
-    page: asked, status: filter, archived: archivedView, stock: stockFilter,
+    page: asked, status: filter, archived: archivedView, stock: stockFilter, sale: saleFilter,
   });
   const products = result.rows;
   const now = new Date();
@@ -75,6 +86,7 @@ export default async function AdminProductsPage({
       ...(filter ? { status: filter } : {}),
       ...(archivedView ? { view: 'archived' } : {}),
       ...(stockFilter ? { stock: STOCK_PARAM[stockFilter] } : {}),
+      ...(saleFilter ? { sale: 'on' } : {}),
       ...(n > 1 ? { page: String(n) } : {}),
     },
   });
@@ -109,10 +121,12 @@ export default async function AdminProductsPage({
             const current = tab === 'archived'
               ? archivedView
               : tab === 'all'
-                ? !archivedView && !filter && !stockFilter
-                : tab === 'OUT' || tab === 'LOW'
-                  ? stockFilter === tab
-                  : filter === tab;
+                ? !archivedView && !filter && !stockFilter && !saleFilter
+                : tab === 'sale'
+                  ? saleFilter
+                  : tab === 'OUT' || tab === 'LOW'
+                    ? stockFilter === tab
+                    : filter === tab;
             return (
               <Link
                 key={tab}
@@ -122,9 +136,11 @@ export default async function AdminProductsPage({
                     ? { view: 'archived' }
                     : tab === 'all'
                       ? {}
-                      : tab === 'OUT' || tab === 'LOW'
-                        ? { stock: STOCK_PARAM[tab] }
-                        : { status: tab },
+                      : tab === 'sale'
+                        ? { sale: 'on' }
+                        : tab === 'OUT' || tab === 'LOW'
+                          ? { stock: STOCK_PARAM[tab] }
+                          : { status: tab },
                 }}
                 aria-current={current ? 'page' : undefined}
                 className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-[13px] no-underline ${
@@ -267,6 +283,20 @@ export default async function AdminProductsPage({
                           )}
                           <span className="tnum text-[13px] font-semibold">{format(price)}</span>
                           {rate > 0 && <span className="tnum ml-1 text-[11px] text-accent">{rate}%</span>}
+                          {/*
+                            **예약 할인의 지금 자리.** 끝난 창이 남아 있는 것이 이 기능의 실제
+                            위험이다 — 아무도 안 지우면, 다음에 할인가를 고칠 때 왜 할인이 안
+                            걸리는지 모른다. 색으로만 말하지 않고 글자로 적는다.
+                          */}
+                          {p.saleState !== 'none' && (
+                            <span
+                              className={`mt-0.5 block text-[11px] ${
+                                p.saleState === 'ended' ? 'text-warning' : 'text-[var(--fg-muted)]'
+                              }`}
+                            >
+                              {SALE_STATE_LABEL[p.saleState]}
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right">
                           {/*
