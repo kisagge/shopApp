@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  MAX_SEARCH_WORDS, MIN_SEARCH_LENGTH, PRICE_BUCKET, PRICE_BUCKET_IDS, PRODUCT_SORT, emptyResultReason, isPriceBucketId, isProductSort, normalizePriceRange, normalizeSearchTerm, resolvePriceRange, saleIsOn, searchTextFor, searchWords, sellingPriceOf,
+  MAX_SEARCH_WORDS, MIN_SEARCH_LENGTH, PRICE_BUCKET, PRICE_BUCKET_IDS, PRODUCT_SORT, emptyResultReason, isLimitedTimeSale, isPriceBucketId, isProductSort, normalizePriceRange, normalizeSearchTerm, resolvePriceRange, saleIsOn, searchTextFor, searchWords, sellingPriceOf,
 } from '../src/catalog';
 
 describe('검색어 정규화', () => {
@@ -244,6 +244,26 @@ describe('세일 창', () => {
     expect(sellingPriceOf(asText, new Date('2026-12-22T12:00:00+09:00'))).toBe(70_000);
     expect(sellingPriceOf(asText, new Date('2026-12-19T00:00:00+09:00'))).toBe(100_000);
     expect(sellingPriceOf(asText, END)).toBe(100_000);
+  });
+
+  /**
+   * **"기간 한정" 이라고 말할 수 있는 때.**
+   *
+   * 파는 값이 할인가인 것과 "기간 한정" 이라고 말하는 것은 다르다 — 끝이 없는 할인은 값은
+   * 깎여 있어도 언제까지인지 말할 수 없다. 상세와 목록이 같은 판정을 해야 해서 코어에 둔다.
+   */
+  it('열려 있고 끝이 정해져야 기간 한정이다', () => {
+    const inWindow = new Date('2026-12-22T12:00:00+09:00');
+    expect(isLimitedTimeSale(sale, inWindow)).toBe(true);
+    // 끝이 없으면 값은 할인가지만 기간 한정은 아니다
+    const open = { ...sale, saleEndsAt: null };
+    expect(sellingPriceOf(open, inWindow)).toBe(70_000);
+    expect(isLimitedTimeSale(open, inWindow)).toBe(false);
+    // 시작 전·끝난 뒤도 아니다
+    expect(isLimitedTimeSale(sale, new Date('2026-12-19T00:00:00+09:00'))).toBe(false);
+    expect(isLimitedTimeSale(sale, END)).toBe(false);
+    // 창 없는 보통 할인도 아니다
+    expect(isLimitedTimeSale({ listPrice: 100_000, salePrice: 70_000 }, inWindow)).toBe(false);
   });
 
   it('창을 적지 않은 상품은 예전과 똑같다', () => {

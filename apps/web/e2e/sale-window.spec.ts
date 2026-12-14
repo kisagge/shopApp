@@ -47,3 +47,16 @@ test('세일이 없는 상품은 아무 말도 하지 않는다', async ({ page 
 
   await expect(page.getByText(/기간 한정/)).toHaveCount(0);
 });
+
+test('목록 카드에도 기간 한정이 붙는다 — 둘러보다 발견한다', async ({ page }) => {
+  /*
+   * 상세까지 들어가야 알 수 있으면 **들어갈 이유를 만들지 못한다.** 카드의 할인율 뱃지는
+   * 읽어 주지 않지만(가격이 이미 읽어 준다) 이 뱃지는 읽어 준다 — 가격에도 이름에도 없는 말이다.
+   */
+  await page.goto('/category/pants-wide');
+  await ready(page);
+
+  const card = page.getByRole('link', { name: /코튼 트윌 와이드 팬츠/ }).first();
+  await expect(card).toBeVisible();
+  await expect(card.getByText('기간 한정'), '목록에서는 기간 한정인 줄 모른다').toBeVisible();
+});

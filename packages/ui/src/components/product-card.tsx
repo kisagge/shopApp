@@ -73,6 +73,8 @@ export interface ProductCardProps {
   readonly locale?: Locale;
   readonly soldOut?: boolean;
   readonly isNew?: boolean;
+  /** 지금 열려 있고 끝이 정해진 세일 — "기간 한정" 을 붙인다 */
+  readonly limitedTime?: boolean;
   /** 상품 이미지. 없으면 톤 블록 플레이스홀더가 들어간다 */
   readonly image?: {
     readonly src: string;
@@ -130,7 +132,7 @@ const TONE = {
  */
 export function ProductCard({
   href, brand, name, price, listPrice, discountPercent,
-  rating, reviewCount, soldOut = false, isNew = false,
+  rating, reviewCount, soldOut = false, isNew = false, limitedTime = false,
   image, placeholderTone = 'sand', linkComponent, wishlistButton, footer, className,
   imageComponent, imageSizes, imagePriority = false, locale = DEFAULT_LOCALE,
 }: ProductCardProps) {
@@ -165,16 +167,33 @@ export function ProductCard({
             </span>
           )}
 
-          {!soldOut && discountPercent !== undefined && discountPercent > 0 && (
-            // 할인율은 아래 Price가 이미 읽어 준다. 뱃지까지 읽으면 같은 말을 두 번 듣게 된다.
-            <Badge aria-hidden="true" tone="sale" className="absolute top-2 left-2 h-5 px-1.5 text-[10px]">
-              {discountPercent}%
-            </Badge>
-          )}
-          {!soldOut && isNew && discountPercent === undefined && (
-            <Badge tone="new" className="absolute top-2 left-2 h-5 px-1.5 text-[10px]">
-              NEW
-            </Badge>
+          {/*
+            뱃지는 **세로로 쌓는다.** 기간 한정 세일은 할인율과 **함께** 붙는다 — 한 자리에 겹쳐
+            두면 둘 중 하나가 가려진다.
+          */}
+          {!soldOut && (discountPercent !== undefined || isNew || limitedTime) && (
+            <div className="absolute top-2 left-2 flex flex-col items-start gap-1">
+              {discountPercent !== undefined && discountPercent > 0 && (
+                // 할인율은 아래 Price가 이미 읽어 준다. 뱃지까지 읽으면 같은 말을 두 번 듣게 된다.
+                <Badge aria-hidden="true" tone="sale" className="h-5 px-1.5 text-[10px]">
+                  {discountPercent}%
+                </Badge>
+              )}
+              {isNew && discountPercent === undefined && (
+                <Badge tone="new" className="h-5 px-1.5 text-[10px]">
+                  NEW
+                </Badge>
+              )}
+              {/*
+                **이 뱃지는 읽어 준다.** 할인율과 달리 카드의 다른 곳에서 전해지지 않는 말이다 —
+                가리면 손님은 그것이 한시적인 줄 모른다.
+              */}
+              {limitedTime && (
+                <Badge tone="sale" className="h-5 px-1.5 text-[10px]">
+                  {uiText(locale, 'catalog.limitedTime')}
+                </Badge>
+              )}
+            </div>
           )}
           {soldOut && (
             <span className="absolute inset-0 flex items-center justify-center bg-[var(--bg)]/70 text-sm font-medium text-[var(--fg-secondary)]">

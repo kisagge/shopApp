@@ -112,6 +112,7 @@ export const ko = {
   'brand.empty': '지금 이 브랜드의 상품이 없습니다.',
   'brand.all': '브랜드 상품 전체',
   'catalog.soldOut': '품절',
+  'catalog.limitedTime': '기간 한정',
 
   'empty.title': '조건에 맞는 상품이 없습니다',
   'empty.searchTitle': '검색 결과가 없습니다',

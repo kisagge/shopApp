@@ -53,7 +53,7 @@ const { ProductGrid } = await import('~/components/product-grid');
 const item = (over: Partial<ProductListItem> = {}): ProductListItem => ({
   id: 'p-1', slug: 'wool-coat', brand: 'MOOR', categorySlug: 'outer',
   name: '울 코트', price: won(289_000), listPrice: won(413_000), discountPercent: 30,
-  rating: 4.5, reviewCount: 12, soldOut: false, isNew: false,
+  rating: 4.5, reviewCount: 12, soldOut: false, isNew: false, limitedTime: false,
   imageUrl: '/i/coat.webp', imageAlt: '울 코트', blurDataUrl: undefined,
   ...over,
 });

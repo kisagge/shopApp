@@ -1,6 +1,8 @@
 import 'server-only';
 import { Prisma } from '@shop/db';
-import { discountRateOf, searchWords, sellingPriceOf, won, VISIBLE_STATUS, type Won } from '@shop/core';
+import {
+  discountRateOf, isLimitedTimeSale, searchWords, sellingPriceOf, won, VISIBLE_STATUS, type Won,
+} from '@shop/core';
 
 /*
  * 카탈로그 질의가 공유하는 바닥.
@@ -46,6 +48,8 @@ export interface ProductListItem {
   readonly reviewCount: number;
   readonly soldOut: boolean;
   readonly isNew: boolean;
+  /** 지금 열려 있고 끝이 정해진 세일 — 카드가 "기간 한정" 이라고 말한다 */
+  readonly limitedTime: boolean;
   readonly imageUrl: string | undefined;
   readonly imageAlt: string | undefined;
   readonly blurDataUrl: string | undefined;
@@ -125,6 +129,7 @@ export function toListItem(p: ListRow, now: number): ProductListItem {
     reviewCount: p.reviewCount,
     soldOut: p.variants.length > 0 && p.variants.every((v) => v.stock <= 0),
     isNew: p.publishedAt !== null && now - epochOf(p.publishedAt) < NEW_WINDOW_MS,
+    limitedTime: isLimitedTimeSale(p, new Date(now)),
     imageUrl: image?.url,
     imageAlt: image?.alt,
     blurDataUrl: image?.blurDataUrl ?? undefined,

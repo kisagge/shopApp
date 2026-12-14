@@ -2,7 +2,7 @@ import { cache } from 'react';
 import 'server-only';
 import { cachedRead, TAG, TTL } from '~/lib/cache';
 import { prisma } from '@shop/db';
-import { discountRateOf, saleIsOn, sellingPriceOf, won, type Won } from '@shop/core';
+import { discountRateOf, isLimitedTimeSale, sellingPriceOf, won, type Won } from '@shop/core';
 import {
   onDisplay, sellableBrand, listSelect, toListItem, type ProductListItem,
 } from './shelf';
@@ -219,7 +219,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
    */
   // 캐시를 지나온 값은 글자다(`test/stubs/next-cache` 가 그 직렬화를 흉내 낸다) — 양쪽을 같게 다룬다
   const saleEndsAt =
-    saleIsOn(p, now) && p.saleEndsAt != null ? new Date(p.saleEndsAt).toISOString() : null;
+    isLimitedTimeSale(p, now) && p.saleEndsAt != null ? new Date(p.saleEndsAt).toISOString() : null;
 
   return {
     id: p.id, slug: p.slug, name: p.name, description: p.description,

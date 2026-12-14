@@ -102,6 +102,7 @@ export const ja: Dictionary = {
   'brand.empty': 'このブランドの商品は現在ありません。',
   'brand.all': 'このブランドの商品をすべて見る',
   'catalog.soldOut': '売り切れ',
+  'catalog.limitedTime': '期間限定',
 
   'empty.title': '条件に合う商品がありません',
   'empty.searchTitle': '検索結果がありません',

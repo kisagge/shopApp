@@ -257,6 +257,18 @@ export function saleIsOn(input: SalePricing, now: Date): boolean {
  * 바뀐다 — 그래서 시계를 숨기지 않고 부르는 쪽이 넘긴다. 함수를 둘로 나누지 않는 까닭도
  * 같다: 창을 보는 것과 안 보는 것이 둘 다 있으면 **누군가 안 보는 쪽을 고른다.**
  */
+/**
+ * **"기간 한정" 이라고 말할 수 있는가** — 지금 열려 있고 **끝이 정해져 있을 때만**.
+ *
+ * 끝이 없는 할인은 기간 한정이 아니고(언제까지인지 말할 수 없다), 아직 시작 안 한 세일은
+ * 손님에게 알릴 일이 아니다("곧 할인합니다" 는 지금 살 이유를 깎는다).
+ *
+ * 상세와 목록이 같은 판정을 해야 해서 여기 둔다 — 두 곳에 적으면 한쪽이 먼저 낡는다.
+ */
+export function isLimitedTimeSale(input: SalePricing, now: Date): boolean {
+  return saleIsOn(input, now) && input.saleEndsAt != null;
+}
+
 export function sellingPriceOf(input: SalePricing, now: Date): number {
   return saleIsOn(input, now) ? input.salePrice! : input.listPrice;
 }

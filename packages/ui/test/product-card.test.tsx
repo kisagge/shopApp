@@ -135,3 +135,64 @@ describe('ProductCard', () => {
     expect(seen[0]).not.toHaveProperty('blurDataUrl');
   });
 });
+
+/**
+ * **기간 한정은 카드의 다른 곳에서 전해지지 않는 말이다.**
+ *
+ * 할인율 뱃지는 `aria-hidden` 이다 — 그 숫자는 아래 가격이 이미 읽어 주기 때문이다. 그런데
+ * "기간 한정" 은 가격에도 이름에도 없다. 가리면 손님은 그것이 한시적인 줄 모른다.
+ */
+describe('기간 한정 세일', () => {
+  it('뱃지를 붙이고 읽어 준다', () => {
+    render(
+      <ProductCard
+        href="/product/x" brand="MOOR" name="와이드 팬츠"
+        price={won(71_000)} listPrice={won(89_000)} discountPercent={20}
+        limitedTime
+      />,
+    );
+
+    expect(screen.getByText('기간 한정')).toBeDefined();
+  });
+
+  it('할인율과 함께 보인다 — 한 자리에 겹쳐 두면 하나가 가려진다', () => {
+    render(
+      <ProductCard
+        href="/product/x" brand="MOOR" name="와이드 팬츠"
+        price={won(71_000)} listPrice={won(89_000)} discountPercent={20}
+        limitedTime
+      />,
+    );
+
+    /*
+     * `20%` 는 뱃지와 가격 두 곳에 나온다 — 화면 전체에서 세면 어느 쪽인지 모른다. 주장은
+     * "둘이 같은 묶음에 **함께** 쌓인다" 이므로 그 묶음 안에서 본다.
+     */
+    const column = screen.getByText('기간 한정').parentElement;
+    expect(column?.textContent, '할인율과 기간 한정이 같은 자리에 쌓이지 않는다').toContain('20%');
+  });
+
+  it('창이 없으면 아무 말도 하지 않는다', () => {
+    render(
+      <ProductCard
+        href="/product/x" brand="MOOR" name="와이드 팬츠"
+        price={won(71_000)} listPrice={won(89_000)} discountPercent={20}
+      />,
+    );
+
+    expect(screen.queryByText('기간 한정')).toBeNull();
+  });
+
+  it('품절이면 뱃지 대신 품절을 말한다 — 살 수 없는 물건의 남은 기한은 뜻이 없다', () => {
+    render(
+      <ProductCard
+        href="/product/x" brand="MOOR" name="와이드 팬츠"
+        price={won(71_000)} listPrice={won(89_000)} discountPercent={20}
+        limitedTime soldOut
+      />,
+    );
+
+    expect(screen.queryByText('기간 한정')).toBeNull();
+    expect(screen.getByText('품절')).toBeDefined();
+  });
+});

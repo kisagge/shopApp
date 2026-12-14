@@ -106,6 +106,7 @@ export const en: Dictionary = {
   'brand.empty': 'This brand has no products right now.',
   'brand.all': 'All products from this brand',
   'catalog.soldOut': 'Sold out',
+  'catalog.limitedTime': 'Limited time',
 
   'empty.title': 'No products match these filters',
   'empty.searchTitle': 'No results',
