@@ -164,6 +164,7 @@ export const ko = {
   'product.gallery': '상품 사진 {count}장',
   'product.galleryShow': '{index}번째 사진 보기',
   'product.allSoldOut': '전 옵션 품절',
+  'product.saleUntil': '기간 한정 · {when} 전까지',
   'product.rewardLabel': '적립',
   'product.rewardValue': '구매 시 {points}P 적립 ({percent}%)',
   'product.shippingLabel': '배송',

@@ -51,6 +51,8 @@ export async function getServerCart(userId: string): Promise<ServerCartItem[]> {
               name: true,
               listPrice: true,
               salePrice: true,
+              // 창을 안 읽으면 `saleIsOn` 이 '창 없음' 으로 보고 예약 세일을 늘 적용한다
+              saleStartsAt: true, saleEndsAt: true,
               brand: { select: { name: true } },
               images: { select: { url: true, blurDataUrl: true }, orderBy: { sortOrder: 'asc' }, take: 1 },
             },

@@ -7,7 +7,7 @@ import {
   GRADE_REWARD_PERCENT, percentOf,
   productStructuredData, breadcrumbStructuredData,
 } from '@shop/core';
-import { formatMoney, formatNumber } from '@shop/i18n';
+import { formatDateTime, formatMoney, formatNumber } from '@shop/i18n';
 import { getViewer } from '~/lib/viewer';
 import { absoluteUrl } from '~/lib/urls';
 import { getSubscribedVariantIds } from '~/lib/restock/query';
@@ -228,7 +228,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
             )}
           </div>
 
-          <div className="border-b border-[var(--border)] pb-5">
+          <div className="flex flex-col gap-2 border-b border-[var(--border)] pb-5">
             <Price
               amount={product.price}
               listPrice={product.discountPercent > 0 ? product.listPrice : undefined}
@@ -236,6 +236,20 @@ export default async function ProductPage({ params, searchParams }: Params) {
               size="lg"
               locale={locale}
             />
+            {/*
+              **예약 할인은 끝나는 시각을 말한다.**
+
+              남은 시간을 세는 시계는 두지 않았다 — 손님 시계가 틀리면 "3시간 남음" 이 거짓이 되고,
+              1초마다 다시 그리는 조각이 상세에 하나 더 붙는다. 서버가 정한 **그 시각**을 보여 주는
+              편이 정확하고, 읽어 주는 기계에도 더 낫다(움직이는 숫자는 계속 다시 읽힌다).
+
+              "전까지" 는 규칙을 사람 말로 옮긴 것이다 — 구간이 `[시작, 끝)` 이라 그 시각부터 정가다.
+            */}
+            {product.saleEndsAt !== null && (
+              <p className="text-[13px] font-medium text-[var(--danger)]">
+                {t('product.saleUntil', { when: formatDateTime(locale, product.saleEndsAt) })}
+              </p>
+            )}
           </div>
 
           <dl className="flex flex-col gap-3">

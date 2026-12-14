@@ -226,6 +226,26 @@ describe('세일 창', () => {
     expect(sellingPriceOf(empty, new Date('2026-12-22T12:00:00+09:00'))).toBe(100_000);
   });
 
+  /**
+   * **캐시를 지나온 값은 글자다.**
+   *
+   * 상세·목록 읽기는 `unstable_cache` 를 지나는데 그 캐시는 값을 JSON 으로 저장한다 — 첫
+   * 호출에서는 `Date` 가 오고 **캐시 적중부터는 ISO 글자**가 온다. 처음에 `.getTime()` 만
+   * 불렀더니 창이 걸린 상품의 화면이 통째로 넘어가는 자리였다(저장소는 이 함정을 이미 아는데
+   * — `shelf.ts` 의 `epochOf` 와 `test/stubs/next-cache` 가 같은 이야기를 적어 두었다).
+   */
+  it('글자로 온 시각도 같게 본다 — 캐시를 지나면 그렇게 온다', () => {
+    const asText = {
+      listPrice: 100_000,
+      salePrice: 70_000,
+      saleStartsAt: START.toISOString(),
+      saleEndsAt: END.toISOString(),
+    };
+    expect(sellingPriceOf(asText, new Date('2026-12-22T12:00:00+09:00'))).toBe(70_000);
+    expect(sellingPriceOf(asText, new Date('2026-12-19T00:00:00+09:00'))).toBe(100_000);
+    expect(sellingPriceOf(asText, END)).toBe(100_000);
+  });
+
   it('창을 적지 않은 상품은 예전과 똑같다', () => {
     expect(saleIsOn({ listPrice: 100_000, salePrice: 70_000 }, new Date())).toBe(true);
     expect(sellingPriceOf({ listPrice: 100_000, salePrice: 70_000 }, new Date())).toBe(70_000);

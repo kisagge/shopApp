@@ -218,10 +218,22 @@ export interface SalePricing {
   readonly listPrice: number;
   readonly salePrice: number | null;
   /** null 이면 "지금부터" */
-  readonly saleStartsAt?: Date | null;
+  readonly saleStartsAt?: Date | string | null;
   /** null 이면 "끝이 없다" */
-  readonly saleEndsAt?: Date | null;
+  readonly saleEndsAt?: Date | string | null;
 }
+
+/**
+ * 시각을 밀리초로.
+ *
+ * **캐시를 지나온 값은 글자다.** 상세·목록 읽기는 `unstable_cache` 를 지나는데 그 캐시는 값을
+ * 직렬화한다 — 첫 호출에서는 `Date` 가 오고 **캐시 적중부터는 ISO 글자**가 온다. 처음에
+ * `.getTime()` 만 불렀더니 검사에서 `getTime is not a function` 으로 터졌다. 창이 걸린 상품이
+ * 하나라도 있으면 그 화면이 통째로 넘어가는 자리였다(이 저장소는 그 함정을 이미 아는데 —
+ * `shelf.ts` 의 `epochOf` 가 같은 주석을 달고 있다).
+ */
+const msOf = (value: Date | string): number =>
+  value instanceof Date ? value.getTime() : new Date(value).getTime();
 
 /**
  * 세일 창이 **그 시각에** 열려 있는가.
@@ -235,8 +247,8 @@ export interface SalePricing {
  */
 export function saleIsOn(input: SalePricing, now: Date): boolean {
   if (input.salePrice === null) return false;
-  if (input.saleStartsAt != null && now.getTime() < input.saleStartsAt.getTime()) return false;
-  if (input.saleEndsAt != null && now.getTime() >= input.saleEndsAt.getTime()) return false;
+  if (input.saleStartsAt != null && now.getTime() < msOf(input.saleStartsAt)) return false;
+  if (input.saleEndsAt != null && now.getTime() >= msOf(input.saleEndsAt)) return false;
   return true;
 }
 

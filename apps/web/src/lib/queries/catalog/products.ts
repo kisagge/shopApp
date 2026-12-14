@@ -2,7 +2,7 @@ import { cache } from 'react';
 import 'server-only';
 import { cachedRead, TAG, TTL } from '~/lib/cache';
 import { prisma } from '@shop/db';
-import { discountRateOf, sellingPriceOf, won, type Won } from '@shop/core';
+import { discountRateOf, saleIsOn, sellingPriceOf, won, type Won } from '@shop/core';
 import {
   onDisplay, sellableBrand, listSelect, toListItem, type ProductListItem,
 } from './shelf';
@@ -132,6 +132,14 @@ export interface ProductDetail {
   readonly listPrice: Won;
   readonly price: Won;
   readonly discountPercent: number;
+  /**
+   * 예약 할인이 **지금 열려 있고 끝이 정해져 있을 때만** 그 시각(ISO). 아니면 null.
+   *
+   * 시작 시각은 내려보내지 않는다 — 손님에게 "곧 할인합니다" 는 지금 살 이유를 깎는 말이고,
+   * 끝나지 않는 할인은 "기간 한정" 이 아니다. 창을 그대로 내려보내고 화면이 판정하게 두면
+   * **그 판정이 두 곳에 생긴다.**
+   */
+  readonly saleEndsAt: string | null;
   readonly rating: number | undefined;
   readonly reviewCount: number;
   readonly soldOut: boolean;
@@ -156,7 +164,8 @@ const productRow = cachedRead(
     },
     select: {
       id: true, slug: true, name: true, description: true, brandId: true, categoryId: true,
-      listPrice: true, salePrice: true, ratingSum: true, reviewCount: true,
+      listPrice: true, salePrice: true, saleStartsAt: true, saleEndsAt: true,
+      ratingSum: true, reviewCount: true,
       brand: { select: { name: true, slug: true } },
       category: { select: { name: true, slug: true } },
       images: {
@@ -203,6 +212,14 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
 
   const listPrice = won(p.listPrice);
   const price = won(sellingPriceOf(p, now));
+  /*
+   * **읽기가 캐시를 지난다**(`cachedRead`). 세일이 TTL 안에 끝나면 그 사이에는 끝난 세일의
+   * 배지가 남을 수 있다 — 가격도 같은 창에서 같은 값을 쓰므로 **화면 안에서는 어긋나지 않고**,
+   * 돈은 주문 생성이 서버에서 다시 견적해 굳힌다.
+   */
+  // 캐시를 지나온 값은 글자다(`test/stubs/next-cache` 가 그 직렬화를 흉내 낸다) — 양쪽을 같게 다룬다
+  const saleEndsAt =
+    saleIsOn(p, now) && p.saleEndsAt != null ? new Date(p.saleEndsAt).toISOString() : null;
 
   return {
     id: p.id, slug: p.slug, name: p.name, description: p.description,
@@ -211,6 +228,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
     listPrice,
     price,
     discountPercent: discountRateOf(listPrice, price),
+    saleEndsAt,
     rating: p.reviewCount > 0 ? p.ratingSum / p.reviewCount : undefined,
     reviewCount: p.reviewCount,
     soldOut: p.variants.length > 0 && p.variants.every((v) => v.stock <= 0),

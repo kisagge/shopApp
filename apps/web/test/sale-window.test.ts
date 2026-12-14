@@ -59,6 +59,30 @@ describe('파는 가격을 고르는 자리', () => {
     expect(callers, 'sellingPriceOf 를 쓰는 자리를 하나도 못 찾았다').toBeGreaterThan(8);
   });
 
+  /**
+   * **창을 안 읽으면 `saleIsOn` 이 "창 없음" 으로 본다.**
+   *
+   * 칸을 select 에 안 적으면 그 값은 `undefined` 로 오고, 코어는 창이 없는 상품으로 판정한다 —
+   * 즉 **예약 세일을 늘 적용한다**(시작 전에도, 끝난 뒤에도). 상세만 창을 읽고 있었더니 상세와
+   * 목록·장바구니가 서로 다른 값을 말했다. 아홉 자리가 그 모양이었다.
+   *
+   * 조용한 어긋남이라 그물로 못 박는다: **`salePrice` 를 읽는 자리는 창도 읽는다.**
+   */
+  it('파는 가격을 고르는 자리는 창도 읽는다', () => {
+    const readers = FILES.filter(
+      ({ code }) => code.includes('sellingPriceOf(') && code.includes('salePrice: true'),
+    );
+    expect(readers.length, 'select 를 든 자리를 하나도 못 찾았다').toBeGreaterThan(8);
+
+    const blind = readers.filter(({ code }) => !code.includes('saleStartsAt: true')).map((f) => f.path);
+
+    expect(
+      blind,
+      `할인가는 읽고 창은 안 읽는다:\n${blind.join('\n')}\n` +
+        '창을 안 읽으면 예약 세일이 시작 전에도 끝난 뒤에도 걸린다 — 보이는 값과 받는 값이 갈린다.',
+    ).toEqual([]);
+  });
+
   it('창을 무시하고 가격을 고르는 자리가 없다', () => {
     const offenders = FILES.filter(
       ({ path, code }) => !HOME.some((home) => path.endsWith(home)) && PICKS_PRICE.some((shape) => shape.test(code)),

@@ -33,6 +33,8 @@ const row = (over: Record<string, unknown> = {}) => ({
   brand: { name: '무어', slug: 'moor' }, brandId: 'b-1',
   category: { name: '코트', slug: 'outer-coat' }, categoryId: 'c-1',
   listPrice: 200_000, salePrice: null,
+  // 창도 읽는다 — 흉내가 이 칸을 빼면 `saleIsOn` 이 "창 없음" 으로 보고 지나간다
+  saleStartsAt: null, saleEndsAt: null,
   ratingSum: 0, reviewCount: 0,
   optionGroups: [], variants: [], images: [],
   ...over,
@@ -241,5 +243,79 @@ describe('카테고리 트리', () => {
 
     await expect(getTopCategories()).resolves.toEqual([{ slug: 'outer', name: '아웃터' }]);
     expect(db.category.findMany.mock.calls[0]![0].where).toMatchObject({ parentId: null });
+  });
+});
+
+/**
+ * **예약 할인(타임세일)의 "언제까지".**
+ *
+ * 창을 그대로 내려보내고 화면이 판정하게 두면 그 판정이 두 곳에 생긴다. 그래서 질의가
+ * **지금 열려 있고 끝이 정해져 있을 때만** 그 시각을 싣는다.
+ *
+ * 시작 시각은 내려보내지 않는다 — 손님에게 "곧 할인합니다" 는 지금 살 이유를 깎는 말이고,
+ * 끝나지 않는 할인은 "기간 한정" 이 아니다.
+ */
+describe('예약 할인의 끝 시각', () => {
+  const START = new Date(Date.now() - 60 * 60 * 1000);
+  const END = new Date(Date.now() + 3 * 60 * 60 * 1000);
+
+  it('열린 세일은 끝 시각을 싣고 값도 할인가다', async () => {
+    db.product.findFirst.mockResolvedValue(
+      row({ salePrice: 140_000, saleStartsAt: START, saleEndsAt: END }),
+    );
+
+    const detail = await getProductBySlug('wool-coat');
+
+    expect(detail?.saleEndsAt).toBe(END.toISOString());
+    expect(detail?.price).toBe(140_000);
+    expect(detail?.discountPercent).toBe(30);
+  });
+
+  it('아직 시작 안 한 세일은 아무 말도 하지 않는다 — 값도 정가다', async () => {
+    const later = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    db.product.findFirst.mockResolvedValue(
+      row({ salePrice: 140_000, saleStartsAt: later, saleEndsAt: new Date(later.getTime() + 3_600_000) }),
+    );
+
+    const detail = await getProductBySlug('wool-coat');
+
+    expect(detail?.saleEndsAt, '곧 할인한다고 미리 알리면 지금 살 이유가 깎인다').toBeNull();
+    expect(detail?.price).toBe(200_000);
+  });
+
+  it('끝난 세일은 아무 말도 하지 않는다 — 값도 정가다', async () => {
+    db.product.findFirst.mockResolvedValue(
+      row({
+        salePrice: 140_000,
+        saleStartsAt: new Date(Date.now() - 48 * 60 * 60 * 1000),
+        saleEndsAt: new Date(Date.now() - 60 * 1000),
+      }),
+    );
+
+    const detail = await getProductBySlug('wool-coat');
+
+    expect(detail?.saleEndsAt).toBeNull();
+    expect(detail?.price).toBe(200_000);
+  });
+
+  it('끝이 없는 할인은 "기간 한정" 이 아니다', async () => {
+    db.product.findFirst.mockResolvedValue(
+      row({ salePrice: 140_000, saleStartsAt: START, saleEndsAt: null }),
+    );
+
+    const detail = await getProductBySlug('wool-coat');
+
+    expect(detail?.saleEndsAt).toBeNull();
+    // 값은 할인가다 — 할인은 걸려 있고 끝이 없을 뿐이다
+    expect(detail?.price).toBe(140_000);
+  });
+
+  it('창이 없는 보통 할인도 아무 말도 하지 않는다', async () => {
+    db.product.findFirst.mockResolvedValue(row({ salePrice: 140_000 }));
+
+    const detail = await getProductBySlug('wool-coat');
+
+    expect(detail?.saleEndsAt).toBeNull();
+    expect(detail?.price).toBe(140_000);
   });
 });

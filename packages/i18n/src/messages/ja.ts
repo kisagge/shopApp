@@ -153,6 +153,7 @@ export const ja: Dictionary = {
   'product.gallery': '商品写真 {count}枚',
   'product.galleryShow': '{index}枚目の写真を表示',
   'product.allSoldOut': '全オプション売り切れ',
+  'product.saleUntil': '期間限定 · {when} まで',
   'product.rewardLabel': 'ポイント',
   'product.rewardValue': 'ご購入で{points}Pたまります ({percent}%)',
   'product.shippingLabel': '配送',

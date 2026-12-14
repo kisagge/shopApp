@@ -74,6 +74,8 @@ export async function quoteCartDetailed(
         product: {
           select: {
             id: true, slug: true, name: true, listPrice: true, salePrice: true,
+            // 창을 안 읽으면 `saleIsOn` 이 '창 없음' 으로 보고 예약 세일을 늘 적용한다
+            saleStartsAt: true, saleEndsAt: true,
             status: true, deletedAt: true,
             // 대상이 정해진 쿠폰의 판정에 쓴다
             brandId: true, categoryId: true,
