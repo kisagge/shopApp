@@ -39,6 +39,8 @@ export const NOTIFICATION_PARAMS = {
   POINTS_DEDUCTED: ['points'],
   ACCOUNT_RESTORED: [],
   COUPON_EXPIRING: ['count', 'date'],
+  /** 무엇이 언제까지인지 — 둘 다 없으면 알림함에서 그 줄을 눌러 보기 전에는 알 수 없다 */
+  WISHLIST_SALE_ENDING: ['productName', 'date'],
   POINTS_EXPIRING: ['points', 'date'],
   /** 금액까지 싣는다 — 기간만 알리면 얼마인지 보러 결국 화면을 열게 된다 */
   SETTLEMENT_CLOSED: ['period', 'amount'],

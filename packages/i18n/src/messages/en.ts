@@ -1411,6 +1411,7 @@ export const en: Dictionary = {
   'mail.restored.lead': 'Hi {name}, your account is no longer suspended. You can sign in again.',
   'mail.restored.login': 'Sign in',
   'notif.COUPON_EXPIRING': 'Coupons expiring soon: {count}. The first one ends on {date}.',
+  'notif.WISHLIST_SALE_ENDING': 'The sale on {productName} in your wishlist ends at {date}.',
   'notif.POINTS_EXPIRING': '{points} points expire soon. The first ones end on {date}.',
   'mail.couponExpiring.subject': { one: '[PLAIN] {count} coupon expires soon', other: '[PLAIN] {count} coupons expire soon' },
   'mail.couponExpiring.heading': 'Your coupons expire soon',

@@ -287,6 +287,36 @@ export function saleStateOf(input: SalePricing, now: Date): SaleState {
   return 'scheduled';
 }
 
+/**
+ * **세일 종료를 하루 전부터 알린다.**
+ *
+ * 쿠폰·적립금 소멸은 한 주 전에 알린다 — 쓰려면 장바구니를 채우고 결제까지 해야 하니 말미가
+ * 필요하다. 세일은 다르다: 이미 찜해 둔 상품이고 누르면 바로 담긴다. 일주일 전에 알리면 그날
+ * 잊고, 그 사이에 **끝난 세일을 알린 꼴**이 되기도 쉽다(세일은 며칠짜리가 흔하다).
+ */
+export const SALE_NOTICE_HOURS = 24;
+
+export function saleNoticeUntil(now: Date): Date {
+  return new Date(now.getTime() + SALE_NOTICE_HOURS * 60 * 60 * 1000);
+}
+
+/**
+ * 이 찜에 "세일이 곧 끝난다" 를 알릴 때인가.
+ *
+ * **같은 세일을 두 번 알리지 않는다.** 표시는 "어느 세일까지 알렸는가"(그 세일의 끝 시각)로
+ * 둔다 — 찜마다 한 번으로 두면 다음 세일 때 영영 못 알리고, 날짜로 두면 하루 두 번 도는 날
+ * 두 번 간다.
+ */
+export function shouldNoticeSaleEnd(
+  input: SalePricing & { readonly saleNoticedFor?: Date | string | null },
+  now: Date,
+): boolean {
+  if (!isLimitedTimeSale(input, now)) return false;
+  const endsAt = msOf(input.saleEndsAt!);
+  if (endsAt > saleNoticeUntil(now).getTime()) return false;
+  return input.saleNoticedFor == null || msOf(input.saleNoticedFor) !== endsAt;
+}
+
 export function sellingPriceOf(input: SalePricing, now: Date): number {
   return saleIsOn(input, now) ? input.salePrice! : input.listPrice;
 }

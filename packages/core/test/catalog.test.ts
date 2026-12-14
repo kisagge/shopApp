@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  MAX_SEARCH_WORDS, MIN_SEARCH_LENGTH, PRICE_BUCKET, PRICE_BUCKET_IDS, PRODUCT_SORT, emptyResultReason, isLimitedTimeSale, isPriceBucketId, isProductSort, normalizePriceRange, normalizeSearchTerm, resolvePriceRange, saleIsOn, saleStateOf, searchTextFor, searchWords, sellingPriceOf,
+  MAX_SEARCH_WORDS, MIN_SEARCH_LENGTH, PRICE_BUCKET, PRICE_BUCKET_IDS, PRODUCT_SORT, emptyResultReason, isLimitedTimeSale, isPriceBucketId, isProductSort, normalizePriceRange, normalizeSearchTerm, resolvePriceRange, saleIsOn, saleStateOf, searchTextFor, searchWords, sellingPriceOf, shouldNoticeSaleEnd,
 } from '../src/catalog';
 
 describe('검색어 정규화', () => {
@@ -292,6 +292,46 @@ describe('세일 창', () => {
   it('끝만 지난 창도 끝난 것이다 — 시작을 안 적어 두었어도', () => {
     const until = { listPrice: 100_000, salePrice: 70_000, saleStartsAt: null, saleEndsAt: END };
     expect(saleStateOf(until, END)).toBe('ended');
+  });
+
+  /**
+   * **찜한 상품의 세일이 곧 끝난다 — 알릴 때인가.**
+   *
+   * 배치의 질의가 끝 시각을 범위로 한 번 자르지만, 그 선별은 **거친 것**이다(시작 시각도
+   * 할인가도 안 본다). 판정은 여기가 하고, 질의가 느슨해지는 날에도 이 줄이 받는다.
+   */
+  describe('세일 종료 알림', () => {
+    const NOW = new Date('2026-12-24T12:00:00+09:00');
+    const soon = { ...sale, saleStartsAt: START, saleEndsAt: new Date('2026-12-25T00:00:00+09:00') };
+
+    it('하루 안에 끝나면 알린다', () => {
+      expect(shouldNoticeSaleEnd(soon, NOW)).toBe(true);
+    });
+
+    it('하루보다 멀면 아직 아니다 — 일주일 전에 알리면 그날 잊는다', () => {
+      const far = { ...sale, saleStartsAt: START, saleEndsAt: new Date('2026-12-27T00:00:00+09:00') };
+      expect(shouldNoticeSaleEnd(far, NOW)).toBe(false);
+    });
+
+    it('아직 시작 안 한 세일은 알리지 않는다 — 끝만 가까운 예약이다', () => {
+      const later = { ...soon, saleStartsAt: new Date('2026-12-24T23:00:00+09:00') };
+      expect(shouldNoticeSaleEnd(later, NOW)).toBe(false);
+    });
+
+    it('끝이 없는 할인에는 할 말이 없다', () => {
+      expect(shouldNoticeSaleEnd({ ...sale, saleEndsAt: null }, NOW)).toBe(false);
+    });
+
+    it('같은 세일은 두 번 알리지 않는다 — 표시는 그 세일의 끝 시각이다', () => {
+      expect(shouldNoticeSaleEnd({ ...soon, saleNoticedFor: soon.saleEndsAt }, NOW)).toBe(false);
+      // 글자로 와도 같다(캐시·JSON 을 지나면 그렇게 온다)
+      expect(shouldNoticeSaleEnd({ ...soon, saleNoticedFor: soon.saleEndsAt.toISOString() }, NOW)).toBe(false);
+    });
+
+    it('다음 세일은 다시 알린다 — 끝 시각이 다르면 다른 세일이다', () => {
+      const noticed = new Date('2026-11-01T00:00:00+09:00');
+      expect(shouldNoticeSaleEnd({ ...soon, saleNoticedFor: noticed }, NOW)).toBe(true);
+    });
   });
 
   it('창을 적지 않은 상품은 예전과 똑같다', () => {

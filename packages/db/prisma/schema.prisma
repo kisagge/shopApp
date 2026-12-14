@@ -1613,6 +1613,12 @@ model WishlistItem {
 
   createdAt DateTime @default(now())
 
+  /// **어느 세일까지 알렸는가** — 그 세일의 끝 시각을 적는다.
+  ///
+  /// 찜마다 "알렸음" 한 칸으로 두면 다음 세일 때 영영 못 알리고, 날짜로 두면 하루 두 번 도는
+  /// 날 두 번 간다. 끝 시각이 달라지면(= 다른 세일이면) 다시 알린다.
+  saleNoticedFor DateTime?
+
   @@unique([userId, productId])
   @@index([userId, createdAt])
   @@map("wishlist_items")
@@ -2029,6 +2035,8 @@ enum NotificationKind {
   /// 쿠폰·적립금이 한 주 안에 사라진다
   COUPON_EXPIRING
   POINTS_EXPIRING
+  /// 찜한 상품의 기간 한정 할인이 곧 끝난다
+  WISHLIST_SALE_ENDING
   /// 지난달 정산이 확정됐다 / 지급이 나갔다 — 둘 다 운영 알림함에만 뜬다
   SETTLEMENT_CLOSED
   SETTLEMENT_PAID

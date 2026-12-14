@@ -1452,6 +1452,7 @@ export const ko = {
   'mail.restored.lead': '{name}님, 계정 이용 정지가 풀렸습니다. 다시 로그인해 이용하실 수 있습니다.',
   'mail.restored.login': '로그인하기',
   'notif.COUPON_EXPIRING': '쿠폰 {count}장의 사용 기한이 곧 끝납니다. 가장 빠른 날은 {date}입니다.',
+  'notif.WISHLIST_SALE_ENDING': '찜한 {productName}의 할인이 {date}에 끝납니다.',
   'notif.POINTS_EXPIRING': '적립금 {points}P가 곧 사라집니다. 가장 빠른 날은 {date}입니다.',
   'mail.couponExpiring.subject': '[PLAIN] 쿠폰 {count}장의 사용 기한이 곧 끝납니다',
   'mail.couponExpiring.heading': '곧 사라지는 쿠폰이 있습니다',

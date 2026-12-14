@@ -38,6 +38,7 @@ const KIND_LABEL: Record<NotificationKind, string> = {
   POINTS_DEDUCTED: '적립금 차감',
   ACCOUNT_RESTORED: '이용 정지 해제',
   COUPON_EXPIRING: '쿠폰 기한 임박',
+  WISHLIST_SALE_ENDING: '찜한 상품 세일 종료 임박',
   POINTS_EXPIRING: '적립금 소멸 임박',
   SETTLEMENT_CLOSED: '정산 확정',
   SETTLEMENT_PAID: '정산 지급',

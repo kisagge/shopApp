@@ -9,6 +9,8 @@ const db = vi.hoisted(() => ({
   pointTransaction: { findMany: vi.fn<(...a: any[]) => any>(), updateMany: vi.fn<(...a: any[]) => any>() },
   user: { findUnique: vi.fn<(...a: any[]) => any>() },
   mailTemplate: { findUnique: vi.fn<(...a: any[]) => any>() },
+  // 같은 배치가 찜한 상품의 세일 종료도 알린다
+  wishlistItem: { findMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])), updateMany: vi.fn<(...a: any[]) => any>() },
 }));
 vi.mock('@shop/db', () => ({ prisma: db }));
 const send = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
@@ -199,5 +201,103 @@ describe('마케팅 수신 거부', () => {
     expect(recordNotification).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'POINTS_EXPIRING' }),
     );
+  });
+});
+
+/**
+ * **찜한 상품의 세일이 곧 끝난다.**
+ *
+ * 찜은 "나중에 살 것" 이라는 표시인데, 그 나중이 세일이 끝난 뒤면 손님은 더 비싸게 산다.
+ * 예약 할인이 생기면서 비로소 "곧 끝난다" 를 말할 수 있게 됐다 — 끝이 없는 할인에는 할 말이 없다.
+ */
+describe('찜한 상품의 세일 종료', () => {
+  const NOW = new Date('2026-12-24T12:00:00+09:00');
+  const SOON = new Date('2026-12-25T00:00:00+09:00');
+
+  const wish = (over: Record<string, unknown> = {}) => ({
+    id: 'w-1', userId: 'u-1', saleNoticedFor: null,
+    product: {
+      name: '와이드 팬츠', slug: 'wide-pants',
+      listPrice: 89_000, salePrice: 71_000,
+      saleStartsAt: new Date('2026-12-20T00:00:00+09:00'), saleEndsAt: SOON,
+    },
+    ...over,
+  });
+
+  it('하루 안에 끝나는 세일만 모은다 — 쿠폰과 달리 일주일 전은 이르다', async () => {
+    await sendExpiryNotices(NOW);
+
+    const where = db.wishlistItem.findMany.mock.calls[0]?.[0].where;
+    expect(where.product.saleEndsAt).toEqual({
+      gt: NOW,
+      lte: new Date(NOW.getTime() + 24 * 60 * 60 * 1000),
+    });
+    // 숨긴 상품은 알리지 않는다 — 눌러도 갈 곳이 없다
+    expect(where.product.status, '매대 조건이 빠졌다').toBeDefined();
+  });
+
+  it('알림함에 무엇이 언제까지인지 적는다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([wish()]);
+    db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await sendExpiryNotices(NOW);
+
+    expect(result.saleEnding).toBe(1);
+    expect(recordNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u-1',
+        kind: 'WISHLIST_SALE_ENDING',
+        params: { productName: '와이드 팬츠', date: '2026-12-25 00:00' },
+        linkPath: '/product/wide-pants',
+      }),
+    );
+  });
+
+  it('같은 세일은 두 번 알리지 않는다 — 표시는 그 세일의 끝 시각이다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([wish({ saleNoticedFor: SOON })]);
+
+    const result = await sendExpiryNotices(NOW);
+
+    expect(result.saleEnding).toBe(0);
+    expect(db.wishlistItem.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('다음 세일은 다시 알린다 — 끝 시각이 다르면 다른 세일이다', async () => {
+    const older = new Date('2026-11-01T00:00:00+09:00');
+    db.wishlistItem.findMany.mockResolvedValue([wish({ saleNoticedFor: older })]);
+    db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+
+    expect((await sendExpiryNotices(NOW)).saleEnding).toBe(1);
+    expect(db.wishlistItem.updateMany.mock.calls[0]?.[0].data).toEqual({ saleNoticedFor: SOON });
+  });
+
+  it('아직 시작 안 한 세일은 알리지 않는다 — 끝만 가까운 예약이다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([
+      wish({ product: { ...wish().product, saleStartsAt: new Date('2026-12-24T23:00:00+09:00') } }),
+    ]);
+
+    expect((await sendExpiryNotices(NOW)).saleEnding).toBe(0);
+  });
+
+  it('표시를 먼저 하고 보낸다 — 다른 실행이 먼저 표시했으면 보내지 않는다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([wish()]);
+    db.wishlistItem.updateMany.mockResolvedValue({ count: 0 });
+
+    const result = await sendExpiryNotices(NOW);
+
+    expect(result.saleEnding).toBe(0);
+    expect(recordNotification).not.toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'WISHLIST_SALE_ENDING' }),
+    );
+  });
+
+  it('메일은 보내지 않는다 — 누르면 바로 담는 자리다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([wish()]);
+    db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+    send.mockClear();
+
+    await sendExpiryNotices(NOW);
+
+    expect(send).not.toHaveBeenCalled();
   });
 });

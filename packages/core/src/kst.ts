@@ -20,3 +20,12 @@ export const kstDayStart = (dayIndex: number): Date => new Date(dayIndex * DAY_M
 /** 말과 상관없이 읽히는 `YYYY-MM-DD`(KST) */
 export const kstDate = (at: Date): string =>
   new Date(at.getTime() + KST_OFFSET_MS).toISOString().slice(0, 10);
+
+/**
+ * 말과 상관없이 읽히는 `YYYY-MM-DD HH:mm`(KST).
+ *
+ * 날짜만으로는 모자란 자리가 있다 — 세일 종료는 **그날 몇 시**가 요점이다("25일 까지" 는 25일
+ * 자정인지 자정 직전인지 말해 주지 않는다).
+ */
+export const kstDateTime = (at: Date): string =>
+  new Date(at.getTime() + KST_OFFSET_MS).toISOString().slice(0, 16).replace('T', ' ');

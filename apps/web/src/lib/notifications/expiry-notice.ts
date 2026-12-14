@@ -1,9 +1,11 @@
 import 'server-only';
 import { prisma } from '@shop/db';
 import {
-  expiryNoticeUntil, kstDate, mailButton, mailLead, mailList, mailShell, mayMail, pointsExpiringSoon,
+  expiryNoticeUntil, kstDate, kstDateTime, mailButton, mailLead, mailList, mailShell, mayMail, pointsExpiringSoon,
+  saleNoticeUntil, shouldNoticeSaleEnd,
   type MailMessage,
 } from '@shop/core';
+import { onDisplay } from '~/lib/queries/catalog/shelf';
 import { formatNumber, type Locale } from '@shop/i18n';
 import { createTranslator } from '@shop/i18n/all';
 import { localeOf } from '~/lib/mail/recipient';
@@ -72,6 +74,8 @@ export interface ExpiryNoticeResult {
   readonly coupons: number;
   readonly pointUsers: number;
   readonly points: number;
+  /** 찜한 상품의 세일이 곧 끝난다고 알린 찜의 수 */
+  readonly saleEnding: number;
 }
 
 /**
@@ -86,7 +90,70 @@ export interface ExpiryNoticeResult {
 export async function sendExpiryNotices(now: Date = new Date()): Promise<ExpiryNoticeResult> {
   const until = expiryNoticeUntil(now);
   const [coupons, points] = [await noticeCoupons(now, until), await noticePoints(now, until)];
-  return { couponUsers: coupons.users, coupons: coupons.items, pointUsers: points.users, points: points.amount };
+  const saleEnding = await noticeEndingSales(now);
+  return {
+    couponUsers: coupons.users, coupons: coupons.items,
+    pointUsers: points.users, points: points.amount,
+    saleEnding,
+  };
+}
+
+/**
+ * 찜한 상품의 **기간 한정 할인이 곧 끝난다**고 알린다.
+ *
+ * 찜은 "나중에 살 것" 이라는 표시인데, 그 나중이 세일이 끝난 뒤면 손님은 더 비싸게 산다.
+ *
+ * **거친 선별만 DB 가 한다.** 끝 시각이 창 안에 드는 찜을 모아 오고, "지금 열려 있는 세일인가"
+ * 는 코어가 판정한다(`shouldNoticeSaleEnd`) — 창 판정을 쿼리로 옮겨 적으면 규칙이 둘이 된다.
+ *
+ * **표시를 먼저 하고 보낸다.** 위의 둘과 같은 판단이다 — 못 받는 쪽이 매일 받는 쪽보다 낫다.
+ * 표시는 그 세일의 **끝 시각**이라, 다음 세일이 걸리면 다시 알린다.
+ */
+async function noticeEndingSales(now: Date): Promise<number> {
+  const until = saleNoticeUntil(now);
+  const candidates = await prisma.wishlistItem.findMany({
+    where: {
+      user: { deletedAt: null },
+      product: { saleEndsAt: { gt: now, lte: until }, salePrice: { not: null }, ...onDisplay() },
+    },
+    take: BATCH,
+    select: {
+      id: true, userId: true, saleNoticedFor: true,
+      product: {
+        select: {
+          name: true, slug: true, listPrice: true, salePrice: true,
+          saleStartsAt: true, saleEndsAt: true,
+        },
+      },
+    },
+  });
+
+  let notified = 0;
+  for (const item of candidates) {
+    if (!shouldNoticeSaleEnd({ ...item.product, saleNoticedFor: item.saleNoticedFor }, now)) continue;
+
+    const endsAt = item.product.saleEndsAt!;
+    const { count } = await prisma.wishlistItem.updateMany({
+      where: { id: item.id, saleNoticedFor: item.saleNoticedFor },
+      data: { saleNoticedFor: endsAt },
+    });
+    if (count === 0) continue; // 다른 실행이 먼저 알렸다
+
+    await deliverNotice({
+      tag: 'sale:ending',
+      ref: item.id,
+      // 메일은 보내지 않는다 — 누르면 바로 담는 자리이고, 알림함이 그 자리로 데려간다
+      mail: null,
+      notification: {
+        userId: item.userId,
+        kind: 'WISHLIST_SALE_ENDING',
+        params: { productName: item.product.name, date: kstDateTime(endsAt) },
+        linkPath: `/product/${item.product.slug}`,
+      },
+    });
+    notified += 1;
+  }
+  return notified;
 }
 
 async function noticeCoupons(now: Date, until: Date): Promise<{ users: number; items: number }> {
