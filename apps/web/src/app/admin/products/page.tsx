@@ -29,18 +29,43 @@ const SALE_STATE_LABEL: Record<Exclude<SaleState, 'none'>, string> = {
   ended: '할인 기간 지남',
 };
 
-const TABS = ['all', 'PENDING_REVIEW', 'OUT', 'LOW', 'sale', 'archived'] as const;
-const TAB_LABEL: Record<(typeof TABS)[number], string> = {
+/**
+ * 탭과 **그 탭의 주소**를 한 표에 적는다.
+ *
+ * 세 자리에 따로 적혀 있었다 — 탭 링크, 지금 어느 탭인지 판정, 쪽 넘기기의 질의. 탭을 하나
+ * 더할 때 그중 하나를 빠뜨리면 **쪽을 넘기는 순간 필터가 풀린다.** 한 군데만 고치면 되게 모은다.
+ *
+ * 주소에는 소문자로 싣는다 — 대시보드 링크가 이 값을 쓴다.
+ */
+const TABS = ['all', 'PENDING_REVIEW', 'OUT', 'LOW', 'sale', 'limit', 'archived'] as const;
+type Tab = (typeof TABS)[number];
+
+const TAB_LABEL: Record<Tab, string> = {
   all: '전체',
   PENDING_REVIEW: '검수 대기',
   OUT: '품절',
   LOW: '재고 임박',
   // 예약한 할인을 한 자리에 모은다 — **끝난 것까지** 함께 나오는 것이 요점이다
   sale: '할인 예약',
+  // 한도는 스스로 끝나지 않는다 — 한정 판매가 끝난 뒤에도 걸린 채로 남는다
+  limit: '수량 한도',
   archived: '보관함',
 };
-/** 주소에는 소문자로 싣는다 — 대시보드 링크가 이 값을 쓴다 */
+
+/** 대시보드 링크가 이 값을 쓴다 — 한 군데에만 적는다 */
 const STOCK_PARAM: Record<StockAttention, string> = { OUT: 'out', LOW: 'low' };
+
+const TAB_QUERY: Record<Tab, Record<string, string>> = {
+  all: {},
+  PENDING_REVIEW: { status: 'PENDING_REVIEW' },
+  OUT: { stock: STOCK_PARAM.OUT },
+  LOW: { stock: STOCK_PARAM.LOW },
+  sale: { sale: 'on' },
+  limit: { limit: 'on' },
+  archived: { view: 'archived' },
+};
+
+
 
 // 라벨은 core 하나만 본다. 여기 따로 적어 두었더니 상태를 더할 때 이쪽이 남았다.
 const STATUS_TONE: Record<string, 'success' | 'danger' | 'info' | 'neutral'> = {
@@ -53,12 +78,13 @@ export default async function AdminProductsPage({
 }: {
   searchParams: Promise<{
     page?: string; status?: string; view?: string; stock?: string; sale?: string;
-    archived?: string; restored?: string;
+    limit?: string; archived?: string; restored?: string;
   }>;
 }) {
   const actor = await requireAdmin('product:read');
   const {
-    page: pageParam, status, view, stock, sale, archived: justArchived, restored: justRestored,
+    page: pageParam, status, view, stock, sale, limit,
+    archived: justArchived, restored: justRestored,
   } = await searchParams;
   const asked = Math.max(Number.parseInt(pageParam ?? '1', 10) || 1, 1);
 
@@ -68,11 +94,20 @@ export default async function AdminProductsPage({
     ? undefined
     : stock === 'out' ? 'OUT' : stock === 'low' ? 'LOW' : undefined;
   const saleFilter = !archivedView && !stockFilter && sale === 'on';
+  const limitFilter = !archivedView && !stockFilter && !saleFilter && limit === 'on';
   const filter: ProductStatus | undefined =
-    !archivedView && !stockFilter && !saleFilter && status === 'PENDING_REVIEW' ? status : undefined;
+    !archivedView && !stockFilter && !saleFilter && !limitFilter && status === 'PENDING_REVIEW'
+      ? status
+      : undefined;
+
+  /** 지금 어느 탭인가 — 한 번만 정하고 링크와 쪽 넘기기가 같은 답을 쓴다 */
+  const currentTab: Tab = archivedView
+    ? 'archived'
+    : stockFilter ?? (saleFilter ? 'sale' : limitFilter ? 'limit' : (filter ?? 'all'));
 
   const result = await getAdminProducts(actor, {
-    page: asked, status: filter, archived: archivedView, stock: stockFilter, sale: saleFilter,
+    page: asked, status: filter, archived: archivedView, stock: stockFilter,
+    sale: saleFilter, limit: limitFilter,
   });
   const products = result.rows;
   const now = new Date();
@@ -82,13 +117,7 @@ export default async function AdminProductsPage({
   // 필터를 유지한 채 쪽을 넘긴다. 하나라도 빠뜨리면 넘기는 순간 조건이 풀린다
   const hrefOf = (n: number) => ({
     pathname: '/admin/products' as const,
-    query: {
-      ...(filter ? { status: filter } : {}),
-      ...(archivedView ? { view: 'archived' } : {}),
-      ...(stockFilter ? { stock: STOCK_PARAM[stockFilter] } : {}),
-      ...(saleFilter ? { sale: 'on' } : {}),
-      ...(n > 1 ? { page: String(n) } : {}),
-    },
+    query: { ...TAB_QUERY[currentTab], ...(n > 1 ? { page: String(n) } : {}) },
   });
 
   return (
@@ -118,30 +147,11 @@ export default async function AdminProductsPage({
         {/* 탭이 다섯이라 좁은 화면에서는 줄 안에서 옆으로 민다 — 화면 전체가 밀리면 안 된다 */}
         <nav aria-label="상품 상태" className="flex gap-1 overflow-x-auto border-b border-[var(--border)]">
           {TABS.map((tab) => {
-            const current = tab === 'archived'
-              ? archivedView
-              : tab === 'all'
-                ? !archivedView && !filter && !stockFilter && !saleFilter
-                : tab === 'sale'
-                  ? saleFilter
-                  : tab === 'OUT' || tab === 'LOW'
-                    ? stockFilter === tab
-                    : filter === tab;
+            const current = tab === currentTab;
             return (
               <Link
                 key={tab}
-                href={{
-                  pathname: '/admin/products',
-                  query: tab === 'archived'
-                    ? { view: 'archived' }
-                    : tab === 'all'
-                      ? {}
-                      : tab === 'sale'
-                        ? { sale: 'on' }
-                        : tab === 'OUT' || tab === 'LOW'
-                          ? { stock: STOCK_PARAM[tab] }
-                          : { status: tab },
-                }}
+                href={{ pathname: '/admin/products', query: TAB_QUERY[tab] }}
                 aria-current={current ? 'page' : undefined}
                 className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-[13px] no-underline ${
                   current
@@ -295,6 +305,21 @@ export default async function AdminProductsPage({
                               }`}
                             >
                               {SALE_STATE_LABEL[p.saleState]}
+                            </span>
+                          )}
+                          {/*
+                            **한도는 스스로 끝나지 않는다.** 세일은 창이 닫히면 값이 제자리로
+                            돌아오지만, 한정 판매가 끝난 뒤에도 "1인 1개" 는 걸린 채로 남는다 —
+                            줄에 안 적히면 팔리지 않는 이유를 아무도 못 찾는다.
+                          */}
+                          {(p.maxPerUser !== null || p.maxPerOrder !== null) && (
+                            <span className="mt-0.5 block text-[11px] text-[var(--fg-muted)]">
+                              {[
+                                p.maxPerUser !== null ? `1인 ${p.maxPerUser}개 한정` : null,
+                                p.maxPerOrder !== null ? `1회 ${p.maxPerOrder}개` : null,
+                              ]
+                                .filter((part) => part !== null)
+                                .join(' · ')}
                             </span>
                           )}
                         </td>

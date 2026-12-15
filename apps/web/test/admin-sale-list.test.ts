@@ -7,7 +7,7 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock('@shop/db', () => ({ prisma: db, Prisma: {} }));
 
-const { getAdminProducts, saleWindowWhere } = await import('~/lib/queries/admin/products');
+const { getAdminProducts, purchaseLimitWhere, saleWindowWhere } = await import('~/lib/queries/admin/products');
 
 /**
  * 운영 목록이 **예약 할인을 말해 주는가.**
@@ -76,5 +76,43 @@ describe('예약 할인 목록', () => {
     const select = db.product.findMany.mock.calls[0]?.[0].select;
     expect(select.saleStartsAt).toBe(true);
     expect(select.saleEndsAt).toBe(true);
+  });
+});
+
+/**
+ * **한도는 스스로 끝나지 않는다.**
+ *
+ * 세일은 끝나면 값이 제자리로 돌아오지만 한도는 걸어 둔 채로 남는다 — 한정 판매가 끝난 뒤에도
+ * "1인 1개" 가 그대로면 팔리지 않는 이유가 아무 데도 안 적힌다. 그래서 한 자리에 모아 본다.
+ */
+describe('구매 수량 한도 목록', () => {
+  it('거르개는 한도가 적힌 상품만 모은다 — 상태는 묻지 않는다', async () => {
+    await getAdminProducts(admin, { limit: true });
+
+    const where = db.product.findMany.mock.calls[0]?.[0].where;
+    expect(where.OR).toEqual([{ maxPerOrder: { not: null } }, { maxPerUser: { not: null } }]);
+    expect(where.deletedAt, '보관한 상품이 섞인다').toBeNull();
+  });
+
+  it('둘 중 하나만 걸린 상품도 모은다 — OR 를 AND 로 적으면 절반이 사라진다', () => {
+    expect(purchaseLimitWhere()).toEqual({
+      OR: [{ maxPerOrder: { not: null } }, { maxPerUser: { not: null } }],
+    });
+  });
+
+  it('한도 칸을 읽어 온다 — 흉내는 select 를 무시하니 직접 못 박는다', async () => {
+    await getAdminProducts(admin, { limit: true });
+
+    const select = db.product.findMany.mock.calls[0]?.[0].select;
+    expect(select.maxPerOrder).toBe(true);
+    expect(select.maxPerUser).toBe(true);
+  });
+
+  it('줄에 한도를 싣는다', async () => {
+    db.product.findMany.mockResolvedValue([row({ maxPerOrder: 2, maxPerUser: 3 })]);
+
+    const { rows } = await getAdminProducts(admin, { limit: true });
+
+    expect(rows[0]).toMatchObject({ maxPerOrder: 2, maxPerUser: 3 });
   });
 });

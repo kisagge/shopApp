@@ -437,3 +437,28 @@ for (const { row, tab, param } of [
     expect(badge === '' ? 0 : Number(badge)).toBe(total);
   });
 }
+
+/**
+ * **수량 한도 탭 — 걸어 두고 잊는 것이 위험이다.**
+ *
+ * 세일은 창이 닫히면 값이 제자리로 돌아오지만 한도는 걸린 채로 남는다. 시드의 머플러가
+ * 1회 2개·1인 3개다. 여기서 보는 것은 **탭이 제 몫만 거르는가**와 **줄이 한도를 말하는가** 다.
+ */
+test('수량 한도 탭은 한도가 걸린 상품만 보여 준다', async ({ page }) => {
+  await page.goto('/admin/products');
+  await ready(page);
+
+  const tabs = page.getByRole('navigation', { name: '상품 상태' });
+  await tabs.getByRole('link', { name: '수량 한도' }).click();
+
+  await expect(page).toHaveURL(/\/admin\/products\?limit=on$/);
+  await expect(tabs.getByRole('link', { name: '수량 한도' })).toHaveAttribute('aria-current', 'page');
+
+  const rows = page.getByRole('row').filter({ hasText: /개 한정/ });
+  await expect(rows.first(), '한도가 걸린 상품이 한 줄도 안 보인다').toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: '케이블 니트 머플러' }))
+    .toContainText('1인 3개 한정');
+
+  // 한도가 없는 상품은 이 탭에 없다 — 거르개가 느슨하면 전체 목록이 그대로 나온다
+  await expect(page.getByRole('row').filter({ hasText: '오버사이즈 울 블렌드 코트' })).toHaveCount(0);
+});

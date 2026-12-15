@@ -34,6 +34,14 @@ export interface AdminProductRow {
    * 그것을 말해 주지 않으면 아무도 안 지운다.
    */
   readonly saleState: SaleState;
+  /**
+   * 구매 수량 한도 — 한 주문에, 한 계정이 통틀어. null 이면 한도가 없다.
+   *
+   * **세일은 스스로 끝나지만 한도는 남는다.** 한정 판매가 끝난 뒤에도 "1인 1개" 가 그대로면
+   * 팔리지 않는 이유가 아무 데도 안 적힌다 — 줄이 말해 주지 않으면 아무도 안 지운다.
+   */
+  readonly maxPerOrder: number | null;
+  readonly maxPerUser: number | null;
   readonly status: string;
   readonly totalStock: number;
   /**
@@ -91,6 +99,16 @@ export function saleWindowWhere() {
   return { OR: [{ saleStartsAt: { not: null } }, { saleEndsAt: { not: null } }] };
 }
 
+/**
+ * 구매 수량 한도가 **적힌** 상품 — 상태는 묻지 않는다.
+ *
+ * 세일은 끝나면 값이 제자리로 돌아오지만 **한도는 걸어 둔 채로 남는다.** 한정 판매가 끝난 뒤에도
+ * "1인 1개" 가 그대로면 팔리지 않는 이유를 아무도 모른다 — 그래서 한 자리에 모아 본다.
+ */
+export function purchaseLimitWhere() {
+  return { OR: [{ maxPerOrder: { not: null } }, { maxPerUser: { not: null } }] };
+}
+
 export function stockAttentionWhere(level: StockAttention, merchantId: string | null) {
   return {
     deletedAt: null,
@@ -117,6 +135,13 @@ export async function getAdminProducts(
      * 함께 나오는 것이 요점이다.
      */
     sale?: boolean;
+    /**
+     * 구매 수량 한도가 **적힌** 상품만(상태는 묻지 않는다).
+     *
+     * 세일과 달리 한도는 **스스로 끝나지 않는다** — 걸어 둔 것을 잊으면 팔리지 않는 이유가
+     * 아무 데도 안 적힌다.
+     */
+    limit?: boolean;
   } = {},
 ): Promise<Paged<AdminProductRow> & {
   readonly awaitingReview: number;
@@ -137,7 +162,9 @@ export async function getAdminProducts(
       ? stockAttentionWhere(query.stock, scope)
       : query.sale
         ? { ...scoped, ...saleWindowWhere() }
-        : { ...scoped, ...(query.status ? { status: query.status } : {}) };
+        : query.limit
+          ? { ...scoped, ...purchaseLimitWhere() }
+          : { ...scoped, ...(query.status ? { status: query.status } : {}) };
 
   // 한 쪽을 읽는 동안의 '지금' 을 한 번 정한다 — 줄마다 다른 시각으로 판정하면 경계에서 갈린다
   const listedAt = new Date();
@@ -160,6 +187,7 @@ export async function getAdminProducts(
     select: {
       id: true, slug: true, name: true, listPrice: true, salePrice: true,
       saleStartsAt: true, saleEndsAt: true,
+      maxPerOrder: true, maxPerUser: true,
       status: true, createdAt: true, reviewRequestedAt: true, publishRejection: true,
       deletedAt: true, archivedBy: true,
       brand: { select: { name: true } },
@@ -196,6 +224,8 @@ export async function getAdminProducts(
       listPrice: won(p.listPrice),
       salePrice: p.salePrice === null ? null : won(p.salePrice),
       saleState: saleStateOf(p, listedAt),
+      maxPerOrder: p.maxPerOrder,
+      maxPerUser: p.maxPerUser,
       status: p.status,
       totalStock: p.variants.reduce((s, v) => s + v.stock, 0),
       /*
