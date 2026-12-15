@@ -159,6 +159,8 @@ export const en: Dictionary = {
   'product.galleryShow': 'Show photo {index}',
   'product.allSoldOut': 'All options sold out',
   'product.saleUntil': 'Limited time · until {when}',
+  'product.limitPerUser': 'Limit {count} per customer',
+  'product.limitPerOrder': 'Up to {count} per order',
   'product.rewardLabel': 'Points',
   'product.rewardValue': 'Earns {points} points ({percent}%)',
   'product.shippingLabel': 'Shipping',

@@ -133,6 +133,15 @@ export interface ProductDetail {
   readonly price: Won;
   readonly discountPercent: number;
   /**
+   * 구매 수량 한도 — 한 주문에, 그리고 한 계정이 통틀어. null 이면 한도가 없다.
+   *
+   * **사람마다 다른 값은 여기 싣지 않는다.** "남은 몫 1개" 를 넣으려면 이 읽기가 계정을 알아야
+   * 하는데 그러면 캐시가 남의 값을 보여 준다(`cachedRead`). 상세는 한도 자체를 말하고, 내 몫
+   * 이야기는 장바구니가 한다 — 거기서는 이미 산 수량을 세고 있다.
+   */
+  readonly maxPerOrder: number | null;
+  readonly maxPerUser: number | null;
+  /**
    * 예약 할인이 **지금 열려 있고 끝이 정해져 있을 때만** 그 시각(ISO). 아니면 null.
    *
    * 시작 시각은 내려보내지 않는다 — 손님에게 "곧 할인합니다" 는 지금 살 이유를 깎는 말이고,
@@ -165,6 +174,8 @@ const productRow = cachedRead(
     select: {
       id: true, slug: true, name: true, description: true, brandId: true, categoryId: true,
       listPrice: true, salePrice: true, saleStartsAt: true, saleEndsAt: true,
+      // 담기 전에 알려 준다 — 사람마다 다른 '남은 몫' 은 싣지 않는다(이 읽기는 캐시를 지난다)
+      maxPerOrder: true, maxPerUser: true,
       ratingSum: true, reviewCount: true,
       brand: { select: { name: true, slug: true } },
       category: { select: { name: true, slug: true } },
@@ -229,6 +240,8 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
     price,
     discountPercent: discountRateOf(listPrice, price),
     saleEndsAt,
+    maxPerOrder: p.maxPerOrder,
+    maxPerUser: p.maxPerUser,
     rating: p.reviewCount > 0 ? p.ratingSum / p.reviewCount : undefined,
     reviewCount: p.reviewCount,
     soldOut: p.variants.length > 0 && p.variants.every((v) => v.stock <= 0),

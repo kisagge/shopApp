@@ -250,6 +250,28 @@ export default async function ProductPage({ params, searchParams }: Params) {
                 {t('product.saleUntil', { when: formatDateTime(locale, product.saleEndsAt) })}
               </p>
             )}
+            {/*
+              **한도는 담기 전에 알려 준다.** 장바구니에서야 "수량을 줄였습니다" 를 보면, 손님은
+              이미 고르고 누른 뒤다. 둘 다 적혀 있으면 둘 다 말한다 — "1인 4개 한정" 과 "1회 2개
+              까지" 는 다른 제약이고, 하나만 보여 주면 나머지에서 또 걸린다.
+
+              **사람마다 다른 값(남은 몫)은 여기 없다.** 이 화면은 캐시를 지나므로 그 수를 실으면
+              남의 몫을 보여 주게 된다 — 내 몫 이야기는 장바구니가 한다.
+            */}
+            {(product.maxPerUser !== null || product.maxPerOrder !== null) && (
+              <p className="text-[13px] text-[var(--fg-secondary)]">
+                {[
+                  product.maxPerUser !== null
+                    ? t('product.limitPerUser', { count: product.maxPerUser })
+                    : null,
+                  product.maxPerOrder !== null
+                    ? t('product.limitPerOrder', { count: product.maxPerOrder })
+                    : null,
+                ]
+                  .filter((line) => line !== null)
+                  .join(' · ')}
+              </p>
+            )}
           </div>
 
           <dl className="flex flex-col gap-3">

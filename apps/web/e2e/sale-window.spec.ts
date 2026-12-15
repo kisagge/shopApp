@@ -60,3 +60,26 @@ test('목록 카드에도 기간 한정이 붙는다 — 둘러보다 발견한�
   await expect(card).toBeVisible();
   await expect(card.getByText('기간 한정'), '목록에서는 기간 한정인 줄 모른다').toBeVisible();
 });
+
+/**
+ * **한정 수량은 담기 전에 보인다.**
+ *
+ * 장바구니에서야 "수량을 줄였습니다" 를 보면 손님은 이미 고르고 누른 뒤다. 시드의 한정 상품
+ * (머플러)은 1회 2개·1인 3개다.
+ */
+test('한정 수량 상품은 상세에서 한도를 말한다', async ({ page }) => {
+  await page.goto('/product/cable-knit-muffler');
+  await ready(page);
+
+  await expect(page.getByText(/1인 3개 한정/), '담기 전에는 한도를 알 수 없다').toBeVisible();
+  await expect(page.getByText(/1회 2개까지/)).toBeVisible();
+});
+
+test('한도가 없는 상품은 아무 말도 하지 않는다', async ({ page }) => {
+  await page.goto('/product/oversized-wool-coat');
+  await ready(page);
+
+  // 화면 전체의 "한정" 을 세면 안 된다 — 기간 한정 세일도 그 말을 쓴다. 한도 문구만 센다
+  await expect(page.getByText(/1인 \d+개 한정/)).toHaveCount(0);
+  await expect(page.getByText(/1회 \d+개까지/)).toHaveCount(0);
+});

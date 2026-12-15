@@ -132,6 +132,15 @@ interface SeedProduct {
   /** 실제 판매가. null 이면 정가 판매 */
   salePrice: number | null;
   /**
+   * 구매 수량 한도 — 한 주문에, 그리고 한 계정이 통틀어. 적지 않으면 한도가 없다.
+   *
+   * **시연 자료에 하나는 둔다.** 한도가 걸린 상품이 없으면 장바구니·주문서·상세의 그 자리를
+   * 아무 길도 지나지 않는다.
+   */
+  maxPerOrder?: number;
+  maxPerUser?: number;
+
+  /**
    * 예약 할인(타임세일)의 창. 적지 않으면 "지금부터 끝없이"(예전처럼 바로 걸린 할인).
    *
    * **시연 자료에 하나는 둔다.** 창이 걸린 상품이 없으면 파생 칸 자가 점검이 그 길을 한 번도
@@ -244,6 +253,8 @@ const PRODUCTS: SeedProduct[] = [
     description: '울 혼방 케이블 니트. 한 바퀴 감아도 부하지 않은 두께입니다.',
     brandSlug: 'moor', categorySlug: 'accessory',
     listPrice: 68_000, salePrice: null,
+    // 한정 수량 — 상세·장바구니·주문서가 그 말을 하는지 밟는 자리다
+    maxPerOrder: 2, maxPerUser: 3,
     colors: [{ value: '오트밀', hex: '#E6DFD3' }, { value: '차콜', hex: '#45423E' }],
     sizes: ['FREE'],
     stock: { FREE: 120 },
@@ -850,6 +861,7 @@ async function main(): Promise<void> {
         searchText: searchTextFor({ name: p.name, brandName: brand.name }),
         salePrice: p.salePrice, sellingPrice: sellingPriceOf(p, seededAt),
         saleStartsAt: p.saleStartsAt ?? null, saleEndsAt: p.saleEndsAt ?? null,
+        maxPerOrder: p.maxPerOrder ?? null, maxPerUser: p.maxPerUser ?? null,
         brandId: brand.id, categoryId: category.id,
         status: totalStock === 0 ? 'SOLD_OUT' : 'ACTIVE',
         // 평점 집계는 여기서 건드리지 않는다. reviews 테이블이 진실이고
@@ -866,6 +878,7 @@ async function main(): Promise<void> {
         // 되고, 가격 범위 필터와 가격순 정렬에서 상품이 통째로 사라진다.
         sellingPrice: sellingPriceOf(p, seededAt),
         saleStartsAt: p.saleStartsAt ?? null, saleEndsAt: p.saleEndsAt ?? null,
+        maxPerOrder: p.maxPerOrder ?? null, maxPerUser: p.maxPerUser ?? null,
         brandId: brand.id, categoryId: category.id,
         status: totalStock === 0 ? 'SOLD_OUT' : 'ACTIVE',
         // 평점은 0 에서 시작한다. 뒷받침하는 Review 행 없이 숫자만 넣으면

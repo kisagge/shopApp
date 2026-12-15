@@ -155,6 +155,8 @@ export const ja: Dictionary = {
   'product.galleryShow': '{index}枚目の写真を表示',
   'product.allSoldOut': '全オプション売り切れ',
   'product.saleUntil': '期間限定 · {when} まで',
+  'product.limitPerUser': 'お一人様{count}点限り',
+  'product.limitPerOrder': '1回{count}点まで購入可能',
   'product.rewardLabel': 'ポイント',
   'product.rewardValue': 'ご購入で{points}Pたまります ({percent}%)',
   'product.shippingLabel': '配送',

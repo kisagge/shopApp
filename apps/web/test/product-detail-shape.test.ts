@@ -35,6 +35,8 @@ const row = (over: Record<string, unknown> = {}) => ({
   listPrice: 200_000, salePrice: null,
   // 창도 읽는다 — 흉내가 이 칸을 빼면 `saleIsOn` 이 "창 없음" 으로 보고 지나간다
   saleStartsAt: null, saleEndsAt: null,
+  // 한도도 읽는다 — 안 읽으면 상세가 한도를 말하지 못한다
+  maxPerOrder: null, maxPerUser: null,
   ratingSum: 0, reviewCount: 0,
   optionGroups: [], variants: [], images: [],
   ...over,
@@ -317,5 +319,40 @@ describe('예약 할인의 끝 시각', () => {
 
     expect(detail?.saleEndsAt).toBeNull();
     expect(detail?.price).toBe(140_000);
+  });
+});
+
+/**
+ * **한도는 담기 전에 알려 준다.** 장바구니에서야 "수량을 줄였습니다" 를 보면 손님은 이미 고르고
+ * 누른 뒤다.
+ *
+ * **사람마다 다른 값은 싣지 않는다.** 이 읽기는 캐시를 지나므로 "남은 몫" 을 실으면 남의 몫을
+ * 보여 주게 된다 — 내 몫 이야기는 장바구니가 한다(거기서 이미 산 수량을 센다).
+ */
+describe('구매 수량 한도', () => {
+  it('적어 둔 한도를 그대로 싣는다', async () => {
+    db.product.findFirst.mockResolvedValue(row({ maxPerOrder: 2, maxPerUser: 3 }));
+
+    const detail = await getProductBySlug('wool-coat');
+
+    expect(detail?.maxPerOrder).toBe(2);
+    expect(detail?.maxPerUser).toBe(3);
+  });
+
+  it('한도가 없으면 null 이다', async () => {
+    db.product.findFirst.mockResolvedValue(row());
+
+    const detail = await getProductBySlug('wool-coat');
+
+    expect(detail?.maxPerOrder).toBeNull();
+    expect(detail?.maxPerUser).toBeNull();
+  });
+
+  it('한도 칸을 읽는다 — 흉내는 select 를 무시하니 직접 못 박는다', async () => {
+    await getProductBySlug('wool-coat');
+
+    const select = db.product.findFirst.mock.calls[0]?.[0].select;
+    expect(select.maxPerOrder).toBe(true);
+    expect(select.maxPerUser).toBe(true);
   });
 });
