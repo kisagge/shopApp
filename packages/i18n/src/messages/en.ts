@@ -1242,6 +1242,7 @@ export const en: Dictionary = {
   'cartIssue.SOLD_OUT': 'Sold out',
   'cartIssue.STOCK_REDUCED': 'Quantity reduced — not enough stock',
   'cartIssue.LIMIT_EXCEEDED': 'Reduced to the maximum you can buy in one order',
+  'cartIssue.USER_LIMIT_EXCEEDED': 'You have reached the purchase limit for this product',
 
   'cart.heading': 'Cart',
   'cart.empty': 'Your cart is empty.',

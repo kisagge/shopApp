@@ -282,33 +282,55 @@ export const LINE_ISSUE = [
   'NOT_FOUND', 'INACTIVE', 'SOLD_OUT', 'STOCK_REDUCED',
   /** 한 주문에 살 수 있는 수를 넘겼다 — 재고와 달리 **기다려도 안 풀린다** */
   'LIMIT_EXCEEDED',
+  /** 이 계정이 살 수 있는 **누적** 수를 다 썼다 — 다음 주문에도 못 산다 */
+  'USER_LIMIT_EXCEEDED',
 ] as const;
 export type LineIssue = (typeof LINE_ISSUE)[number];
 
 /**
  * 한 줄에서 **실제로 살 수 있는 수**와, 깎였다면 무엇 때문인가.
  *
- * 재고와 한도는 둘 다 수를 깎지만 **다른 말**이다: 재고는 기다리면 풀리고(재입고 알림이 그
- * 자리다) 한도는 기다려도 안 풀린다. 그래서 **무엇이 깎았는지**를 말해야 한다 — "5개까지만
- * 됩니다" 와 "2개 남았습니다" 는 손님이 할 일이 다르다.
+ * 수를 깎는 것이 셋이고 **셋 다 다른 말**이다:
  *
- * 둘 다 걸리면 **더 작은 쪽**이 깎은 것으로 말한다. 재고 2개에 한도 5개면 재고 이야기이고,
- * 재고 50개에 한도 5개면 한도 이야기다. 같으면 재고를 먼저 말한다 — 그쪽은 기다리면 풀린다.
+ *   · **재고** — 기다리면 풀린다(재입고 알림이 그 자리다)
+ *   · **1회 한도** — 이번 주문에서만 막힌다. 다음에 또 사면 된다
+ *   · **1인 누적 한도** — 다음 주문에도 못 산다. 할 수 있는 일이 없다
  *
- * 조용히 깎지 않는다. 화면이 그 말을 읽어 손님에게 전한다(장바구니·주문서 둘 다).
+ * "2개 남았습니다"·"한 번에 5개까지"·"이미 다 사셨습니다" 는 손님이 할 일이 완전히 다르다.
+ * 그래서 **무엇이 깎았는지**를 말한다. 둘 이상이 걸리면 **더 작은 쪽**이, 같으면 **더 풀기 쉬운
+ * 쪽**이 깎은 것으로 말한다(재고 → 1회 → 누적) — 기다리면 되는 일을 "영영 안 됩니다" 로
+ * 말하지 않는다.
+ *
+ * **누적 한도를 다 쓴 줄은 품절이 아니다.** 물건은 매대에 있다 — 그 손님만 못 사는 것이고,
+ * 품절이라고 말하면 재입고 알림을 걸러 간다(그래도 안 온다).
  */
 export function clampLineQuantity(input: {
   readonly requested: number;
   readonly stock: number;
   /** null 이면 한도가 없다 */
   readonly maxPerOrder: number | null;
+  /** null 이면 누적 한도가 없다 */
+  readonly maxPerUser?: number | null;
+  /** 이 계정이 이미 산 수량(취소·반품으로 돌아간 것은 빼고) */
+  readonly purchased?: number;
 }): { readonly quantity: number; readonly issue: LineIssue | null } {
-  // 음수 재고(겹쳐 팔린 뒤)는 아래 `<= 0` 가지가 받는다 — 여기서 한 번 더 자르면 군더더기다
   const stock = input.stock;
-  const limit = input.maxPerOrder === null ? Number.POSITIVE_INFINITY : input.maxPerOrder;
-  const quantity = Math.min(input.requested, stock, limit);
+  const perOrder = input.maxPerOrder ?? Number.POSITIVE_INFINITY;
+  const headroom =
+    input.maxPerUser === null || input.maxPerUser === undefined
+      ? Number.POSITIVE_INFINITY
+      : input.maxPerUser - (input.purchased ?? 0);
 
-  if (quantity <= 0) return { quantity: 0, issue: 'SOLD_OUT' };
+  const quantity = Math.min(input.requested, stock, perOrder, headroom);
+
+  if (quantity <= 0) {
+    // 물건은 있는데 그 손님만 못 사는 자리 — 품절과 다른 말이다
+    return { quantity: 0, issue: headroom <= 0 && stock > 0 ? 'USER_LIMIT_EXCEEDED' : 'SOLD_OUT' };
+  }
   if (quantity >= input.requested) return { quantity, issue: null };
-  return { quantity, issue: stock <= limit ? 'STOCK_REDUCED' : 'LIMIT_EXCEEDED' };
+
+  // 더 풀기 쉬운 쪽부터 — 기다리면 되는 일을 "영영 안 됩니다" 로 말하지 않는다
+  if (stock <= perOrder && stock <= headroom) return { quantity, issue: 'STOCK_REDUCED' };
+  if (perOrder <= headroom) return { quantity, issue: 'LIMIT_EXCEEDED' };
+  return { quantity, issue: 'USER_LIMIT_EXCEEDED' };
 }

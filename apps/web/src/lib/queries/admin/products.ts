@@ -238,8 +238,9 @@ export interface AdminProductDetail {
   readonly categoryName: string;
   readonly listPrice: Won;
   readonly salePrice: Won | null;
-  /** 한 주문 한도 — 빈 칸이면 null */
+  /** 한도 둘 — 빈 칸이면 null */
   readonly maxPerOrder: number | null;
+  readonly maxPerUser: number | null;
   /** 예약 할인의 창 — 화면이 KST 입력으로 되돌린다 */
   readonly saleStartsAt: Date | null;
   readonly saleEndsAt: Date | null;
@@ -273,7 +274,7 @@ export async function getAdminProductDetail(
     select: {
       id: true, slug: true, name: true, description: true,
       listPrice: true, salePrice: true, saleStartsAt: true, saleEndsAt: true,
-      maxPerOrder: true,
+      maxPerOrder: true, maxPerUser: true,
       status: true, publishRejection: true,
       brand: { select: { id: true, name: true } },
       category: { select: { id: true, name: true } },
@@ -298,6 +299,7 @@ export async function getAdminProductDetail(
     saleStartsAt: p.saleStartsAt,
     saleEndsAt: p.saleEndsAt,
     maxPerOrder: p.maxPerOrder,
+    maxPerUser: p.maxPerUser,
     status: p.status,
     publishRejection: p.publishRejection,
     variants: p.variants.map((v) => ({

@@ -16,7 +16,7 @@ const categories = [{ id: 'c-1', label: '아우터 > 코트' }];
 const initial = {
   slug: 'oat-coat', name: '오트 코트', description: '',
   brandId: 'b-a', categoryId: 'c-1',
-  listPrice: '413000', salePrice: '289000', saleStartsAt: '', saleEndsAt: '', maxPerOrder: '', status: 'ACTIVE' as const,
+  listPrice: '413000', salePrice: '289000', saleStartsAt: '', saleEndsAt: '', maxPerOrder: '', maxPerUser: '', status: 'ACTIVE' as const,
 };
 
 function setup(mode: 'create' | 'edit' = 'edit', over: Record<string, unknown> = {}) {

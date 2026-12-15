@@ -264,8 +264,8 @@ function CartRow({
           <p role="status" className="w-fit">
             <Badge tone={line.quantity === 0 ? 'danger' : 'neutral'}>
               {t(CART_ISSUE_KEY[line.issue])}
-              {/* 수를 깎은 쪽은 둘 다 "몇에서 몇으로" 를 함께 말한다 — 재고든 한도든 */}
-              {(line.issue === 'STOCK_REDUCED' || line.issue === 'LIMIT_EXCEEDED') && (
+              {/* 수를 깎았으면 "몇에서 몇으로" 를 함께 말한다 — 까닭이 무엇이든(재고·1회·누적) */}
+              {line.quantity > 0 && line.quantity < line.requestedQuantity && (
                 <span className="tnum ml-1">({line.requestedQuantity}→{line.quantity})</span>
               )}
             </Badge>

@@ -6,11 +6,14 @@ const findFirstUserCoupon = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
 /** 견적은 쓸 수 있는 쿠폰 목록도 함께 돌려준다 */
 const findManyUserCoupons = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
 const findPolicy = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
+/** 1인 누적 한도를 재려면 이미 산 줄을 센다 — 한도가 걸린 상품에만 묻는다 */
+const findManyOrderItems = vi.hoisted(() => vi.fn<(...a: any[]) => any>(() => Promise.resolve([])));
 vi.mock('@shop/db', () => ({
   prisma: {
     productVariant: { findMany: findManyVariants },
     userCoupon: { findFirst: findFirstUserCoupon, findMany: findManyUserCoupons },
     shippingPolicy: { findUnique: findPolicy },
+    orderItem: { findMany: findManyOrderItems },
   },
 }));
 
@@ -19,10 +22,11 @@ const { quoteCart } = await import('~/lib/queries/cart');
 const variant = (over: Record<string, unknown> = {}) => ({
   id: 'v-coat-m', label: '오트밀 / M', stock: 12, isActive: true, priceOverride: null,
   product: {
+    id: 'p-coat',
     slug: 'oversized-wool-coat', name: '오버사이즈 울 블렌드 코트',
     listPrice: 413_000, salePrice: 289_000, status: 'ACTIVE', deletedAt: null,
     // 실제 select 와 같은 모양 — 안 읽으면 한도가 없는 것으로 보인다
-    saleStartsAt: null, saleEndsAt: null, maxPerOrder: null,
+    saleStartsAt: null, saleEndsAt: null, maxPerOrder: null, maxPerUser: null,
     brand: { name: 'STUDIO NOON' },
     // 실제 select 와 같은 모양이어야 한다 — 사진이 없는 상품도 있다
     images: [{ url: 'https://cdn.test/coat.jpg', alt: '오트밀 코트', blurDataUrl: null }],
@@ -38,6 +42,7 @@ beforeEach(() => {
   findFirstUserCoupon.mockReset().mockResolvedValue(null);
   // 배송비 정책은 이제 DB 에서 온다. 안 정하면 코드의 바닥값으로 간다.
   findPolicy.mockReset().mockResolvedValue(null);
+  findManyOrderItems.mockReset().mockResolvedValue([]);
 });
 
 describe('가격은 DB 가 정한다', () => {
@@ -103,12 +108,13 @@ describe('담아 둔 사이에 생긴 문제를 알린다', () => {
    * 빼도 위 검사들은 그대로 통과한다 — 진짜 DB 에서는 `undefined` 가 되어 **한도가 없는 것으로**
    * 보인다. 그래서 읽는 칸을 직접 못 박는다.
    */
-  it('견적이 한도 칸을 읽는다', async () => {
+  it('견적이 한도 칸 둘을 읽는다', async () => {
     findManyVariants.mockResolvedValue([variant()]);
     await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 1 }], isRemoteArea: false }, null);
 
     const select = findManyVariants.mock.calls[0]?.[0].select.product.select;
     expect(select.maxPerOrder, 'select 에서 한도를 빼면 한도가 없는 것으로 보인다').toBe(true);
+    expect(select.maxPerUser, '누적 한도도 마찬가지다').toBe(true);
   });
 
   it('한도 안이면 아무 말도 하지 않는다', async () => {
@@ -123,6 +129,72 @@ describe('담아 둔 사이에 생긴 문제를 알린다', () => {
     const q = await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 9 }], isRemoteArea: false }, null);
 
     expect(q.lines[0]).toMatchObject({ quantity: 2, issue: 'STOCK_REDUCED' });
+  });
+
+  /**
+   * **1인 누적 한도 — 다음 주문에도 못 산다.**
+   *
+   * 1회 한도는 "이번에는" 이고 누적은 "앞으로도" 다. 이미 산 수량은 **취소·반품으로 돌아간 줄을
+   * 뺀** 수다 — 물건이 돌아왔으면 그 몫은 다시 살 수 있어야 한다.
+   */
+  it('이미 산 몫을 빼고 남은 만큼만 담긴다', async () => {
+    findManyVariants.mockResolvedValue([
+      variant({ stock: 50, product: { ...variant().product, maxPerUser: 3 } }),
+    ]);
+    findManyOrderItems.mockResolvedValue([{ quantity: 2, variant: { productId: 'p-coat' } }]);
+
+    const q = await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 3 }], isRemoteArea: false }, {
+      id: 'u-1', pointBalance: 0,
+    });
+
+    expect(q.lines[0]).toMatchObject({ quantity: 1, issue: 'USER_LIMIT_EXCEEDED' });
+  });
+
+  it('다 샀으면 품절이 아니라 "다 샀다" 고 말한다 — 물건은 매대에 있다', async () => {
+    findManyVariants.mockResolvedValue([
+      variant({ stock: 50, product: { ...variant().product, maxPerUser: 2 } }),
+    ]);
+    findManyOrderItems.mockResolvedValue([{ quantity: 2, variant: { productId: 'p-coat' } }]);
+
+    const q = await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 1 }], isRemoteArea: false }, {
+      id: 'u-1', pointBalance: 0,
+    });
+
+    expect(q.lines[0]).toMatchObject({ quantity: 0, issue: 'USER_LIMIT_EXCEEDED' });
+  });
+
+  it('취소·반품으로 돌아간 줄은 빼고 센다', async () => {
+    findManyVariants.mockResolvedValue([
+      variant({ stock: 50, product: { ...variant().product, maxPerUser: 2 } }),
+    ]);
+    await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 1 }], isRemoteArea: false }, {
+      id: 'u-1', pointBalance: 0,
+    });
+
+    const where = findManyOrderItems.mock.calls[0]?.[0].where;
+    expect(where.canceledAt, '돌려준 몫까지 세면 다시 살 수 없다').toBeNull();
+    expect(where.order).toEqual({ userId: 'u-1' });
+  });
+
+  it('누적 한도가 없는 상품은 묻지도 않는다 — 대부분의 장바구니가 그렇다', async () => {
+    findManyVariants.mockResolvedValue([variant()]);
+
+    await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 1 }], isRemoteArea: false }, {
+      id: 'u-1', pointBalance: 0,
+    });
+
+    expect(findManyOrderItems, '한도 없는 장바구니가 왕복을 하나 더 한다').not.toHaveBeenCalled();
+  });
+
+  it('로그인 없이 보는 장바구니는 셀 자리가 없다 — 진실은 주문 생성이 다시 센다', async () => {
+    findManyVariants.mockResolvedValue([
+      variant({ stock: 50, product: { ...variant().product, maxPerUser: 1 } }),
+    ]);
+
+    const q = await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 2 }], isRemoteArea: false }, null);
+
+    expect(findManyOrderItems).not.toHaveBeenCalled();
+    expect(q.lines[0]).toMatchObject({ quantity: 1, issue: 'USER_LIMIT_EXCEEDED' });
   });
 
   it('품절이면 금액에서 빼고 표시한다 — 조용히 사라지면 안 된다', async () => {

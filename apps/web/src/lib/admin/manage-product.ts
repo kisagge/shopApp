@@ -195,6 +195,7 @@ export async function createProduct(actor: Actor, input: CreateProductInput) {
       brandId: input.brandId,
       categoryId: input.categoryId,
       maxPerOrder: input.maxPerOrder,
+      maxPerUser: input.maxPerUser,
       ...priceFields(fresh),
       searchText: searchTextFor({ name: input.name, brandName: brand.name }),
       status: input.status,
@@ -318,6 +319,7 @@ export async function updateProduct(
       ...(input.brandId !== undefined ? { brandId: input.brandId } : {}),
       ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
       ...(input.maxPerOrder !== undefined ? { maxPerOrder: input.maxPerOrder } : {}),
+      ...(input.maxPerUser !== undefined ? { maxPerUser: input.maxPerUser } : {}),
       // 둘 중 하나만 바뀌어도 판매가가 달라지므로 셋을 함께 다시 쓴다.
       // 보내지 않은 쪽은 기존 값을 그대로 쓴다.
       // 넷 중 하나만 바뀌어도 파는 가격이 달라지므로 함께 다시 쓴다.

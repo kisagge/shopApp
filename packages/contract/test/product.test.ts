@@ -191,6 +191,16 @@ describe('구매 수량 한도 계약', () => {
     expect(createProductSchema.safeParse({ ...valid, maxPerOrder: 1.5 }).success).toBe(false);
   });
 
+  it('1인 누적 한도도 같은 규칙이다', () => {
+    expect(createProductSchema.parse(valid).maxPerUser).toBeNull();
+    expect(createProductSchema.safeParse({ ...valid, maxPerUser: 2 }).success).toBe(true);
+    expect(createProductSchema.safeParse({ ...valid, maxPerUser: 0 }).success).toBe(false);
+  });
+
+  it('둘을 함께 적을 수 있다 — "한 번에 2개, 통틀어 4개"', () => {
+    expect(createProductSchema.safeParse({ ...valid, maxPerOrder: 2, maxPerUser: 4 }).success).toBe(true);
+  });
+
   it('수정은 한도만 보내도 된다 — 지우려면 null 을 보낸다', () => {
     expect(updateProductSchema.safeParse({ maxPerOrder: 3 }).success).toBe(true);
     expect(updateProductSchema.safeParse({ maxPerOrder: null }).success).toBe(true);

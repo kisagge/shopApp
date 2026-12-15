@@ -387,6 +387,11 @@ describe('파생 컬럼 — 정렬과 검색을 위해 저장하는 값', () => 
     expect(db.product.update.mock.calls[0]?.[0].data.maxPerOrder).toBe(3);
   });
 
+  it('1인 누적 한도도 저장한다', async () => {
+    await updateProduct(merchantA, 'p-1', patch({ maxPerUser: 4 }));
+    expect(db.product.update.mock.calls[0]?.[0].data.maxPerUser).toBe(4);
+  });
+
   it('한도를 null 로 보내면 지운다', async () => {
     await updateProduct(merchantA, 'p-1', patch({ maxPerOrder: null }));
     expect(db.product.update.mock.calls[0]?.[0].data.maxPerOrder).toBeNull();

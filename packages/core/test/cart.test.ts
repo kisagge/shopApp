@@ -422,4 +422,60 @@ describe('한 줄에서 살 수 있는 수', () => {
   it('음수 재고도 품절로 다룬다 — 겹쳐 팔린 뒤에도 화면이 깨지지 않게', () => {
     expect(clampLineQuantity({ requested: 1, stock: -2, maxPerOrder: null }).quantity).toBe(0);
   });
+
+  /**
+   * **1인 누적 한도 — 다음 주문에도 못 산다.**
+   *
+   * 1회 한도는 "이번에는" 이고 누적은 "앞으로도" 다. 손님이 할 수 있는 일이 다르니 다른 말을
+   * 해야 한다. 이미 산 수량은 취소·반품으로 돌아간 것을 뺀 수다(물건이 돌아왔으니 다시 살 수
+   * 있어야 한다).
+   */
+  describe('1인 누적 한도', () => {
+    it('남은 몫까지만 담긴다', () => {
+      expect(clampLineQuantity({ requested: 3, stock: 50, maxPerOrder: null, maxPerUser: 5, purchased: 4 }))
+        .toEqual({ quantity: 1, issue: 'USER_LIMIT_EXCEEDED' });
+    });
+
+    it('다 썼으면 품절이 아니라 "다 샀다" 고 말한다 — 물건은 매대에 있다', () => {
+      const r = clampLineQuantity({ requested: 1, stock: 50, maxPerOrder: null, maxPerUser: 2, purchased: 2 });
+      expect(r, '품절이라고 하면 재입고 알림을 걸러 간다 — 그래도 안 온다').toEqual({
+        quantity: 0, issue: 'USER_LIMIT_EXCEEDED',
+      });
+    });
+
+    it('물건도 없고 몫도 없으면 품절이 먼저다 — 매대에 없는 것이 먼저 할 말이다', () => {
+      expect(clampLineQuantity({ requested: 1, stock: 0, maxPerOrder: null, maxPerUser: 2, purchased: 2 }).issue)
+        .toBe('SOLD_OUT');
+    });
+
+    it('한도 안이면 아무 말도 하지 않는다', () => {
+      expect(clampLineQuantity({ requested: 2, stock: 50, maxPerOrder: 5, maxPerUser: 5, purchased: 1 }))
+        .toEqual({ quantity: 2, issue: null });
+    });
+
+    it('취소·반품으로 돌아온 몫은 다시 살 수 있다 — 부르는 쪽이 그렇게 센다', () => {
+      // purchased 는 canceledAt 이 없는 줄만 더한 수다(질의 쪽 검사가 그것을 본다)
+      expect(clampLineQuantity({ requested: 2, stock: 50, maxPerOrder: null, maxPerUser: 2, purchased: 0 }))
+        .toEqual({ quantity: 2, issue: null });
+    });
+
+    /*
+     * **더 풀기 쉬운 쪽부터 말한다.** 셋이 같은 수로 걸리면 재고 → 1회 → 누적 순이다 —
+     * 기다리면 되는 일을 "영영 안 됩니다" 로 말하지 않는다.
+     */
+    it.each([
+      ['재고가 가장 작으면 재고', { stock: 1, maxPerOrder: 5, maxPerUser: 9, purchased: 0 }, 'STOCK_REDUCED'],
+      ['1회 한도가 가장 작으면 1회', { stock: 50, maxPerOrder: 2, maxPerUser: 9, purchased: 0 }, 'LIMIT_EXCEEDED'],
+      ['누적 몫이 가장 작으면 누적', { stock: 50, maxPerOrder: 9, maxPerUser: 3, purchased: 2 }, 'USER_LIMIT_EXCEEDED'],
+      ['셋이 같으면 재고', { stock: 2, maxPerOrder: 2, maxPerUser: 2, purchased: 0 }, 'STOCK_REDUCED'],
+      ['1회와 누적이 같으면 1회', { stock: 50, maxPerOrder: 2, maxPerUser: 2, purchased: 0 }, 'LIMIT_EXCEEDED'],
+    ])('%s', (_name, bounds, expected) => {
+      expect(clampLineQuantity({ requested: 9, ...bounds }).issue).toBe(expected);
+    });
+
+    it('누적 한도가 없으면 예전과 똑같다', () => {
+      expect(clampLineQuantity({ requested: 9, stock: 50, maxPerOrder: null, maxPerUser: null, purchased: 100 }))
+        .toEqual({ quantity: 9, issue: null });
+    });
+  });
 });

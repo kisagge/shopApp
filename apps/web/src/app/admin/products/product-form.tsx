@@ -44,6 +44,7 @@ export interface ProductFormValues {
   readonly saleEndsAt: string;
   /** 빈 칸이면 한도가 없다 */
   readonly maxPerOrder: string;
+  readonly maxPerUser: string;
   readonly status: ProductStatusInput;
 }
 
@@ -152,6 +153,7 @@ export function ProductForm({
       saleStartsAt: fromKstInput(values.saleStartsAt),
       saleEndsAt: fromKstInput(values.saleEndsAt),
       maxPerOrder: values.maxPerOrder === '' ? null : Number(values.maxPerOrder),
+      maxPerUser: values.maxPerUser === '' ? null : Number(values.maxPerUser),
       status: values.status,
     };
 
@@ -378,6 +380,7 @@ export function ProductForm({
           **한도는 재고가 아니다.** 재고는 기다리면 풀리고 한도는 안 풀린다 — 장바구니가 둘을
           다르게 말한다. 0 은 받지 않는다: "못 산다" 는 판매 상태가 할 말이다.
         */}
+        <div className="grid gap-5 sm:grid-cols-2">
         <Field
           label="1회 구매 수량 한도"
           type="number"
@@ -390,6 +393,19 @@ export function ProductForm({
           hint="비워 두면 한도가 없습니다 · 한 주문에 살 수 있는 최대 수량입니다"
           className="tnum"
         />
+        <Field
+          label="1인 구매 수량 한도"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          step={1}
+          value={values.maxPerUser}
+          onChange={(e) => set('maxPerUser', e.target.value)}
+          error={errors.maxPerUser}
+          hint="통틀어 살 수 있는 수량입니다 · 취소·반품한 몫은 되돌아갑니다"
+          className="tnum"
+        />
+        </div>
 
         <div className="flex flex-col gap-2">
           <label htmlFor={statusId} className="text-xs font-medium text-[var(--fg-secondary)]">

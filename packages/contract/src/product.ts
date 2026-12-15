@@ -63,6 +63,12 @@ const productShape = {
    * 한도를 0 으로 적어 두면 장바구니에서는 품절처럼 보이는데 상품은 매대에 서 있다.
    */
   maxPerOrder: z.int().min(1, 'valid.tooSmall').max(STOCK_MAX, 'valid.tooBig').nullable(),
+  /**
+   * 한 계정이 **통틀어** 살 수 있는 최대 수량. null 이면 한도가 없다.
+   *
+   * 1회 한도와 함께 적을 수 있다 — "한 번에 2개, 통틀어 4개" 는 흔한 조합이다.
+   */
+  maxPerUser: z.int().min(1, 'valid.tooSmall').max(STOCK_MAX, 'valid.tooBig').nullable(),
   status: z.enum(PRODUCT_STATUS),
 };
 
@@ -105,6 +111,7 @@ export const createProductSchema = z
     saleStartsAt: productShape.saleStartsAt.default(null),
     saleEndsAt: productShape.saleEndsAt.default(null),
     maxPerOrder: productShape.maxPerOrder.default(null),
+    maxPerUser: productShape.maxPerUser.default(null),
   })
   .refine(priceRule.check, { message: priceRule.message, path: [...priceRule.path] })
   .refine(windowNeedsPrice.check, { message: windowNeedsPrice.message, path: [...windowNeedsPrice.path] })
