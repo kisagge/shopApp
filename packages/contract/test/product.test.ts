@@ -164,6 +164,39 @@ describe('예약 할인 계약', () => {
   });
 });
 
+/**
+ * **1회 구매 수량 한도.**
+ *
+ * 재고와 다른 말이다 — 재고는 기다리면 풀리고 한도는 안 풀린다. 0 은 받지 않는다: 그것은
+ * "못 산다" 이고, 그 말은 판매 상태(HIDDEN·SOLD_OUT)가 한다.
+ */
+describe('구매 수량 한도 계약', () => {
+  it('안 적으면 한도가 없다', () => {
+    expect(createProductSchema.parse(valid).maxPerOrder).toBeNull();
+  });
+
+  it('1 이상이면 받는다', () => {
+    expect(createProductSchema.safeParse({ ...valid, maxPerOrder: 1 }).success).toBe(true);
+    expect(createProductSchema.safeParse({ ...valid, maxPerOrder: 5 }).success).toBe(true);
+  });
+
+  it('0 은 거절한다 — 품절처럼 보이는데 매대에는 서 있게 된다', () => {
+    const result = createProductSchema.safeParse({ ...valid, maxPerOrder: 0 });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['maxPerOrder']);
+  });
+
+  it('음수와 소수도 거절한다', () => {
+    expect(createProductSchema.safeParse({ ...valid, maxPerOrder: -1 }).success).toBe(false);
+    expect(createProductSchema.safeParse({ ...valid, maxPerOrder: 1.5 }).success).toBe(false);
+  });
+
+  it('수정은 한도만 보내도 된다 — 지우려면 null 을 보낸다', () => {
+    expect(updateProductSchema.safeParse({ maxPerOrder: 3 }).success).toBe(true);
+    expect(updateProductSchema.safeParse({ maxPerOrder: null }).success).toBe(true);
+  });
+});
+
 describe('재고 계약', () => {
   const variantId = 'clh1abc2300000000000000002';
 

@@ -4,7 +4,7 @@ import {
   calculateCart, discountRateOf, won, ZERO, variantUnavailable, type VariantState, type ProductStatus,
   type CartLine, type Coupon, type LineShare, type ShippingPolicy,
   couponOffers, bestCoupon, couponChoice,
-  sellingPriceOf,
+  sellingPriceOf, clampLineQuantity,
 } from '@shop/core';
 import {
   type CartQuoteRequest, type CartQuoteResponse, type CartQuoteLine, type LineIssue,
@@ -74,6 +74,8 @@ export async function quoteCartDetailed(
         product: {
           select: {
             id: true, slug: true, name: true, listPrice: true, salePrice: true,
+            // 한 주문 한도 — 재고처럼 수를 깎는다(코어의 clampLineQuantity)
+            maxPerOrder: true,
             // 창을 안 읽으면 `saleIsOn` 이 '창 없음' 으로 보고 예약 세일을 늘 적용한다
             saleStartsAt: true, saleEndsAt: true,
             status: true, deletedAt: true,
@@ -114,10 +116,16 @@ export async function quoteCartDetailed(
     const base = won(sellingPriceOf(v.product, quotedAt));
     const unitPrice = v.priceOverride === null ? base : won(v.priceOverride);
 
-    // 재고보다 많이 담겨 있으면 재고만큼만 계산한다. 조용히 실패시키지 않고 알린다.
-    const quantity = Math.min(l.quantity, Math.max(0, v.stock));
-    const issue: LineIssue | null =
-      quantity === 0 ? 'SOLD_OUT' : quantity < l.quantity ? 'STOCK_REDUCED' : null;
+    /*
+     * 재고보다 많이 담겨 있으면 재고만큼만, 한도를 넘겼으면 한도만큼만 계산한다. 조용히
+     * 실패시키지 않고 **무엇이 깎았는지**를 알린다 — 재고는 기다리면 풀리고 한도는 안 풀린다.
+     * 판정은 코어에 있다(주문 생성도 같은 것을 쓴다).
+     */
+    const { quantity, issue } = clampLineQuantity({
+      requested: l.quantity,
+      stock: v.stock,
+      maxPerOrder: v.product.maxPerOrder,
+    });
 
     return {
       variantId: v.id,

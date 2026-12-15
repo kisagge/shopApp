@@ -1236,6 +1236,7 @@ export const ja: Dictionary = {
   'cartIssue.INACTIVE': '販売を停止したオプションです',
   'cartIssue.SOLD_OUT': '売り切れました',
   'cartIssue.STOCK_REDUCED': '在庫が足りず数量を減らしました',
+  'cartIssue.LIMIT_EXCEEDED': '1回に購入できる数量を超えたため数量を減らしました',
 
   'cart.heading': 'カート',
   'cart.empty': 'カートは空です。',

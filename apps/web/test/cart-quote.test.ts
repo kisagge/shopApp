@@ -21,6 +21,8 @@ const variant = (over: Record<string, unknown> = {}) => ({
   product: {
     slug: 'oversized-wool-coat', name: '오버사이즈 울 블렌드 코트',
     listPrice: 413_000, salePrice: 289_000, status: 'ACTIVE', deletedAt: null,
+    // 실제 select 와 같은 모양 — 안 읽으면 한도가 없는 것으로 보인다
+    saleStartsAt: null, saleEndsAt: null, maxPerOrder: null,
     brand: { name: 'STUDIO NOON' },
     // 실제 select 와 같은 모양이어야 한다 — 사진이 없는 상품도 있다
     images: [{ url: 'https://cdn.test/coat.jpg', alt: '오트밀 코트', blurDataUrl: null }],
@@ -80,6 +82,47 @@ describe('담아 둔 사이에 생긴 문제를 알린다', () => {
       quantity: 2, requestedQuantity: 5, issue: 'STOCK_REDUCED', subtotal: 578_000,
     });
     expect(q.payable).toBe(578_000);
+  });
+
+  /**
+   * **한도는 재고와 다른 말이다.** 재고는 기다리면 풀리고(재입고 알림이 그 자리다) 한도는
+   * 기다려도 안 풀린다 — 화면이 둘을 다르게 말해야 손님이 할 일을 안다.
+   */
+  it('1회 한도를 넘기면 한도만큼만 계산하고, 재고가 아니라 한도라고 말한다', async () => {
+    findManyVariants.mockResolvedValue([variant({ stock: 50, product: { ...variant().product, maxPerOrder: 2 } })]);
+    const q = await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 5 }], isRemoteArea: false }, null);
+
+    expect(q.lines[0]).toMatchObject({
+      quantity: 2, requestedQuantity: 5, issue: 'LIMIT_EXCEEDED', subtotal: 578_000,
+    });
+    expect(q.payable).toBe(578_000);
+  });
+
+  /*
+   * **흉내는 select 를 무시한다.** 흉내가 돌려주는 행에 한도가 들어 있으니, select 에서 그 칸을
+   * 빼도 위 검사들은 그대로 통과한다 — 진짜 DB 에서는 `undefined` 가 되어 **한도가 없는 것으로**
+   * 보인다. 그래서 읽는 칸을 직접 못 박는다.
+   */
+  it('견적이 한도 칸을 읽는다', async () => {
+    findManyVariants.mockResolvedValue([variant()]);
+    await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 1 }], isRemoteArea: false }, null);
+
+    const select = findManyVariants.mock.calls[0]?.[0].select.product.select;
+    expect(select.maxPerOrder, 'select 에서 한도를 빼면 한도가 없는 것으로 보인다').toBe(true);
+  });
+
+  it('한도 안이면 아무 말도 하지 않는다', async () => {
+    findManyVariants.mockResolvedValue([variant({ stock: 50, product: { ...variant().product, maxPerOrder: 5 } })]);
+    const q = await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 5 }], isRemoteArea: false }, null);
+
+    expect(q.lines[0]).toMatchObject({ quantity: 5, issue: null });
+  });
+
+  it('한도와 재고가 둘 다 걸리면 더 작은 쪽이 깎은 것으로 말한다', async () => {
+    findManyVariants.mockResolvedValue([variant({ stock: 2, product: { ...variant().product, maxPerOrder: 5 } })]);
+    const q = await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 9 }], isRemoteArea: false }, null);
+
+    expect(q.lines[0]).toMatchObject({ quantity: 2, issue: 'STOCK_REDUCED' });
   });
 
   it('품절이면 금액에서 빼고 표시한다 — 조용히 사라지면 안 된다', async () => {

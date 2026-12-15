@@ -1280,6 +1280,7 @@ export const ko = {
   'cartIssue.INACTIVE': '판매가 중지된 옵션입니다',
   'cartIssue.SOLD_OUT': '품절되었습니다',
   'cartIssue.STOCK_REDUCED': '재고가 부족해 수량을 줄였습니다',
+  'cartIssue.LIMIT_EXCEEDED': '1회 구매 가능 수량을 넘어 수량을 줄였습니다',
 
   'cart.heading': '장바구니',
   'cart.empty': '장바구니가 비어 있습니다.',

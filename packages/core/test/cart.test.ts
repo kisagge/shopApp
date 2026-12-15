@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { won, MoneyError } from '../src/money';
-import { calculateCart, MIN_POINTS_USE, type CartLine, type Coupon } from '../src/cart';
+import {
+  MIN_POINTS_USE, calculateCart, clampLineQuantity, type CartLine, type Coupon,
+} from '../src/cart';
 import { couponBlocker, discountFor } from '../src/coupon-pick';
 import { DEFAULT_SHIPPING } from '../src/shipping';
 
@@ -378,5 +380,46 @@ describe('1원 — 가장 작은 금액', () => {
 
     const sum = t.allocations.reduce((n, a) => n + a.couponShare, 0);
     expect(sum).toBe(t.couponDiscount);
+  });
+});
+
+/**
+ * **재고와 한도는 둘 다 수를 깎지만 다른 말이다.**
+ *
+ * 재고는 기다리면 풀린다(재입고 알림이 그 자리다). 한도는 기다려도 안 풀린다 — "5개까지만
+ * 됩니다" 와 "2개 남았습니다" 는 손님이 할 일이 다르다. 그래서 **무엇이 깎았는지**를 말한다.
+ */
+describe('한 줄에서 살 수 있는 수', () => {
+  it('한도가 없으면 재고까지', () => {
+    expect(clampLineQuantity({ requested: 5, stock: 3, maxPerOrder: null }))
+      .toEqual({ quantity: 3, issue: 'STOCK_REDUCED' });
+  });
+
+  it('한도가 재고보다 작으면 한도 이야기다', () => {
+    expect(clampLineQuantity({ requested: 10, stock: 50, maxPerOrder: 5 }))
+      .toEqual({ quantity: 5, issue: 'LIMIT_EXCEEDED' });
+  });
+
+  it('재고가 한도보다 작으면 재고 이야기다 — 그쪽은 기다리면 풀린다', () => {
+    expect(clampLineQuantity({ requested: 10, stock: 2, maxPerOrder: 5 }))
+      .toEqual({ quantity: 2, issue: 'STOCK_REDUCED' });
+  });
+
+  it('같으면 재고를 먼저 말한다', () => {
+    expect(clampLineQuantity({ requested: 10, stock: 5, maxPerOrder: 5 }).issue).toBe('STOCK_REDUCED');
+  });
+
+  it('한도 안이면 아무 말도 하지 않는다', () => {
+    expect(clampLineQuantity({ requested: 2, stock: 50, maxPerOrder: 5 }))
+      .toEqual({ quantity: 2, issue: null });
+  });
+
+  it('재고가 없으면 품절이다 — 한도와 상관없이', () => {
+    expect(clampLineQuantity({ requested: 1, stock: 0, maxPerOrder: 5 }))
+      .toEqual({ quantity: 0, issue: 'SOLD_OUT' });
+  });
+
+  it('음수 재고도 품절로 다룬다 — 겹쳐 팔린 뒤에도 화면이 깨지지 않게', () => {
+    expect(clampLineQuantity({ requested: 1, stock: -2, maxPerOrder: null }).quantity).toBe(0);
   });
 });

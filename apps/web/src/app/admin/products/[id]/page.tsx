@@ -89,6 +89,7 @@ export default async function AdminProductDetailPage({
                 salePrice: product.salePrice === null ? '' : String(product.salePrice),
                 saleStartsAt: toKstInput(product.saleStartsAt),
                 saleEndsAt: toKstInput(product.saleEndsAt),
+                maxPerOrder: product.maxPerOrder === null ? '' : String(product.maxPerOrder),
                 status: product.status as ProductStatusInput,
               }}
               canPublish={hasPermission(actor, 'product:publish')}

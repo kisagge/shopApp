@@ -16,7 +16,7 @@ const categories = [{ id: 'c-1', label: '아우터 > 코트' }];
 const initial = {
   slug: 'oat-coat', name: '오트 코트', description: '',
   brandId: 'b-a', categoryId: 'c-1',
-  listPrice: '413000', salePrice: '289000', saleStartsAt: '', saleEndsAt: '', status: 'ACTIVE' as const,
+  listPrice: '413000', salePrice: '289000', saleStartsAt: '', saleEndsAt: '', maxPerOrder: '', status: 'ACTIVE' as const,
 };
 
 function setup(mode: 'create' | 'edit' = 'edit', over: Record<string, unknown> = {}) {
@@ -119,6 +119,19 @@ describe('제출', () => {
     // KST 자정은 UTC 15:00(전날)이다
     expect(body.saleStartsAt).toBe('2026-12-19T15:00:00.000Z');
     expect(body.saleEndsAt).toBe('2026-12-24T15:00:00.000Z');
+  });
+
+  it('1회 구매 한도를 함께 보낸다 — 비우면 null', async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ id: 'p-1' }), { status: 200 }));
+    setup('edit');
+
+    await user.type(screen.getByLabelText(/1회 구매 수량 한도/), '3');
+    await user.click(screen.getByRole('button', { name: '변경 사항 저장' }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const [, init] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect((JSON.parse(init.body as string) as { maxPerOrder: number }).maxPerOrder).toBe(3);
   });
 
   it('기간을 안 적으면 창 없이 보낸다 — 예전처럼 바로 걸린 할인', async () => {

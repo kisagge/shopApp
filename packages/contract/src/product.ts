@@ -56,6 +56,13 @@ const productShape = {
    */
   saleStartsAt: z.string().datetime({ offset: true, error: 'valid.dateFormat' }).nullable(),
   saleEndsAt: z.string().datetime({ offset: true, error: 'valid.dateFormat' }).nullable(),
+  /**
+   * 한 주문에 살 수 있는 최대 수량. null 이면 한도가 없다.
+   *
+   * **0 은 받지 않는다** — 그것은 "못 산다" 이고, 그 말은 판매 상태(HIDDEN·SOLD_OUT)가 한다.
+   * 한도를 0 으로 적어 두면 장바구니에서는 품절처럼 보이는데 상품은 매대에 서 있다.
+   */
+  maxPerOrder: z.int().min(1, 'valid.tooSmall').max(STOCK_MAX, 'valid.tooBig').nullable(),
   status: z.enum(PRODUCT_STATUS),
 };
 
@@ -97,6 +104,7 @@ export const createProductSchema = z
     salePrice: productShape.salePrice.default(null),
     saleStartsAt: productShape.saleStartsAt.default(null),
     saleEndsAt: productShape.saleEndsAt.default(null),
+    maxPerOrder: productShape.maxPerOrder.default(null),
   })
   .refine(priceRule.check, { message: priceRule.message, path: [...priceRule.path] })
   .refine(windowNeedsPrice.check, { message: windowNeedsPrice.message, path: [...windowNeedsPrice.path] })

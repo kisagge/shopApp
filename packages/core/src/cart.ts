@@ -278,5 +278,37 @@ function resolvePoints(
  * 문구는 여기 없다 — 화면이 세 나라 말로 나가므로 뭐라고 부를지는 화면이
  * 정한다.
  */
-export const LINE_ISSUE = ['NOT_FOUND', 'INACTIVE', 'SOLD_OUT', 'STOCK_REDUCED'] as const;
+export const LINE_ISSUE = [
+  'NOT_FOUND', 'INACTIVE', 'SOLD_OUT', 'STOCK_REDUCED',
+  /** 한 주문에 살 수 있는 수를 넘겼다 — 재고와 달리 **기다려도 안 풀린다** */
+  'LIMIT_EXCEEDED',
+] as const;
 export type LineIssue = (typeof LINE_ISSUE)[number];
+
+/**
+ * 한 줄에서 **실제로 살 수 있는 수**와, 깎였다면 무엇 때문인가.
+ *
+ * 재고와 한도는 둘 다 수를 깎지만 **다른 말**이다: 재고는 기다리면 풀리고(재입고 알림이 그
+ * 자리다) 한도는 기다려도 안 풀린다. 그래서 **무엇이 깎았는지**를 말해야 한다 — "5개까지만
+ * 됩니다" 와 "2개 남았습니다" 는 손님이 할 일이 다르다.
+ *
+ * 둘 다 걸리면 **더 작은 쪽**이 깎은 것으로 말한다. 재고 2개에 한도 5개면 재고 이야기이고,
+ * 재고 50개에 한도 5개면 한도 이야기다. 같으면 재고를 먼저 말한다 — 그쪽은 기다리면 풀린다.
+ *
+ * 조용히 깎지 않는다. 화면이 그 말을 읽어 손님에게 전한다(장바구니·주문서 둘 다).
+ */
+export function clampLineQuantity(input: {
+  readonly requested: number;
+  readonly stock: number;
+  /** null 이면 한도가 없다 */
+  readonly maxPerOrder: number | null;
+}): { readonly quantity: number; readonly issue: LineIssue | null } {
+  // 음수 재고(겹쳐 팔린 뒤)는 아래 `<= 0` 가지가 받는다 — 여기서 한 번 더 자르면 군더더기다
+  const stock = input.stock;
+  const limit = input.maxPerOrder === null ? Number.POSITIVE_INFINITY : input.maxPerOrder;
+  const quantity = Math.min(input.requested, stock, limit);
+
+  if (quantity <= 0) return { quantity: 0, issue: 'SOLD_OUT' };
+  if (quantity >= input.requested) return { quantity, issue: null };
+  return { quantity, issue: stock <= limit ? 'STOCK_REDUCED' : 'LIMIT_EXCEEDED' };
+}

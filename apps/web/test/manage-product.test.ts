@@ -382,6 +382,16 @@ describe('파생 컬럼 — 정렬과 검색을 위해 저장하는 값', () => 
     expect(data.listPrice).toBe(500_000);
   });
 
+  it('1회 구매 한도를 저장한다 — 재고와 다른 칸이다', async () => {
+    await updateProduct(merchantA, 'p-1', patch({ maxPerOrder: 3 }));
+    expect(db.product.update.mock.calls[0]?.[0].data.maxPerOrder).toBe(3);
+  });
+
+  it('한도를 null 로 보내면 지운다', async () => {
+    await updateProduct(merchantA, 'p-1', patch({ maxPerOrder: null }));
+    expect(db.product.update.mock.calls[0]?.[0].data.maxPerOrder).toBeNull();
+  });
+
   it('할인을 없애면 판매가가 정가로 돌아간다', async () => {
     await updateProduct(merchantA, 'p-1', patch({ salePrice: null }));
     expect(db.product.update.mock.calls[0]?.[0].data.sellingPrice).toBe(413_000);
