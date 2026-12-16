@@ -466,6 +466,23 @@ describe('한 줄에서 살 수 있는 수', () => {
       });
     });
 
+    /**
+     * **한 개도 못 담는 줄에서도 까닭이 셋이다.** 같은 상품의 다른 옵션이 1회 한도를 다 써서 0 이
+     * 된 줄에 "품절" 이 붙었다 — 물건은 매대에 있다.
+     */
+    it.each([
+      ['재고가 없으면 품절', { stock: 0, maxPerOrder: 5, maxPerUser: 5, purchased: 0 }, 'SOLD_OUT'],
+      ['이번 주문의 몫이 없으면 1회', { stock: 50, maxPerOrder: 0, maxPerUser: 5, purchased: 0 }, 'LIMIT_EXCEEDED'],
+      ['내 몫이 없으면 누적', { stock: 50, maxPerOrder: 5, maxPerUser: 2, purchased: 2 }, 'USER_LIMIT_EXCEEDED'],
+      // 차례는 둘이 함께 0 일 때만 드러난다 — 매대에 없는 것이 먼저 할 말이다
+      ['둘 다 없으면 품절이 먼저', { stock: 0, maxPerOrder: 0, maxPerUser: 5, purchased: 0 }, 'SOLD_OUT'],
+      ['재고가 없고 내 몫도 없으면 품절', { stock: 0, maxPerOrder: 5, maxPerUser: 1, purchased: 1 }, 'SOLD_OUT'],
+    ])('한 개도 못 담을 때 — %s', (_name, bounds, expected) => {
+      const r = clampLineQuantity({ requested: 1, ...bounds });
+      expect(r.quantity).toBe(0);
+      expect(r.issue).toBe(expected);
+    });
+
     it('물건도 없고 몫도 없으면 품절이 먼저다 — 매대에 없는 것이 먼저 할 말이다', () => {
       expect(clampLineQuantity({ requested: 1, stock: 0, maxPerOrder: null, maxPerUser: 2, purchased: 2 }).issue)
         .toBe('SOLD_OUT');

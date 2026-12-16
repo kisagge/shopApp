@@ -142,6 +142,26 @@ describe('수량과 금액이 같은 것을 가리킨다', () => {
     expect(line.textContent).toContain('9→1');
   });
 
+  /**
+   * **까닭을 가리지 않는다.** 수를 깎는 것이 셋으로 늘었는데(재고·1회 한도·1인 누적) 수량 자리는
+   * `STOCK_REDUCED` 하나만 보고 있었다 — "한 번에 2개까지" 라고 적힌 줄에 3 과 2개분 금액이
+   * 나란히 서는, 위에 적어 둔 바로 그 모양이다.
+   */
+  it.each([
+    ['1회 한도', 'LIMIT_EXCEEDED', '1회 구매 가능 수량을 넘어 수량을 줄였습니다'],
+    ['1인 누적', 'USER_LIMIT_EXCEEDED', '이 상품의 구매 가능 수량을 모두 사용했습니다'],
+  ] as const)('%s 로 깎였을 때도 줄어든 수와 금액이 함께 선다', (_why, issue, notice) => {
+    open(
+      [item({ quantity: 3 })],
+      quote(quoteLine({ quantity: 2, requestedQuantity: 3, subtotal: 142_400, stock: 50, issue })),
+    );
+
+    const line = row('코튼 트윌 와이드 팬츠');
+    expect(within(line).getByText(notice)).toBeDefined();
+    expect(within(line).getByText('3→2'), '깎였다고 적어 놓고 안 깎인 수를 보여 준다').toBeDefined();
+    expect(within(line).getByText('142,400원')).toBeDefined();
+  });
+
   /** 품절·판매 종료는 한 개도 안 들어간다. 담은 수를 그대로 두면 "3개 삽니다" 로 읽힌다. */
   it.each([
     ['품절', 'SOLD_OUT'],

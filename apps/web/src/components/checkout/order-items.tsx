@@ -66,11 +66,16 @@ export function OrderItems({
                   없으니 수량 자리에 그대로 적는다.
 
                   견적이 오기 전에는 장바구니의 수가 우리가 가진 유일한 수다.
+
+                  **까닭을 따지지 않는다.** 한동안 `STOCK_REDUCED` 하나만 보고 있었는데,
+                  수를 깎는 것이 셋으로 늘면서(재고·1회 한도·1인 누적) 같은 모양이 되살아났다 —
+                  "한 번에 2개까지" 라고 적힌 줄에 **3 과 2개분 금액**이 나란히 섰다. 깎였는지는
+                  요청한 수와 견적의 수를 견주면 알 수 있다. 까닭은 바로 아래 뱃지가 말한다.
                 */}
                 <span className="text-[11px] text-[var(--fg-muted)]">
                   {i.optionLabel} ·{' '}
                   <span className="tnum">
-                    {line?.issue === 'STOCK_REDUCED'
+                    {line && line.quantity > 0 && line.quantity < line.requestedQuantity
                       ? `${line.requestedQuantity}→${line.quantity}`
                       : (line?.quantity ?? i.quantity)}
                   </span>

@@ -334,9 +334,17 @@ export function clampLineQuantity(input: {
 
   const quantity = Math.min(input.requested, stock, perOrder, headroom);
 
+  /*
+   * **한 개도 못 담는 자리에서도 까닭을 가린다.**
+   *
+   * 한동안 여기서 품절이라고만 말했다 — 그런데 같은 상품의 다른 옵션이 1회 한도를 다 써서 0 이
+   * 된 줄에도 "품절" 이 붙었다. 물건은 매대에 있고, 그 사람의 몫이나 이번 주문의 몫이 없을 뿐이다.
+   * 아래 깎인 줄과 **같은 차례**로 가린다(재고 → 1회 → 누적).
+   */
   if (quantity <= 0) {
-    // 물건은 있는데 그 손님만 못 사는 자리 — 품절과 다른 말이다
-    return { quantity: 0, issue: headroom <= 0 && stock > 0 ? 'USER_LIMIT_EXCEEDED' : 'SOLD_OUT' };
+    if (stock <= 0) return { quantity: 0, issue: 'SOLD_OUT' };
+    if (perOrder <= 0) return { quantity: 0, issue: 'LIMIT_EXCEEDED' };
+    return { quantity: 0, issue: 'USER_LIMIT_EXCEEDED' };
   }
   if (quantity >= input.requested) return { quantity, issue: null };
 

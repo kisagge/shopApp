@@ -110,6 +110,20 @@ export async function quoteCartDetailed(
   // 예약 할인이 걸린 상품은 시간이 지나면 값이 바뀐다 — 이 견적의 '지금' 을 한 번 정한다
   const quotedAt = new Date();
 
+  /*
+   * **한도는 상품 단위인데 줄은 옵션 단위다.**
+   *
+   * 줄마다 따로 깎으면 같은 상품의 옵션 둘(S·M)로 나눠 담아 한도를 넘길 수 있다 — "한 번에 2개"
+   * 에 2+2 = 4개가 담겼다. 수량 단추를 막아 봐야 옵션을 바꿔 담으면 그만이다.
+   *
+   * 그래서 **앞 줄이 가져간 수**를 들고 가며 깎는다. 1회 한도는 남은 한도로, 1인 누적은 이미 산
+   * 수량에 더해서 — 둘 다 같은 상품을 가리키는 줄들이 한 몫을 나눠 갖는다.
+   *
+   * **앞 줄이 먼저다.** 장바구니에 담긴 차례를 그대로 따른다 — 나중에 담은 줄이 앞 줄의 몫을
+   * 빼앗으면, 손대지도 않은 줄의 수가 바뀌어 보인다.
+   */
+  const takenPerProduct = new Map<string, number>();
+
   const lines: CartQuoteLine[] = input.lines.map((l) => {
     const v = byId.get(l.variantId);
 
@@ -131,13 +145,16 @@ export async function quoteCartDetailed(
      * 실패시키지 않고 **무엇이 깎았는지**를 알린다 — 재고는 기다리면 풀리고 한도는 안 풀린다.
      * 판정은 코어에 있다(주문 생성도 같은 것을 쓴다).
      */
+    const taken = takenPerProduct.get(v.product.id) ?? 0;
     const { quantity, issue } = clampLineQuantity({
       requested: l.quantity,
       stock: v.stock,
-      maxPerOrder: v.product.maxPerOrder,
+      maxPerOrder: v.product.maxPerOrder === null ? null : v.product.maxPerOrder - taken,
       maxPerUser: v.product.maxPerUser,
-      purchased: viewer ? purchased.get(purchasedKey(viewer.id, v.product.id)) ?? 0 : 0,
+      purchased:
+        (viewer ? purchased.get(purchasedKey(viewer.id, v.product.id)) ?? 0 : 0) + taken,
     });
+    takenPerProduct.set(v.product.id, taken + quantity);
 
     return {
       variantId: v.id,

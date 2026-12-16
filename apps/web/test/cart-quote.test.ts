@@ -197,6 +197,53 @@ describe('담아 둔 사이에 생긴 문제를 알린다', () => {
     expect(q.lines[0]).toMatchObject({ quantity: 1, issue: 'USER_LIMIT_EXCEEDED' });
   });
 
+  /**
+   * **한도는 상품 단위인데 깎기는 줄 단위다.**
+   *
+   * 같은 상품의 옵션 둘(S·M)로 나눠 담으면 줄마다 따로 깎여 한도를 넘긴다 — "한 번에 2개" 에
+   * 2+2 = 4개가 담긴다. 수량 단추를 막아 봐야 옵션을 바꿔 담으면 그만이고, 1인 누적도 같다.
+   */
+  it('같은 상품의 옵션을 나눠 담아도 한 주문 한도를 넘기지 못한다', async () => {
+    findManyVariants.mockResolvedValue([
+      variant({ id: 'v-coat-s', product: { ...variant().product, maxPerOrder: 2 } }),
+      variant({ id: 'v-coat-m', product: { ...variant().product, maxPerOrder: 2 } }),
+    ]);
+
+    const q = await quoteCart({
+      lines: [
+        { variantId: 'v-coat-s', quantity: 2 },
+        { variantId: 'v-coat-m', quantity: 2 },
+      ],
+      isRemoteArea: false,
+    }, { id: 'u-1', pointBalance: 0 });
+
+    const total = q.lines.reduce((sum, l) => sum + l.quantity, 0);
+    expect(total, '옵션을 나눠 담으면 한도가 풀린다').toBe(2);
+    expect(q.lines[1]).toMatchObject({ quantity: 0, issue: 'LIMIT_EXCEEDED' });
+  });
+
+  it('같은 상품의 옵션을 나눠 담아도 1인 누적 한도를 넘기지 못한다', async () => {
+    findManyVariants.mockResolvedValue([
+      variant({ id: 'v-coat-s', product: { ...variant().product, maxPerUser: 3 } }),
+      variant({ id: 'v-coat-m', product: { ...variant().product, maxPerUser: 3 } }),
+    ]);
+    findManyOrderItems.mockResolvedValue([
+      { quantity: 1, order: { userId: 'u-1' }, variant: { productId: 'p-coat' } },
+    ]);
+
+    const q = await quoteCart({
+      lines: [
+        { variantId: 'v-coat-s', quantity: 2 },
+        { variantId: 'v-coat-m', quantity: 2 },
+      ],
+      isRemoteArea: false,
+    }, { id: 'u-1', pointBalance: 0 });
+
+    // 이미 1개를 샀으니 남은 몫은 2개다 — 첫 줄이 다 가져간다
+    expect(q.lines.reduce((sum, l) => sum + l.quantity, 0)).toBe(2);
+    expect(q.lines[1]?.issue).toBe('USER_LIMIT_EXCEEDED');
+  });
+
   it('품절이면 금액에서 빼고 표시한다 — 조용히 사라지면 안 된다', async () => {
     findManyVariants.mockResolvedValue([variant({ stock: 0 })]);
     const q = await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 1 }], isRemoteArea: false }, null);
