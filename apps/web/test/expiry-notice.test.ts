@@ -11,6 +11,8 @@ const db = vi.hoisted(() => ({
   mailTemplate: { findUnique: vi.fn<(...a: any[]) => any>() },
   // 같은 배치가 찜한 상품의 세일 종료도 알린다
   wishlistItem: { findMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])), updateMany: vi.fn<(...a: any[]) => any>() },
+  /** 다 산 사람은 부르지 않는다 — 셈은 장바구니·재입고와 같은 함수가 한다 */
+  orderItem: { findMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])) },
 }));
 vi.mock('@shop/db', () => ({ prisma: db }));
 const send = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
@@ -217,11 +219,84 @@ describe('찜한 상품의 세일 종료', () => {
   const wish = (over: Record<string, unknown> = {}) => ({
     id: 'w-1', userId: 'u-1', saleNoticedFor: null,
     product: {
+      id: 'p-1', maxPerUser: null,
       name: '와이드 팬츠', slug: 'wide-pants',
       listPrice: 89_000, salePrice: 71_000,
       saleStartsAt: new Date('2026-12-20T00:00:00+09:00'), saleEndsAt: SOON,
     },
     ...over,
+  });
+
+  /**
+   * **다 산 사람에게 "곧 끝납니다" 는 헛걸음이다.** 눌러서 와도 담기지 않는다 — 1인 누적 한도를
+   * 다 썼으니 세일이 끝나든 말든 그 사람이 할 수 있는 일이 없다. 재입고 알림과 같은 규칙이다.
+   *
+   * **표시도 걸지 않는다.** 걸어 두면 취소·반품으로 몫이 돌아와도 아직 열려 있는 그 세일을 두고
+   * 다시는 못 부른다(표시가 세일의 끝 시각이라 같은 창에서는 한 번뿐이다).
+   */
+  describe('1인 누적 한도를 다 쓴 사람', () => {
+    const bought = (quantity: number, userId = 'u-1') => [
+      { quantity, order: { userId }, variant: { productId: 'p-1' } },
+    ];
+
+    it('부르지 않는다', async () => {
+      db.wishlistItem.findMany.mockResolvedValue([wish({ product: { ...wish().product, maxPerUser: 2 } })]);
+      db.orderItem.findMany.mockResolvedValue(bought(2));
+
+      const result = await sendExpiryNotices(NOW);
+
+      expect(result.saleEnding).toBe(0);
+      expect(recordNotification).not.toHaveBeenCalled();
+    });
+
+    it('표시도 걸지 않는다 — 몫이 돌아오면 같은 세일을 두고 다시 부른다', async () => {
+      db.wishlistItem.findMany.mockResolvedValue([wish({ product: { ...wish().product, maxPerUser: 2 } })]);
+      db.orderItem.findMany.mockResolvedValue(bought(2));
+
+      await sendExpiryNotices(NOW);
+
+      expect(db.wishlistItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('몫이 남았으면 부른다', async () => {
+      db.wishlistItem.findMany.mockResolvedValue([wish({ product: { ...wish().product, maxPerUser: 3 } })]);
+      db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+      db.orderItem.findMany.mockResolvedValue(bought(2));
+
+      expect((await sendExpiryNotices(NOW)).saleEnding).toBe(1);
+    });
+
+    it('다 산 사람만 빼고 나머지는 부른다 — 한 사람이 다른 사람의 알림을 막지 않는다', async () => {
+      db.wishlistItem.findMany.mockResolvedValue([
+        wish({ id: 'w-full', userId: 'u-full', product: { ...wish().product, maxPerUser: 2 } }),
+        wish({ id: 'w-room', userId: 'u-room', product: { ...wish().product, maxPerUser: 2 } }),
+      ]);
+      db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+      db.orderItem.findMany.mockResolvedValue(bought(2, 'u-full'));
+
+      const result = await sendExpiryNotices(NOW);
+
+      expect(result.saleEnding).toBe(1);
+      expect(recordNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-room' }));
+      expect(db.wishlistItem.updateMany.mock.calls[0]?.[0].where.id).toBe('w-room');
+    });
+
+    it('한도가 없으면 세지도 않는다 — 찜 한 판에 왕복이 하나 더 나면 안 된다', async () => {
+      db.wishlistItem.findMany.mockResolvedValue([wish()]);
+      db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+
+      await sendExpiryNotices(NOW);
+
+      expect(db.orderItem.findMany).not.toHaveBeenCalled();
+    });
+
+    it('한도 칸을 읽는다 — 흉내는 select 를 무시하니 직접 못 박는다', async () => {
+      await sendExpiryNotices(NOW);
+
+      const select = db.wishlistItem.findMany.mock.calls[0]?.[0].select.product.select;
+      expect(select.maxPerUser).toBe(true);
+      expect(select.id, '상품을 모르면 이미 산 수량을 셀 수 없다').toBe(true);
+    });
   });
 
   it('하루 안에 끝나는 세일만 모은다 — 쿠폰과 달리 일주일 전은 이르다', async () => {

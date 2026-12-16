@@ -2,10 +2,11 @@ import 'server-only';
 import { prisma } from '@shop/db';
 import {
   expiryNoticeUntil, kstDate, kstDateTime, mailButton, mailLead, mailList, mailShell, mayMail, pointsExpiringSoon,
-  saleNoticeUntil, shouldNoticeSaleEnd,
+  saleNoticeUntil, shouldNoticeSaleEnd, purchaseHeadroom,
   type MailMessage,
 } from '@shop/core';
 import { onDisplay } from '~/lib/queries/catalog/shelf';
+import { purchasedKey, purchasedQuantities } from '~/lib/catalog/purchase-limit';
 import { formatNumber, type Locale } from '@shop/i18n';
 import { createTranslator } from '@shop/i18n/all';
 import { localeOf } from '~/lib/mail/recipient';
@@ -108,6 +109,11 @@ export async function sendExpiryNotices(now: Date = new Date()): Promise<ExpiryN
  *
  * **표시를 먼저 하고 보낸다.** 위의 둘과 같은 판단이다 — 못 받는 쪽이 매일 받는 쪽보다 낫다.
  * 표시는 그 세일의 **끝 시각**이라, 다음 세일이 걸리면 다시 알린다.
+ *
+ * **다 산 사람은 부르지 않는다.** 1인 누적 한도를 다 쓴 사람에게 "곧 끝납니다" 는 헛걸음이다 —
+ * 눌러서 와도 담기지 않는다(장바구니가 "다 샀습니다" 를 말한다). 재입고 알림과 같은 규칙이고
+ * 세는 함수도 하나다. 그런 줄은 **표시도 걸지 않는다** — 취소·반품으로 몫이 돌아오면 아직 열려
+ * 있는 그 세일을 두고 다시 부를 수 있어야 한다.
  */
 async function noticeEndingSales(now: Date): Promise<number> {
   const until = saleNoticeUntil(now);
@@ -121,16 +127,36 @@ async function noticeEndingSales(now: Date): Promise<number> {
       id: true, userId: true, saleNoticedFor: true,
       product: {
         select: {
-          name: true, slug: true, listPrice: true, salePrice: true,
+          id: true, name: true, slug: true, listPrice: true, salePrice: true,
           saleStartsAt: true, saleEndsAt: true,
+          // 다 산 사람에게는 보내지 않는다 — 안 읽으면 '한도 없음' 으로 보인다
+          maxPerUser: true,
         },
       },
     },
   });
 
+  /*
+   * 창 판정을 먼저 끝내고, **이미 산 수량은 한 번에 묻는다.** 줄마다 물으면 한 판에 수백 번
+   * 왕복이 난다 — 한도가 걸린 상품만 묻는 것도 재입고·장바구니와 같다.
+   */
+  const due = candidates.filter((item) =>
+    shouldNoticeSaleEnd({ ...item.product, saleNoticedFor: item.saleNoticedFor }, now),
+  );
+  const limited = due.filter((item) => item.product.maxPerUser != null);
+  const purchased = await purchasedQuantities(
+    [...new Set(limited.map((item) => item.userId))],
+    [...new Set(limited.map((item) => item.product.id))],
+  );
+
   let notified = 0;
-  for (const item of candidates) {
-    if (!shouldNoticeSaleEnd({ ...item.product, saleNoticedFor: item.saleNoticedFor }, now)) continue;
+  for (const item of due) {
+    // 몫이 없으면 표시도 걸지 않는다 — 몫이 돌아오면 같은 세일을 두고 다시 부른다
+    const headroom = purchaseHeadroom({
+      maxPerUser: item.product.maxPerUser,
+      purchased: purchased.get(purchasedKey(item.userId, item.product.id)) ?? 0,
+    });
+    if (headroom <= 0) continue;
 
     const endsAt = item.product.saleEndsAt!;
     const { count } = await prisma.wishlistItem.updateMany({
