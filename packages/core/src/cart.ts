@@ -304,6 +304,20 @@ export type LineIssue = (typeof LINE_ISSUE)[number];
  * **누적 한도를 다 쓴 줄은 품절이 아니다.** 물건은 매대에 있다 — 그 손님만 못 사는 것이고,
  * 품절이라고 말하면 재입고 알림을 걸러 간다(그래도 안 온다).
  */
+/**
+ * 이 계정이 **더 살 수 있는 수** — 누적 한도가 없으면 `Infinity`.
+ *
+ * 수를 깎는 자리와 **재입고 알림**이 같은 규칙을 봐야 한다. 다 산 사람에게 "다시 들어왔습니다"
+ * 를 보내면 알림은 가고, 사러 와서는 못 산다 — 헛걸음이다. 두 곳이 각자 세면 언젠가 어긋난다.
+ */
+export function purchaseHeadroom(input: {
+  readonly maxPerUser?: number | null;
+  readonly purchased?: number;
+}): number {
+  if (input.maxPerUser === null || input.maxPerUser === undefined) return Number.POSITIVE_INFINITY;
+  return input.maxPerUser - (input.purchased ?? 0);
+}
+
 export function clampLineQuantity(input: {
   readonly requested: number;
   readonly stock: number;
@@ -316,10 +330,7 @@ export function clampLineQuantity(input: {
 }): { readonly quantity: number; readonly issue: LineIssue | null } {
   const stock = input.stock;
   const perOrder = input.maxPerOrder ?? Number.POSITIVE_INFINITY;
-  const headroom =
-    input.maxPerUser === null || input.maxPerUser === undefined
-      ? Number.POSITIVE_INFINITY
-      : input.maxPerUser - (input.purchased ?? 0);
+  const headroom = purchaseHeadroom(input);
 
   const quantity = Math.min(input.requested, stock, perOrder, headroom);
 

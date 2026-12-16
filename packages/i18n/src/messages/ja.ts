@@ -905,6 +905,7 @@ export const ja: Dictionary = {
   'err.wishlist.tooMany': 'お気に入りは{max}件まで登録できます。',
   'err.restock.variantNotFound': 'オプションが見つかりません。',
   'err.restock.tooMany': '再入荷通知は{max}件まで登録できます。',
+  'err.restock.userLimit': 'この商品の購入可能数量をすべて使い切っているため、再入荷してもご購入いただけません。',
   'err.restock.notSellable': '販売していない商品です。',
   'err.restock.variantInactive': '販売していないオプションです。',
   'err.restock.inStock': '今ご購入いただけます。',

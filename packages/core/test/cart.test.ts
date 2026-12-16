@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { won, MoneyError } from '../src/money';
 import {
-  MIN_POINTS_USE, calculateCart, clampLineQuantity, type CartLine, type Coupon,
+  MIN_POINTS_USE, calculateCart, clampLineQuantity,
+  purchaseHeadroom, type CartLine, type Coupon,
 } from '../src/cart';
 import { couponBlocker, discountFor } from '../src/coupon-pick';
 import { DEFAULT_SHIPPING } from '../src/shipping';
@@ -430,6 +431,28 @@ describe('한 줄에서 살 수 있는 수', () => {
    * 해야 한다. 이미 산 수량은 취소·반품으로 돌아간 것을 뺀 수다(물건이 돌아왔으니 다시 살 수
    * 있어야 한다).
    */
+  /**
+   * 남은 몫은 한 함수가 센다 — **재입고 알림도 같은 것을 본다.** 다 산 사람에게 "다시
+   * 들어왔습니다" 를 보내면 알림은 가고, 사러 와서는 못 산다.
+   */
+  describe('남은 몫', () => {
+    it('한도가 없으면 끝이 없다', () => {
+      expect(purchaseHeadroom({ maxPerUser: null, purchased: 999 })).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('한도 칸이 없는 자료도 "한도 없음" 으로 다룬다 — 옛 흉내가 undefined 를 준다', () => {
+      expect(purchaseHeadroom({})).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('산 만큼 줄어든다', () => {
+      expect(purchaseHeadroom({ maxPerUser: 3, purchased: 2 })).toBe(1);
+    });
+
+    it('다 쓰면 0 이다 — 여기서 재입고 알림이 갈라진다', () => {
+      expect(purchaseHeadroom({ maxPerUser: 2, purchased: 2 })).toBe(0);
+    });
+  });
+
   describe('1인 누적 한도', () => {
     it('남은 몫까지만 담긴다', () => {
       expect(clampLineQuantity({ requested: 3, stock: 50, maxPerOrder: null, maxPerUser: 5, purchased: 4 }))

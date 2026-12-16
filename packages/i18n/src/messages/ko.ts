@@ -949,6 +949,7 @@ export const ko = {
   'err.wishlist.tooMany': '찜은 {max}개까지 담을 수 있습니다.',
   'err.restock.variantNotFound': '옵션을 찾을 수 없습니다.',
   'err.restock.tooMany': '재입고 알림은 {max}개까지 신청할 수 있습니다.',
+  'err.restock.userLimit': '이 상품의 구매 가능 수량을 모두 사용했습니다. 다시 들어와도 구매할 수 없습니다.',
   'err.restock.notSellable': '판매하지 않는 상품입니다.',
   'err.restock.variantInactive': '판매하지 않는 옵션입니다.',
   'err.restock.inStock': '지금 구매할 수 있습니다.',

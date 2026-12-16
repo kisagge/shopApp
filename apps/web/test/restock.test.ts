@@ -16,6 +16,8 @@ const db = vi.hoisted(() => ({
    * 가 삼킨다 — 메일만 보고 있던 동안 알림함 쪽은 한 번도 돌지 않았다.
    */
   notification: { createMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve({ count: 1 })) },
+  /** 1인 누적 한도를 재려면 이미 산 줄을 센다 — 장바구니와 같은 함수가 읽는다 */
+  orderItem: { findMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])) },
 }));
 vi.mock('@shop/db', () => ({ prisma: db, Prisma: { join: (parts: unknown[]) => parts } }));
 
@@ -26,6 +28,7 @@ const variant = (over: Record<string, unknown> = {}) => ({
   stock: 0,
   isActive: true,
   product: {
+    id: 'p-1', maxPerUser: null,
     status: 'ACTIVE', deletedAt: null, publishedAt: new Date('2026-01-01'),
     brand: { merchant: { status: 'APPROVED' } },
   },
@@ -41,6 +44,7 @@ beforeEach(() => {
   sent.length = 0;
   db.productVariant.findUnique.mockResolvedValue(variant());
   db.restockNotification.count.mockResolvedValue(0);
+  db.orderItem.findMany.mockResolvedValue([]);
   db.restockNotification.updateMany.mockResolvedValue({ count: 1 });
   // 기본값: 부른 줄을 전부 이긴다
   db.$queryRaw.mockImplementation(() => Promise.resolve(lastPending.map((p) => ({ id: p.id }))));
@@ -127,6 +131,7 @@ describe('해제', () => {
 describe('발송', () => {
   /** 매대에 서 있는 상품의 대기자 한 줄 — 보내는 쪽도 신청과 같은 것을 본다(isOnDisplay) */
   const onDisplay = {
+    id: 'p-1', maxPerUser: null,
     name: '울 코트', slug: 'wool-coat', status: 'ACTIVE', deletedAt: null,
     publishedAt: new Date('2026-07-01'), brand: { merchant: { status: 'APPROVED' } },
   };
@@ -299,6 +304,7 @@ describe('발송', () => {
  */
 describe('재입고를 알림함에도 남긴다', () => {
   const onDisplay = {
+    id: 'p-1', maxPerUser: null,
     name: '울 코트', slug: 'wool-coat', status: 'ACTIVE', deletedAt: null,
     publishedAt: new Date('2026-07-01'), brand: { merchant: { status: 'APPROVED' } },
   };
@@ -376,5 +382,174 @@ describe('재입고를 알림함에도 남긴다', () => {
     await notifyRestocked(['v-1']);
 
     expect(recorded()!.map((n) => n.userId)).toEqual(['u-2']);
+  });
+});
+
+/**
+ * **다 산 사람에게는 재입고를 알리지 않는다.**
+ *
+ * 알림은 오고, 눌러서 와서는 담기지 않는다 — 기다리게 해 놓고 헛걸음을 시키는 모양이다. 재고가
+ * 아니라 **그 사람의 몫**이 끝난 것이라 기다려도 풀리지 않는다.
+ *
+ * 신청 자리에서도 막고 발송 자리에서도 막는다. 걸어 둔 **뒤에** 한도까지 사면 그 신청은 남아
+ * 있으므로 신청 쪽만으로는 모자라다 — 견적과 주문 생성이 둘 다 세는 것과 같은 까닭이다.
+ */
+describe('1인 누적 한도와 재입고 알림', () => {
+  const bought = (quantity: number, userId = 'u-1') => [
+    { quantity, order: { userId }, variant: { productId: 'p-1' } },
+  ];
+  const limitedProduct = (maxPerUser: number | null) => ({
+    id: 'p-1', maxPerUser,
+    name: '울 코트', slug: 'wool-coat', status: 'ACTIVE', deletedAt: null,
+    publishedAt: new Date('2026-07-01'), brand: { merchant: { status: 'APPROVED' } },
+  });
+
+  describe('신청', () => {
+    it('몫을 다 쓴 사람은 걸 수 없다 — 기다려도 풀리지 않는다', async () => {
+      db.productVariant.findUnique.mockResolvedValue(
+        variant({ product: { ...variant().product, maxPerUser: 2 } }),
+      );
+      db.orderItem.findMany.mockResolvedValue(bought(2));
+
+      await expect(subscribeRestock('u-1', 'v-1')).rejects.toMatchObject({
+        code: 'USER_LIMIT',
+        message: 'err.restock.userLimit',
+      });
+      expect(db.restockNotification.upsert, '거절했는데 신청이 남았다').not.toHaveBeenCalled();
+    });
+
+    it('몫이 남았으면 걸 수 있다', async () => {
+      db.productVariant.findUnique.mockResolvedValue(
+        variant({ product: { ...variant().product, maxPerUser: 3 } }),
+      );
+      db.orderItem.findMany.mockResolvedValue(bought(2));
+
+      await subscribeRestock('u-1', 'v-1');
+
+      expect(db.restockNotification.upsert).toHaveBeenCalled();
+    });
+
+    it('한도가 없으면 세지도 않는다 — 대부분의 상품이 그렇다', async () => {
+      await subscribeRestock('u-1', 'v-1');
+
+      expect(db.orderItem.findMany, '한도 없는 신청이 왕복을 하나 더 한다').not.toHaveBeenCalled();
+    });
+
+    it('한도 칸을 읽는다 — 흉내는 select 를 무시하니 직접 못 박는다', async () => {
+      await subscribeRestock('u-1', 'v-1');
+
+      const select = db.productVariant.findUnique.mock.calls[0]?.[0].select.product.select;
+      expect(select.maxPerUser).toBe(true);
+      expect(select.id, '상품을 모르면 이미 산 수량을 셀 수 없다').toBe(true);
+    });
+  });
+
+  describe('발송', () => {
+    const waiting = (maxPerUser: number | null) => {
+      const row = {
+        id: 'r-1', userId: 'u-1', variantId: 'v-1',
+        user: { email: 'a@plain.test', locale: 'ko' },
+        variant: { label: '블랙 / M', product: limitedProduct(maxPerUser) },
+      };
+      lastPending = [row];
+      db.restockNotification.findMany.mockResolvedValue([row]);
+    };
+
+    it('몫을 다 쓴 사람에게는 가지 않는다', async () => {
+      waiting(2);
+      db.orderItem.findMany.mockResolvedValue(bought(2));
+
+      const r = await notifyRestocked(['v-1']);
+
+      expect(r.notified).toBe(0);
+      expect(sent, '알림은 가고 사러 와서는 못 산다').toEqual([]);
+    });
+
+    it('표시를 걸지 않는다 — 몫이 돌아오면 그때 간다', async () => {
+      waiting(2);
+      db.orderItem.findMany.mockResolvedValue(bought(2));
+
+      await notifyRestocked(['v-1']);
+
+      expect(db.$queryRaw, '표시부터 걸면 취소·반품으로 몫이 돌아와도 다시는 안 간다')
+        .not.toHaveBeenCalled();
+    });
+
+    it('몫이 남은 사람에게는 간다', async () => {
+      waiting(2);
+      db.orderItem.findMany.mockResolvedValue(bought(1));
+
+      const r = await notifyRestocked(['v-1']);
+
+      expect(r.notified).toBe(1);
+    });
+
+    it('취소·반품으로 돌아간 줄은 빼고 센다', async () => {
+      waiting(2);
+
+      await notifyRestocked(['v-1']);
+
+      const where = db.orderItem.findMany.mock.calls[0]?.[0].where;
+      expect(where.canceledAt).toBeNull();
+      expect(where.order).toEqual({ userId: { in: ['u-1'] } });
+    });
+
+    it('한도 칸을 읽는다', async () => {
+      waiting(2);
+
+      await notifyRestocked(['v-1']);
+
+      const select = db.restockNotification.findMany.mock.calls[0]?.[0]
+        .select.variant.select.product.select;
+      expect(select.maxPerUser).toBe(true);
+      expect(select.id).toBe(true);
+    });
+
+    /**
+     * **섞여 있을 때가 진짜다.** 한 사람은 다 샀고 한 사람은 몫이 남은 경우 —
+     *
+     *   · 표시(`notifiedAt`)를 **거른 뒤에** 걸어야 한다. 부른 줄 전부에 걸면 막힌 사람도
+     *     "받은 것" 이 되어, 취소·반품으로 몫이 돌아와도 다시는 안 간다.
+     *   · 셈의 열쇠에 **사람**이 들어가야 한다. 상품만으로 세면 남의 산 수량이 내 몫을 깎는다.
+     *
+     * 한 줄짜리 검사로는 둘 다 못 잡는다 — 그때는 이른 반환이 가려 준다(돌연변이 둘이
+     * 살아남아서 알았다).
+     */
+    it('다 산 사람은 빼고 남은 사람에게만 — 표시도 그 사람에게만 건다', async () => {
+      const rows = [
+        {
+          id: 'r-1', userId: 'u-full', variantId: 'v-1',
+          user: { email: 'full@plain.test', locale: 'ko' },
+          variant: { label: '블랙 / M', product: limitedProduct(2) },
+        },
+        {
+          id: 'r-2', userId: 'u-room', variantId: 'v-1',
+          user: { email: 'room@plain.test', locale: 'ko' },
+          variant: { label: '블랙 / M', product: limitedProduct(2) },
+        },
+      ];
+      lastPending = rows;
+      db.restockNotification.findMany.mockResolvedValue(rows);
+      db.orderItem.findMany.mockResolvedValue([
+        { quantity: 2, order: { userId: 'u-full' }, variant: { productId: 'p-1' } },
+      ]);
+
+      const r = await notifyRestocked(['v-1']);
+
+      expect(r.notified).toBe(1);
+      expect(sent[0], '남의 산 수량이 내 몫을 깎는다').toEqual([
+        expect.objectContaining({ userId: 'u-room' }),
+      ]);
+      // 표시는 보낸 사람에게만 — 막힌 줄까지 찍으면 몫이 돌아와도 다시는 안 간다
+      expect(db.$queryRaw.mock.calls[0]?.[2]).toEqual(['r-2']);
+    });
+
+    it('한도가 없으면 세지도 않는다', async () => {
+      waiting(null);
+
+      await notifyRestocked(['v-1']);
+
+      expect(db.orderItem.findMany).not.toHaveBeenCalled();
+    });
   });
 });

@@ -1,6 +1,6 @@
 import 'server-only';
 import { Prisma, prisma } from '@shop/db';
-import { checkRestockEligibility, isOnDisplay, MAX_RESTOCK_SUBSCRIPTIONS } from '@shop/core';
+import { checkRestockEligibility, isOnDisplay, MAX_RESTOCK_SUBSCRIPTIONS, purchaseHeadroom } from '@shop/core';
 import type { Locale } from '@shop/i18n';
 import { restockMail } from '~/lib/mail/notices';
 import { getMailWording, type MailWording } from '~/lib/mail/templates';
@@ -8,6 +8,7 @@ import { localeOf } from '~/lib/mail/recipient';
 import { getMailer } from '@shop/mail';
 import { absoluteUrl } from '~/lib/urls';
 import { recordNotifications, type NoticeInput } from '~/lib/notifications/record';
+import { purchasedKey, purchasedQuantities } from '~/lib/catalog/purchase-limit';
 
 /**
  * 재입고 알림.
@@ -100,6 +101,7 @@ export async function subscribeRestock(userId: string, variantId: string): Promi
       stock: true, isActive: true,
       product: {
         select: {
+          id: true, maxPerUser: true,
           status: true, deletedAt: true, publishedAt: true,
           brand: { select: { merchant: { select: { status: true } } } },
         },
@@ -127,6 +129,25 @@ export async function subscribeRestock(userId: string, variantId: string): Promi
     productSellable,
   });
   if (!eligibility.ok) throw new RestockError(eligibility.code, eligibility.message);
+
+  /*
+   * **다 산 사람에게는 걸어 둘 이유가 없다.**
+   *
+   * 알림은 오고, 사러 와서는 못 산다 — 기다리게 해 놓고 헛걸음을 시키는 모양이다. 재고가
+   * 아니라 **그 사람의 몫**이 끝난 것이라 기다려도 풀리지 않는다. 그래서 신청 자리에서 거절하고
+   * 까닭을 말한다(품절과 다른 말이다). 셈은 장바구니와 같은 함수가 한다.
+   */
+  // `!= null` — 한도 칸이 없는 자료(옛 흉내·부분 select)에서 undefined 가 새어 나간다
+  if (p.maxPerUser != null) {
+    const purchased = await purchasedQuantities([userId], [p.id]);
+    const headroom = purchaseHeadroom({
+      maxPerUser: p.maxPerUser,
+      purchased: purchased.get(purchasedKey(userId, p.id)) ?? 0,
+    });
+    if (headroom <= 0) {
+      throw new RestockError('USER_LIMIT', 'err.restock.userLimit', 409, { max: p.maxPerUser });
+    }
+  }
 
   const count = await prisma.restockNotification.count({
     where: { userId, notifiedAt: null },
@@ -190,6 +211,7 @@ export async function notifyRestocked(variantIds: readonly string[]): Promise<No
           // 매대에 서 있는지 묻는 데 필요한 것들 — 판단은 core 가 한다
           product: {
             select: {
+              id: true, maxPerUser: true,
               name: true, slug: true, status: true, deletedAt: true, publishedAt: true,
               brand: { select: { merchant: { select: { status: true } } } },
             },
@@ -221,6 +243,33 @@ export async function notifyRestocked(variantIds: readonly string[]): Promise<No
   });
   if (live.length === 0) return { notified: 0, variantIds: [] };
 
+  /*
+   * **다 산 사람은 부르지 않는다.**
+   *
+   * 신청 자리에서도 막지만 그것으로는 모자라다 — 걸어 둔 **뒤에** 한도까지 사면 그 신청은
+   * 남아 있다. 알림은 가고, 눌러서 와서는 담기지 않는다(장바구니가 "다 샀습니다" 를 말한다).
+   * 재고가 아니라 그 사람의 몫이 끝난 것이라 기다려도 풀리지 않는다.
+   *
+   * **신청은 지우지 않는다.** 취소·반품으로 몫이 돌아오면 그때 간다 — 매대에서 내려간 상품을
+   * 두고 적어 둔 것과 같은 규칙이다.
+   *
+   * **표시를 걸기 전에 거른다.** 표시부터 하면 그 사람은 받지도 못한 알림을 받은 것이 되고,
+   * 몫이 돌아와도 다시는 안 간다.
+   */
+  const limited = live.filter((row) => row.variant.product.maxPerUser != null);
+  const purchased = await purchasedQuantities(
+    [...new Set(limited.map((row) => row.userId))],
+    [...new Set(limited.map((row) => row.variant.product.id))],
+  );
+  const canBuy = live.filter((row) => {
+    const product = row.variant.product;
+    return purchaseHeadroom({
+      maxPerUser: product.maxPerUser,
+      purchased: purchased.get(purchasedKey(row.userId, product.id)) ?? 0,
+    }) > 0;
+  });
+  if (canBuy.length === 0) return { notified: 0, variantIds: [] };
+
   const now = new Date();
 
   /**
@@ -240,12 +289,12 @@ export async function notifyRestocked(variantIds: readonly string[]): Promise<No
   const claimed = await prisma.$queryRaw<{ id: string }[]>`
     UPDATE restock_notifications
        SET "notifiedAt" = ${now}
-     WHERE id IN (${Prisma.join(live.map((p) => p.id))})
+     WHERE id IN (${Prisma.join(canBuy.map((p) => p.id))})
        AND "notifiedAt" IS NULL
     RETURNING id
   `;
   const won = new Set(claimed.map((row) => row.id));
-  const mine = live.filter((p) => won.has(p.id));
+  const mine = canBuy.filter((p) => won.has(p.id));
   // 다른 실행이 전부 먼저 가져갔다
   if (mine.length === 0) return { notified: 0, variantIds: [] };
 

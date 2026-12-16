@@ -9,6 +9,7 @@ import {
 import {
   type CartQuoteRequest, type CartQuoteResponse, type CartQuoteLine, type LineIssue,
 } from '@shop/contract';
+import { purchasedKey, purchasedQuantities } from '~/lib/catalog/purchase-limit';
 import { getShippingPolicy } from '~/lib/shipping-policy';
 
 /**
@@ -43,47 +44,6 @@ export async function quoteCart(
  *
  * 응답에 얹지 않는 이유 — 브라우저가 알 필요가 없고, 견적 응답 모양이 계약이다.
  */
-/**
- * 이 계정이 그 상품들을 **이미 산 수량** — 누적 한도를 재는 축이다.
- *
- * **취소·반품으로 돌아간 줄은 빼고 센다**(`canceledAt`). 물건이 돌아왔으면 그 몫은 다시 살 수
- * 있어야 한다 — 전액 취소·부분 취소·반품 완료가 모두 그 칸을 찍는다.
- *
- * **결제 대기도 센다.** 안 세면 창을 여럿 띄워 한도를 넘길 수 있다(재고 홀드와 같은 이유).
- * 결제까지 안 가고 버린 주문은 배치가 풀면서 그 칸을 찍으므로 몫이 되돌아온다.
- *
- * 한도가 없는 상품은 묻지 않는다 — 대부분의 장바구니가 그렇고, 그때는 이 왕복이 통째로 없다.
- * 손님이 로그인하지 않았으면 셀 자리가 없다(주문은 로그인이 있어야 하므로, 진실은 주문 생성
- * 때 다시 센다).
- */
-async function purchasedQuantities(
-  userId: string | null,
-  productIds: readonly string[],
-): Promise<Map<string, number>> {
-  if (userId === null || productIds.length === 0) return new Map();
-
-  /*
-   * **줄은 옵션에 묶여 있다**(`variantId`) — 상품 기준으로 세려면 관계를 타야 한다. `groupBy` 는
-   * 관계 칸으로 묶지 못하므로 줄을 받아 와 여기서 더한다. 한 손님이 한 상품에서 가진 줄은 많아야
-   * 몇 개이고, 애초에 **누적 한도가 걸린 상품만** 묻는다.
-   */
-  const rows = await prisma.orderItem.findMany({
-    where: {
-      canceledAt: null,
-      order: { userId },
-      variant: { productId: { in: [...productIds] } },
-    },
-    select: { quantity: true, variant: { select: { productId: true } } },
-  });
-
-  const sums = new Map<string, number>();
-  for (const row of rows) {
-    const id = row.variant.productId;
-    sums.set(id, (sums.get(id) ?? 0) + row.quantity);
-  }
-  return sums;
-}
-
 export async function quoteCartDetailed(
   input: QuoteInput,
   /**
@@ -138,8 +98,13 @@ export async function quoteCartDetailed(
     getShippingPolicy(),
   ]);
   const byId = new Map(variants.map((v) => [v.id, v]));
+  /*
+   * 이미 산 수량은 재입고 알림과 **같은 함수**로 센다 — 각자 세면 언젠가 어긋나고, 어긋나는
+   * 쪽이 손님에게는 헛걸음이다. 로그인하지 않았으면 셀 자리가 없다(주문은 로그인이 있어야
+   * 하므로 진실은 주문 생성이 다시 센다). 한도가 없는 상품은 묻지 않는다.
+   */
   const purchased = await purchasedQuantities(
-    viewer?.id ?? null,
+    viewer ? [viewer.id] : [],
     variants.filter((v) => v.product.maxPerUser !== null).map((v) => v.product.id),
   );
   // 예약 할인이 걸린 상품은 시간이 지나면 값이 바뀐다 — 이 견적의 '지금' 을 한 번 정한다
@@ -171,7 +136,7 @@ export async function quoteCartDetailed(
       stock: v.stock,
       maxPerOrder: v.product.maxPerOrder,
       maxPerUser: v.product.maxPerUser,
-      purchased: purchased.get(v.product.id) ?? 0,
+      purchased: viewer ? purchased.get(purchasedKey(viewer.id, v.product.id)) ?? 0 : 0,
     });
 
     return {

@@ -141,7 +141,7 @@ describe('담아 둔 사이에 생긴 문제를 알린다', () => {
     findManyVariants.mockResolvedValue([
       variant({ stock: 50, product: { ...variant().product, maxPerUser: 3 } }),
     ]);
-    findManyOrderItems.mockResolvedValue([{ quantity: 2, variant: { productId: 'p-coat' } }]);
+    findManyOrderItems.mockResolvedValue([{ quantity: 2, order: { userId: 'u-1' }, variant: { productId: 'p-coat' } }]);
 
     const q = await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 3 }], isRemoteArea: false }, {
       id: 'u-1', pointBalance: 0,
@@ -154,7 +154,7 @@ describe('담아 둔 사이에 생긴 문제를 알린다', () => {
     findManyVariants.mockResolvedValue([
       variant({ stock: 50, product: { ...variant().product, maxPerUser: 2 } }),
     ]);
-    findManyOrderItems.mockResolvedValue([{ quantity: 2, variant: { productId: 'p-coat' } }]);
+    findManyOrderItems.mockResolvedValue([{ quantity: 2, order: { userId: 'u-1' }, variant: { productId: 'p-coat' } }]);
 
     const q = await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 1 }], isRemoteArea: false }, {
       id: 'u-1', pointBalance: 0,
@@ -173,7 +173,7 @@ describe('담아 둔 사이에 생긴 문제를 알린다', () => {
 
     const where = findManyOrderItems.mock.calls[0]?.[0].where;
     expect(where.canceledAt, '돌려준 몫까지 세면 다시 살 수 없다').toBeNull();
-    expect(where.order).toEqual({ userId: 'u-1' });
+    expect(where.order).toEqual({ userId: { in: ['u-1'] } });
   });
 
   it('누적 한도가 없는 상품은 묻지도 않는다 — 대부분의 장바구니가 그렇다', async () => {

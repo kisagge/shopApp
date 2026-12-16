@@ -910,6 +910,7 @@ export const en: Dictionary = {
   'err.wishlist.tooMany': 'You can save up to {max} items.',
   'err.restock.variantNotFound': "We couldn't find that option.",
   'err.restock.tooMany': 'You can have up to {max} restock alerts.',
+  'err.restock.userLimit': 'You have reached the purchase limit for this product, so a restock will not help.',
   'err.restock.notSellable': 'This product is not on sale.',
   'err.restock.variantInactive': 'This option is not on sale.',
   'err.restock.inStock': 'It is available to buy right now.',
