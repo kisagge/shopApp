@@ -189,27 +189,34 @@ export async function quoteCartDetailed(
   // 실제로 살 수 있는 줄만 금액 계산에 넣는다
   const payableLines: CartLine[] = lines
     .filter((l) => l.quantity > 0)
-    .map((l) => ({
-      variantId: l.variantId,
-      productName: l.productName,
-      listPrice: won(l.listPrice),
-      salePrice: won(l.unitPrice),
-      quantity: l.quantity,
-      /**
-       * 쿠폰 대상 판정에 쓰는 id 들.
+    .map((l) => {
+      /*
+       * **수량이 있는 줄은 옵션이 반드시 있다** — 없는 줄은 위에서 `NOT_FOUND` 로 0 이 되어
+       * 여기까지 오지 않는다.
        *
-       * 화면에 내려가는 줄(lines)에는 얹지 않는다 — 응답 모양을 바꾸지
-       * 않으려는 것도 있고, 브라우저가 알 필요도 없는 값이다.
-       * 계산에 넘기는 줄에만 붙인다.
+       * 예전에는 "있으면 붙이고 없으면 말고" 로 적혀 있었다. 그 뒷가지는 돌지 않는 가지였지만,
+       * **돌았다면 대상이 정해진 쿠폰이 조용히 안 걸렸을 것이다**(id 가 없는 줄은 대상이
+       * 아니라고 읽는다). 돈이 새는 쪽이 아니라 손님이 못 받는 쪽이라 더 조용하다 — 그래서
+       * 없는 가지를 두지 않는다.
        */
-      ...(byId.get(l.variantId)
-        ? {
-            productId: byId.get(l.variantId)!.product.id,
-            brandId: byId.get(l.variantId)!.product.brandId,
-            categoryId: byId.get(l.variantId)!.product.categoryId,
-          }
-        : {}),
-    }));
+      const v = byId.get(l.variantId)!;
+      return {
+        variantId: l.variantId,
+        productName: l.productName,
+        listPrice: won(l.listPrice),
+        salePrice: won(l.unitPrice),
+        quantity: l.quantity,
+        /**
+         * 쿠폰 대상 판정에 쓰는 id 들.
+         *
+         * 화면에 내려가는 줄(lines)에는 얹지 않는다 — 응답 모양을 바꾸지 않으려는 것도 있고,
+         * 브라우저가 알 필요도 없는 값이다. 계산에 넘기는 줄에만 붙인다.
+         */
+        productId: v.product.id,
+        brandId: v.product.brandId,
+        categoryId: v.product.categoryId,
+      };
+    });
 
   /**
    * 최소 주문 금액을 여기서 미리 재지 않는다.
