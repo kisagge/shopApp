@@ -161,6 +161,8 @@ export const en: Dictionary = {
   'product.allSoldOut': 'All options sold out',
   'product.saleUntil': 'Limited time · until {when}',
   'product.limitPerUser': 'Limit {count} per customer',
+  'product.limitUsedUp': 'You have reached the purchase limit for this product',
+  'product.limitRemaining': 'You can buy {count} more',
   'product.limitPerOrder': 'Up to {count} per order',
   'product.rewardLabel': 'Points',
   'product.rewardValue': 'Earns {points} points ({percent}%)',

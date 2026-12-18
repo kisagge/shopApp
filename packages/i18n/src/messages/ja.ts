@@ -157,6 +157,8 @@ export const ja: Dictionary = {
   'product.allSoldOut': '全オプション売り切れ',
   'product.saleUntil': '期間限定 · {when} まで',
   'product.limitPerUser': 'お一人様{count}点限り',
+  'product.limitUsedUp': 'この商品の購入可能数量をすべて使い切りました',
+  'product.limitRemaining': 'あと{count}点購入できます',
   'product.limitPerOrder': '1回{count}点まで購入可能',
   'product.rewardLabel': 'ポイント',
   'product.rewardValue': 'ご購入で{points}Pたまります ({percent}%)',

@@ -168,6 +168,8 @@ export const ko = {
   'product.allSoldOut': '전 옵션 품절',
   'product.saleUntil': '기간 한정 · {when} 전까지',
   'product.limitPerUser': '1인 {count}개 한정',
+  'product.limitUsedUp': '이 상품의 구매 가능 수량을 모두 사용했습니다',
+  'product.limitRemaining': '{count}개 더 구매할 수 있습니다',
   'product.limitPerOrder': '1회 {count}개까지 구매 가능',
   'product.rewardLabel': '적립',
   'product.rewardValue': '구매 시 {points}P 적립 ({percent}%)',

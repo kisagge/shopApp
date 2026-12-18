@@ -6,9 +6,11 @@ import { Badge, Price } from '@shop/ui';
 import {
   GRADE_REWARD_PERCENT, percentOf,
   productStructuredData, breadcrumbStructuredData,
+  purchaseHeadroom,
 } from '@shop/core';
 import { formatDateTime, formatMoney, formatNumber } from '@shop/i18n';
 import { getViewer } from '~/lib/viewer';
+import { purchasedKey, purchasedQuantities } from '~/lib/catalog/purchase-limit';
 import { absoluteUrl } from '~/lib/urls';
 import { getSubscribedVariantIds } from '~/lib/restock/query';
 import { getProductBySlug, getProductSlugMovedTo } from '~/lib/queries/catalog/products';
@@ -108,7 +110,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
    * 준비된 뒤에도 **화면 아래쪽 조회가 끝날 때까지 아무 픽셀도 나가지
    * 않았다.** 아래쪽은 Suspense 로 내려보내고 여기서는 히어로만 챙긴다.
    */
-  const [wishlisted, restockOn, coupons, grade] = await Promise.all([
+  const [wishlisted, restockOn, coupons, grade, purchased] = await Promise.all([
     viewer ? getWishlistedIds(viewer.id, [product.id]) : Promise.resolve(new Set<string>()),
     // 품절 옵션에 이미 알림을 걸어 뒀는지. 옵션마다 물으면 옵션 수만큼 쿼리가 나간다.
     viewer
@@ -118,7 +120,29 @@ export default async function ProductPage({ params, searchParams }: Params) {
     listDownloadableCoupons({ userId: viewer?.id ?? null, product: { id: product.id, brandId: product.brandId, categoryId: product.categoryId } }),
     // 적립률도 이 사람에게 달린 값이다 — 혼자 앞에 세워 두면 왕복이 한 번 더 직렬로 쌓인다
     viewer ? getEffectiveGrade(viewer.id) : Promise.resolve(null),
+    /*
+     * **이 사람이 이 상품을 얼마나 더 살 수 있는가.**
+     *
+     * 상세의 상품 읽기는 캐시를 지나므로 사람마다 다른 값을 거기 실을 수 없다 — 대신 **캐시
+     * 밖**인 이 묶음에서 묻는다(찜·재입고 신청·쿠폰·등급이 이미 그렇게 온다). 한도가 없는
+     * 상품은 묻지 않는다: 대부분이 그렇고, 그때는 이 왕복이 통째로 없다.
+     */
+    viewer && product.maxPerUser !== null
+      ? purchasedQuantities([viewer.id], [product.id])
+      : Promise.resolve(new Map<string, number>()),
   ]);
+
+  /** 더 살 수 있는 수 — 한도가 없으면 null(무한) */
+  const remaining =
+    product.maxPerUser === null
+      ? null
+      : Math.max(
+          0,
+          purchaseHeadroom({
+            maxPerUser: product.maxPerUser,
+            purchased: viewer ? purchased.get(purchasedKey(viewer.id, product.id)) ?? 0 : 0,
+          }),
+        );
   /**
    * 여기 적는 적립률은 **실제로 붙을 적립률이어야 한다.**
    *
@@ -315,6 +339,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
             product={product}
             loggedIn={viewer !== null}
             restockOn={[...restockOn]}
+            remaining={remaining}
           />
 
           {/* 이 상품을 봤다고 기기에 적는다. 화면에는 나오지 않는다. */}

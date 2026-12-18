@@ -100,7 +100,7 @@ describe('못 누르는 버튼이 이유를 말한다', () => {
   });
 
   it('장바구니 담기 — 옵션을 고르기 전', () => {
-    render(<ProductOptions product={product} loggedIn={false} restockOn={[]} />);
+    render(<ProductOptions product={product} loggedIn={false} restockOn={[]} remaining={null} />);
     const add = screen.getByRole('button', { name: '장바구니 담기' });
 
     expect(add).toHaveAttribute('aria-disabled', 'true');

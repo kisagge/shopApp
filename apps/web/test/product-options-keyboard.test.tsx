@@ -58,7 +58,7 @@ const status = () =>
 describe('키보드로 옵션 고르기', () => {
   it('탭은 묶음마다 한 번만 멈추고, 화살표가 품절 옵션에도 멈춰 고른다 — 이름이 품절을 말한다', async () => {
     const user = userEvent.setup();
-    render(<ProductOptions product={product} loggedIn restockOn={[]} />);
+    render(<ProductOptions product={product} loggedIn restockOn={[]} remaining={null} />);
 
     await user.tab();
     expect(document.activeElement).toBe(within(group('색상')).getByRole('radio', { name: '블랙' }));
@@ -83,7 +83,7 @@ describe('키보드로 옵션 고르기', () => {
 
   it('품절 옵션에 멈추면 알림 영역이 말하고, 다음 탭이 재입고 알림 신청으로 간다', async () => {
     const user = userEvent.setup();
-    render(<ProductOptions product={product} loggedIn restockOn={[]} />);
+    render(<ProductOptions product={product} loggedIn restockOn={[]} remaining={null} />);
     await user.tab();
     await user.keyboard('{ArrowRight}'); // 아이보리
     await user.tab();
@@ -96,7 +96,7 @@ describe('키보드로 옵션 고르기', () => {
 
   it('색을 바꿔 골라 둔 사이즈가 품절이 되면 — 초점이 색에 있어도 — 알림 영역이 말한다', async () => {
     const user = userEvent.setup();
-    render(<ProductOptions product={product} loggedIn restockOn={[]} />);
+    render(<ProductOptions product={product} loggedIn restockOn={[]} remaining={null} />);
     await user.tab(); // 블랙
     await user.keyboard('{ArrowLeft}{ArrowRight}'); // 블랙을 확실히 고른다(돌아서 제자리)
     await user.tab();
@@ -117,7 +117,7 @@ describe('키보드로 옵션 고르기', () => {
    */
   it('수량을 줄일 수 있고, 1 아래로는 내려가지 않는다', async () => {
     const user = userEvent.setup();
-    render(<ProductOptions product={product} loggedIn restockOn={[]} />);
+    render(<ProductOptions product={product} loggedIn restockOn={[]} remaining={null} />);
     await user.click(within(group('색상')).getByRole('radio', { name: '블랙' }));
     await user.click(within(group('사이즈')).getByRole('radio', { name: 'M' }));
 
@@ -146,7 +146,7 @@ describe('키보드로 옵션 고르기', () => {
    */
   it('옵션을 고르기 전에 담기를 눌러도 아무것도 담기지 않는다', async () => {
     const user = userEvent.setup();
-    render(<ProductOptions product={product} loggedIn restockOn={[]} />);
+    render(<ProductOptions product={product} loggedIn restockOn={[]} remaining={null} />);
     const add = screen.getByRole('button', { name: '장바구니 담기' });
     expect(add).toHaveAttribute('aria-disabled', 'true');
 
@@ -158,7 +158,7 @@ describe('키보드로 옵션 고르기', () => {
 
   it('한 벌만 고른 채 담기를 눌러도 담기지 않는다 — 조합이 아직 없다', async () => {
     const user = userEvent.setup();
-    render(<ProductOptions product={product} loggedIn restockOn={[]} />);
+    render(<ProductOptions product={product} loggedIn restockOn={[]} remaining={null} />);
     await user.click(within(group('색상')).getByRole('radio', { name: '블랙' }));
 
     await user.click(screen.getByRole('button', { name: '장바구니 담기' }));
@@ -169,7 +169,7 @@ describe('키보드로 옵션 고르기', () => {
 
   it('수량을 올려 두고 재고가 적은 옵션으로 옮기면 그 재고까지만 담긴다', async () => {
     const user = userEvent.setup();
-    render(<ProductOptions product={product} loggedIn restockOn={[]} />);
+    render(<ProductOptions product={product} loggedIn restockOn={[]} remaining={null} />);
     await user.click(within(group('색상')).getByRole('radio', { name: '블랙' }));
     await user.click(within(group('사이즈')).getByRole('radio', { name: 'M' }));
     const increase = screen.getByRole('button', { name: '수량 늘리기' });

@@ -40,7 +40,7 @@ beforeEach(() => {
 describe('상품 화면의 바로 구매', () => {
   it('옵션을 고르기 전에는 누를 수 없다고 말하고 아무 데도 가지 않는다', async () => {
     const user = userEvent.setup();
-    render(<ProductOptions product={product} loggedIn restockOn={[]} />);
+    render(<ProductOptions product={product} loggedIn restockOn={[]} remaining={null} />);
 
     const buy = screen.getByRole('button', { name: '옵션을 선택하세요' });
     expect(buy.getAttribute('aria-disabled')).toBe('true');
@@ -52,7 +52,7 @@ describe('상품 화면의 바로 구매', () => {
 
   it('고르고 누르면 그 옵션과 수량을 들고 결제 화면으로 간다', async () => {
     const user = userEvent.setup();
-    render(<ProductOptions product={product} loggedIn restockOn={[]} />);
+    render(<ProductOptions product={product} loggedIn restockOn={[]} remaining={null} />);
 
     await user.click(screen.getByRole('radio', { name: 'M' }));
     await user.click(screen.getByRole('button', { name: '바로 구매' }));
@@ -74,7 +74,7 @@ describe('상품 화면의 바로 구매', () => {
       ],
     });
     const before = structuredClone(useCartStore.getState().items);
-    render(<ProductOptions product={product} loggedIn restockOn={[]} />);
+    render(<ProductOptions product={product} loggedIn restockOn={[]} remaining={null} />);
 
     await user.click(screen.getByRole('radio', { name: 'M' }));
     await user.click(screen.getByRole('button', { name: '바로 구매' }));
@@ -84,7 +84,7 @@ describe('상품 화면의 바로 구매', () => {
 
   it('담은 것은 이 탭에만 남는다', async () => {
     const user = userEvent.setup();
-    render(<ProductOptions product={product} loggedIn restockOn={[]} />);
+    render(<ProductOptions product={product} loggedIn restockOn={[]} remaining={null} />);
 
     await user.click(screen.getByRole('radio', { name: 'M' }));
     await user.click(screen.getByRole('button', { name: '바로 구매' }));

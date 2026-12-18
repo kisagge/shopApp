@@ -22,11 +22,19 @@ export function ProductOptions({
   product,
   loggedIn,
   restockOn,
+  remaining,
 }: {
   product: ProductDetail;
   loggedIn: boolean;
   /** 이미 재입고 알림을 걸어 둔 옵션 id 들 */
   restockOn: readonly string[];
+  /**
+   * 이 사람이 **더 살 수 있는 수**. 한도가 없으면 null.
+   *
+   * 서버가 센다 — 상품 읽기는 캐시를 지나므로 사람마다 다른 값은 캐시 밖에서 온다. 0 이면
+   * 물건은 매대에 있어도 이 사람은 못 산다(품절과 다른 말이다).
+   */
+  remaining: number | null;
 }) {
   const t = useT();
   const [picked, setPicked] = useState<Record<string, string>>({});
@@ -88,7 +96,15 @@ export function ProductOptions({
    * 올려 두고 재고 1 개인 L 로 지나가면 "4" 가 그대로 남아 담겼다. 키보드 사용자는 사이즈를 훑기만 해도 이 상태가 된다.
    * 상태를 고쳐 쓰지 않고 그릴 때 잘라 쓴다 — 다시 재고 많은 옵션으로 돌아가면 올려 둔 수량이 살아 있는 편이 낫다.
    */
-  const shownQuantity = selected && selected.stock > 0 ? Math.max(1, Math.min(quantity, selected.stock)) : quantity;
+  /*
+   * 재고와 같은 까닭으로 **남은 몫도 수량을 자른다.** 재고는 옵션 단위, 한도는 상품 단위라 둘
+   * 다 본다 — 담고 나서 장바구니가 줄이면 손님은 고르고 누른 뒤에 알게 된다.
+   */
+  const room = remaining ?? Number.POSITIVE_INFINITY;
+  const shownQuantity =
+    selected && selected.stock > 0
+      ? Math.max(1, Math.min(quantity, selected.stock, room))
+      : quantity;
 
   return (
     <div className="flex flex-col gap-6">
@@ -156,7 +172,28 @@ export function ProductOptions({
         품절된 옵션을 고르면 담기 대신 재입고 알림을 준다.
         살 수 없는 화면에서 할 수 있는 일이 아무것도 없으면 그냥 떠난다.
       */}
-      {selected && selected.stock <= 0 ? (
+      {/*
+        **이미 좀 산 사람에게는 남은 수를 말한다.** 상세 위쪽은 "1인 3개 한정" 이라고 적는데, 그
+        사람에게 쓸모 있는 숫자는 **남은 수**다 — 둘을 겹쳐 말하지 않도록 한도를 다 쓰지 않은
+        사람에게만, 그리고 산 적이 있을 때만 적는다(아직 하나도 안 샀으면 위의 한 줄로 충분하다).
+      */}
+      {remaining !== null && remaining > 0 && remaining < (product.maxPerUser ?? Infinity) && (
+        <p className="text-[13px] text-[var(--fg-secondary)]">
+          {t('product.limitRemaining', { count: remaining })}
+        </p>
+      )}
+
+      {/*
+        **몫을 다 쓴 사람에게는 담기를 내밀지 않는다.** 물건은 매대에 있지만 이 사람은 못 산다 —
+        담아도 장바구니가 0 으로 줄이고, 재입고 알림은 더더욱 뜻이 없다(재고가 아니라 그 사람의
+        몫이 끝났으니 들어와도 못 산다). 품절보다 먼저 보는 까닭은, 품절이라고 말하면 손님이
+        재입고 알림을 걸러 가기 때문이다.
+      */}
+      {remaining !== null && remaining <= 0 ? (
+        <p role="status" className="rounded-md bg-[var(--surface-2)] px-4 py-3 text-[13px] text-[var(--fg-secondary)]">
+          {t('product.limitUsedUp')}
+        </p>
+      ) : selected && selected.stock <= 0 ? (
         <RestockButton
           variantId={selected.id}
           optionLabel={selected.label}
