@@ -99,6 +99,8 @@ export function sellableBrand() {
 type ListRow = {
   id: string;
   slug: string; name: string; listPrice: number; salePrice: number | null;
+  /** 캐시를 지나므로 Date 가 아니라 글자로 올 수 있다 — 아래 publishedAt 과 같은 까닭이다 */
+  saleStartsAt: Date | string | null; saleEndsAt: Date | string | null;
   maxPerOrder: number | null; maxPerUser: number | null;
   ratingSum: number; reviewCount: number;
   /**

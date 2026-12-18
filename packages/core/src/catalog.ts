@@ -217,10 +217,20 @@ export function searchTextFor(input: { name: string; brandName: string }): strin
 export interface SalePricing {
   readonly listPrice: number;
   readonly salePrice: number | null;
-  /** null 이면 "지금부터" */
-  readonly saleStartsAt?: Date | string | null;
-  /** null 이면 "끝이 없다" */
-  readonly saleEndsAt?: Date | string | null;
+  /**
+   * null 이면 "지금부터".
+   *
+   * **선택이 아니라 필수다.** 선택으로 두었더니 창을 안 싣고 넘기는 자리가 생겼고, 그때 이 규칙은
+   * "창 없음" 으로 읽어 **예약 세일과 끝난 세일을 전부 할인가로** 셈했다 — 운영 목록이 실제로 그
+   * 모양이었다(줄은 "할인 기간 지남" 이라고 적으면서 값은 할인가였다).
+   *
+   * 칸을 이름으로 읽는 자리는 타입이 잡아 주지만, **통째로 펼쳐 넘기는 자리**(`{ ...row }`)는
+   * 선택적인 칸이 조용히 빠진다. 필수로 두면 그 자리도 컴파일에서 걸린다 — 창이 없는 상품은
+   * `null` 을 적어 **없다고 말해야** 한다.
+   */
+  readonly saleStartsAt: Date | string | null;
+  /** null 이면 "끝이 없다" — 위와 같은 까닭으로 필수다 */
+  readonly saleEndsAt: Date | string | null;
 }
 
 /**

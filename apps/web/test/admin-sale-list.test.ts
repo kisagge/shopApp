@@ -85,6 +85,34 @@ describe('예약 할인 목록', () => {
  * 세일은 끝나면 값이 제자리로 돌아오지만 한도는 걸어 둔 채로 남는다 — 한정 판매가 끝난 뒤에도
  * "1인 1개" 가 그대로면 팔리지 않는 이유가 아무 데도 안 적힌다. 그래서 한 자리에 모아 본다.
  */
+/**
+ * **줄이 세일 창을 싣는다.** 목록 화면은 `sellingPriceOf(p, now)` 로 그 줄의 파는 값을 셈하는데,
+ * 창이 줄에 없으면 그 규칙은 "창 없음" 으로 읽어 **예약 세일과 끝난 세일을 전부 할인가로** 적는다 —
+ * 바로 옆 뱃지는 "할인 기간 지남" 이라고 말하는데 값은 할인가인, 서로 다른 말을 하는 한 줄이 된다.
+ *
+ * 창을 선택적 칸으로 두었던 것이 그 침묵의 뿌리였다(지금은 `SalePricing` 에서 필수다).
+ */
+describe('줄이 싣는 세일 창', () => {
+  it('창을 그대로 싣는다 — 화면이 판매가를 셈하는 데 쓴다', async () => {
+    const starts = new Date('2026-12-20T00:00:00+09:00');
+    const ends = new Date('2026-12-25T00:00:00+09:00');
+    db.product.findMany.mockResolvedValue([row({ saleStartsAt: starts, saleEndsAt: ends })]);
+
+    const { rows } = await getAdminProducts(admin, {});
+
+    expect(rows[0]).toMatchObject({ saleStartsAt: starts, saleEndsAt: ends });
+  });
+
+  it('창이 없으면 null 로 싣는다 — 없다고 말해야 규칙이 "지금부터" 로 읽는다', async () => {
+    db.product.findMany.mockResolvedValue([row()]);
+
+    const { rows } = await getAdminProducts(admin, {});
+
+    expect(rows[0]?.saleStartsAt).toBeNull();
+    expect(rows[0]?.saleEndsAt).toBeNull();
+  });
+});
+
 describe('구매 수량 한도 목록', () => {
   it('거르개는 한도가 적힌 상품만 모은다 — 상태는 묻지 않는다', async () => {
     await getAdminProducts(admin, { limit: true });

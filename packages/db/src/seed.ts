@@ -168,6 +168,20 @@ interface SeedProduct {
 }
 
 /**
+ * 시드 자료를 **세일 규칙이 받는 모양**으로 바꾼다.
+ *
+ * 자료는 짧게 쓴다 — 창이 없는 상품이 대부분이라 수백 줄에 `null` 을 두 번씩 적을 이유가 없다.
+ * 대신 규칙에 넘기는 **이 자리에서 없음을 말한다.** 창은 `SalePricing` 에서 필수라, 안 적고
+ * 넘기면 규칙이 "지금부터 끝없이" 로 읽어 **예약 세일을 시드하자마자 할인가로** 만든다.
+ */
+const salePricingOf = (p: SeedProduct) => ({
+  listPrice: p.listPrice,
+  salePrice: p.salePrice,
+  saleStartsAt: p.saleStartsAt ?? null,
+  saleEndsAt: p.saleEndsAt ?? null,
+});
+
+/**
  * 홈 히어로 문구. 예전에는 seed-banners 스크립트에만 있었다 —
  * 사진을 올리는 김에 만들던 것이라, 사진이 없는 곳에는 배너도 없었다.
  */
@@ -859,7 +873,7 @@ async function main(): Promise<void> {
         // 검색이 보는 칸. 어드민 쓰기 경로와 같은 규칙을 쓴다 — 여기서
         // 빠뜨렸더니 갓 시드한 DB 에서 검색이 아무것도 못 찾았다.
         searchText: searchTextFor({ name: p.name, brandName: brand.name }),
-        salePrice: p.salePrice, sellingPrice: sellingPriceOf(p, seededAt),
+        salePrice: p.salePrice, sellingPrice: sellingPriceOf(salePricingOf(p), seededAt),
         saleStartsAt: p.saleStartsAt ?? null, saleEndsAt: p.saleEndsAt ?? null,
         maxPerOrder: p.maxPerOrder ?? null, maxPerUser: p.maxPerUser ?? null,
         brandId: brand.id, categoryId: category.id,
@@ -876,7 +890,7 @@ async function main(): Promise<void> {
         listPrice: p.listPrice, salePrice: p.salePrice,
         // 파는 가격은 파생값이지만 컬럼이다. 여기서 빠뜨리면 기본값 0 이
         // 되고, 가격 범위 필터와 가격순 정렬에서 상품이 통째로 사라진다.
-        sellingPrice: sellingPriceOf(p, seededAt),
+        sellingPrice: sellingPriceOf(salePricingOf(p), seededAt),
         saleStartsAt: p.saleStartsAt ?? null, saleEndsAt: p.saleEndsAt ?? null,
         maxPerOrder: p.maxPerOrder ?? null, maxPerUser: p.maxPerUser ?? null,
         brandId: brand.id, categoryId: category.id,

@@ -161,17 +161,17 @@ describe('파는 가격', () => {
   const NOW = new Date('2026-12-12T03:00:00Z');
 
   it('할인가가 있으면 그것이 파는 가격이다', () => {
-    expect(sellingPriceOf({ listPrice: 413_000, salePrice: 289_000 }, NOW)).toBe(289_000);
+    expect(sellingPriceOf({ listPrice: 413_000, salePrice: 289_000, saleStartsAt: null, saleEndsAt: null }, NOW)).toBe(289_000);
   });
 
   it('할인가가 없으면 정가로 판다', () => {
     // null 을 0 으로 접으면 그 상품은 가격 필터에서 통째로 사라진다.
-    expect(sellingPriceOf({ listPrice: 198_000, salePrice: null }, NOW)).toBe(198_000);
+    expect(sellingPriceOf({ listPrice: 198_000, salePrice: null, saleStartsAt: null, saleEndsAt: null }, NOW)).toBe(198_000);
   });
 
   it('무료 상품이라도 0 을 정가로 되돌리지 않는다', () => {
     // ?? 가 아니라 || 를 쓰면 0원이 정가로 뒤집힌다.
-    expect(sellingPriceOf({ listPrice: 10_000, salePrice: 0 }, NOW)).toBe(0);
+    expect(sellingPriceOf({ listPrice: 10_000, salePrice: 0, saleStartsAt: null, saleEndsAt: null }, NOW)).toBe(0);
   });
 });
 
@@ -263,7 +263,7 @@ describe('세일 창', () => {
     expect(isLimitedTimeSale(sale, new Date('2026-12-19T00:00:00+09:00'))).toBe(false);
     expect(isLimitedTimeSale(sale, END)).toBe(false);
     // 창 없는 보통 할인도 아니다
-    expect(isLimitedTimeSale({ listPrice: 100_000, salePrice: 70_000 }, inWindow)).toBe(false);
+    expect(isLimitedTimeSale({ listPrice: 100_000, salePrice: 70_000, saleStartsAt: null, saleEndsAt: null }, inWindow)).toBe(false);
   });
 
   /**
@@ -273,8 +273,8 @@ describe('세일 창', () => {
    * 왜 할인이 안 걸리는지 모른다. 목록이 그것을 말해 주려면 상태를 한 낱말로 셀 수 있어야 한다.
    */
   it('창이 없으면 상태도 없다 — 상시 할인은 예약이 아니다', () => {
-    expect(saleStateOf({ listPrice: 100_000, salePrice: 70_000 }, new Date())).toBe('none');
-    expect(saleStateOf({ listPrice: 100_000, salePrice: null }, new Date())).toBe('none');
+    expect(saleStateOf({ listPrice: 100_000, salePrice: 70_000, saleStartsAt: null, saleEndsAt: null }, new Date())).toBe('none');
+    expect(saleStateOf({ listPrice: 100_000, salePrice: null, saleStartsAt: null, saleEndsAt: null }, new Date())).toBe('none');
   });
 
   it('창이 있으면 지금 자리를 말한다', () => {
@@ -335,8 +335,8 @@ describe('세일 창', () => {
   });
 
   it('창을 적지 않은 상품은 예전과 똑같다', () => {
-    expect(saleIsOn({ listPrice: 100_000, salePrice: 70_000 }, new Date())).toBe(true);
-    expect(sellingPriceOf({ listPrice: 100_000, salePrice: 70_000 }, new Date())).toBe(70_000);
+    expect(saleIsOn({ listPrice: 100_000, salePrice: 70_000, saleStartsAt: null, saleEndsAt: null }, new Date())).toBe(true);
+    expect(sellingPriceOf({ listPrice: 100_000, salePrice: 70_000, saleStartsAt: null, saleEndsAt: null }, new Date())).toBe(70_000);
   });
 });
 

@@ -35,6 +35,14 @@ export interface AdminProductRow {
    */
   readonly saleState: SaleState;
   /**
+   * 세일 창 그대로 — **줄이 판매가를 셈하는 데 쓴다**.
+   *
+   * 싣지 않았더니 목록 화면의 `sellingPriceOf(p, now)` 가 창을 못 보고, 예약 세일과 끝난 세일을
+   * 전부 할인가로 적었다. 바로 옆 뱃지는 "할인 기간 지남" 이라고 말하는데 값은 할인가였다.
+   */
+  readonly saleStartsAt: Date | null;
+  readonly saleEndsAt: Date | null;
+  /**
    * 구매 수량 한도 — 한 주문에, 한 계정이 통틀어. null 이면 한도가 없다.
    *
    * **세일은 스스로 끝나지만 한도는 남는다.** 한정 판매가 끝난 뒤에도 "1인 1개" 가 그대로면
@@ -224,6 +232,8 @@ export async function getAdminProducts(
       listPrice: won(p.listPrice),
       salePrice: p.salePrice === null ? null : won(p.salePrice),
       saleState: saleStateOf(p, listedAt),
+      saleStartsAt: p.saleStartsAt,
+      saleEndsAt: p.saleEndsAt,
       maxPerOrder: p.maxPerOrder,
       maxPerUser: p.maxPerUser,
       status: p.status,
