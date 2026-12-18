@@ -196,3 +196,60 @@ describe('기간 한정 세일', () => {
     expect(screen.getByText('품절')).toBeDefined();
   });
 });
+
+/**
+ * **수량 한정도 카드의 다른 곳에서 전해지지 않는 말이다.**
+ *
+ * 담아 보고서야 "한 번에 2개까지" 를 아는 것은 늦다. 기간 한정과 **함께** 설 수 있다 — 한정 수량
+ * 타임세일이 바로 그런 물건이라, 둘 중 하나를 가리면 손님은 그 물건을 반쯤만 알게 된다.
+ */
+describe('수량 한정', () => {
+  it('뱃지를 붙이고 읽어 준다', () => {
+    render(
+      <ProductCard
+        href="/product/x" brand="MOOR" name="와이드 팬츠"
+        price={won(71_000)} listPrice={won(89_000)}
+        limitedQuantity
+      />,
+    );
+
+    expect(screen.getByText('수량 한정')).toBeDefined();
+  });
+
+  it('기간 한정과 함께 쌓인다 — 한정 수량 타임세일이 그런 물건이다', () => {
+    render(
+      <ProductCard
+        href="/product/x" brand="MOOR" name="와이드 팬츠"
+        price={won(71_000)} listPrice={won(89_000)} discountPercent={20}
+        limitedTime limitedQuantity
+      />,
+    );
+
+    const column = screen.getByText('수량 한정').parentElement;
+    expect(column?.textContent, '둘 중 하나가 가려진다').toContain('기간 한정');
+  });
+
+  it('한도가 없으면 아무 말도 하지 않는다', () => {
+    render(
+      <ProductCard
+        href="/product/x" brand="MOOR" name="와이드 팬츠"
+        price={won(71_000)} listPrice={won(89_000)}
+      />,
+    );
+
+    expect(screen.queryByText('수량 한정')).toBeNull();
+  });
+
+  it('품절이면 뱃지 대신 품절을 말한다 — 못 사는 물건의 한도는 뜻이 없다', () => {
+    render(
+      <ProductCard
+        href="/product/x" brand="MOOR" name="와이드 팬츠"
+        price={won(71_000)} listPrice={won(89_000)}
+        limitedQuantity soldOut
+      />,
+    );
+
+    expect(screen.queryByText('수량 한정')).toBeNull();
+    expect(screen.getByText('품절')).toBeDefined();
+  });
+});

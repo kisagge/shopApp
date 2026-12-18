@@ -113,6 +113,7 @@ export async function ProductGrid({
             soldOut={p.soldOut}
             isNew={p.isNew}
                 limitedTime={p.limitedTime}
+                limitedQuantity={p.limitedQuantity}
             image={
                 p.imageUrl && p.imageAlt
                   ? { src: p.imageUrl, alt: p.imageAlt, blurDataUrl: p.blurDataUrl }

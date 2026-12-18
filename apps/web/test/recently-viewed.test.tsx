@@ -39,7 +39,7 @@ const item = (slug: string, over: Partial<ProductListItem> = {}): ProductListIte
   rating: undefined,
   reviewCount: 0,
   soldOut: false,
-  isNew: false, limitedTime: false,
+  isNew: false, limitedTime: false, limitedQuantity: false,
   imageUrl: undefined,
   imageAlt: undefined,
   blurDataUrl: undefined,

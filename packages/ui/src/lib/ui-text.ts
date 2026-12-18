@@ -20,6 +20,7 @@ export type UiTextKey =
   | 'price.discount'
   | 'catalog.soldOut'
   | 'catalog.limitedTime'
+  | 'catalog.limitedQuantity'
   | 'product.reviewCount';
 
 const UI_TEXT: Record<Locale, Record<UiTextKey, Message>> = {
@@ -28,6 +29,7 @@ const UI_TEXT: Record<Locale, Record<UiTextKey, Message>> = {
     'price.discount': '할인',
     'catalog.soldOut': '품절',
     'catalog.limitedTime': '기간 한정',
+    'catalog.limitedQuantity': '수량 한정',
     'product.reviewCount': { one: '리뷰 {count}개', other: '리뷰 {count}개' },
   },
   en: {
@@ -35,6 +37,7 @@ const UI_TEXT: Record<Locale, Record<UiTextKey, Message>> = {
     'price.discount': 'off',
     'catalog.soldOut': 'Sold out',
     'catalog.limitedTime': 'Limited time',
+    'catalog.limitedQuantity': 'Limited quantity',
     'product.reviewCount': { one: '{count} review', other: '{count} reviews' },
   },
   ja: {
@@ -42,6 +45,7 @@ const UI_TEXT: Record<Locale, Record<UiTextKey, Message>> = {
     'price.discount': '割引',
     'catalog.soldOut': '売り切れ',
     'catalog.limitedTime': '期間限定',
+    'catalog.limitedQuantity': '数量限定',
     'product.reviewCount': { one: 'レビュー{count}件', other: 'レビュー{count}件' },
   },
 };

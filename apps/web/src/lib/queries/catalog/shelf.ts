@@ -50,6 +50,13 @@ export interface ProductListItem {
   readonly isNew: boolean;
   /** 지금 열려 있고 끝이 정해진 세일 — 카드가 "기간 한정" 이라고 말한다 */
   readonly limitedTime: boolean;
+  /**
+   * 구매 수량 한도가 걸려 있는가 — 카드가 "수량 한정" 이라고 말한다.
+   *
+   * **수는 말하지 않는다.** 카드는 "마음껏 살 수 있는 물건이 아니다" 까지고, 몇 개까지인지는
+   * 상세가 말한다 — 카드마다 숫자를 적으면 매대가 숫자밭이 되고, 1회·1인 둘을 한 줄에 못 담는다.
+   */
+  readonly limitedQuantity: boolean;
   readonly imageUrl: string | undefined;
   readonly imageAlt: string | undefined;
   readonly blurDataUrl: string | undefined;
@@ -66,6 +73,8 @@ export const listSelect = {
   salePrice: true,
   // 창을 안 읽으면 `saleIsOn` 이 '창 없음' 으로 보고 예약 세일을 늘 적용한다
   saleStartsAt: true, saleEndsAt: true,
+  // 카드가 "수량 한정" 이라고 말한다 — 안 읽으면 모든 줄이 '한도 없음' 이 된다
+  maxPerOrder: true, maxPerUser: true,
   ratingSum: true,
   reviewCount: true,
   publishedAt: true,
@@ -90,6 +99,7 @@ export function sellableBrand() {
 type ListRow = {
   id: string;
   slug: string; name: string; listPrice: number; salePrice: number | null;
+  maxPerOrder: number | null; maxPerUser: number | null;
   ratingSum: number; reviewCount: number;
   /**
    * 캐시를 지나므로 **Date 가 아니라 문자열**로 올 수 있다.
@@ -130,6 +140,7 @@ export function toListItem(p: ListRow, now: number): ProductListItem {
     soldOut: p.variants.length > 0 && p.variants.every((v) => v.stock <= 0),
     isNew: p.publishedAt !== null && now - epochOf(p.publishedAt) < NEW_WINDOW_MS,
     limitedTime: isLimitedTimeSale(p, new Date(now)),
+    limitedQuantity: p.maxPerOrder !== null || p.maxPerUser !== null,
     imageUrl: image?.url,
     imageAlt: image?.alt,
     blurDataUrl: image?.blurDataUrl ?? undefined,

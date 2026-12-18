@@ -83,3 +83,15 @@ test('한도가 없는 상품은 아무 말도 하지 않는다', async ({ page 
   await expect(page.getByText(/1인 \d+개 한정/)).toHaveCount(0);
   await expect(page.getByText(/1회 \d+개까지/)).toHaveCount(0);
 });
+
+/**
+ * **매대에서 바로 보인다.** 한도가 걸린 물건을 담아 보고서야 아는 것은 늦다. 시드의 머플러가
+ * 1회 2개·1인 3개다.
+ */
+test('한정 수량 상품은 목록 카드에도 "수량 한정" 이 붙는다', async ({ page }) => {
+  await page.goto('/search?q=머플러');
+  await ready(page);
+
+  const card = page.getByRole('link', { name: /케이블 니트 머플러/ }).first();
+  await expect(card).toContainText('수량 한정');
+});

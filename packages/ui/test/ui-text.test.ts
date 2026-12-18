@@ -15,6 +15,13 @@ const KEYS: readonly UiTextKey[] = [
   'price.listPrice',
   'price.discount',
   'catalog.soldOut',
+  /*
+   * **이 둘은 그물 밖에 있었다.** 뱃지 글자가 어긋나도 아무도 모른다 — 카드의 "기간 한정" 과
+   * 상세의 "기간 한정" 이 다른 말이 되는 것이 정확히 이 그물이 막으려던 종류다. 수량 한정을
+   * 더하면서 함께 넣는다.
+   */
+  'catalog.limitedTime',
+  'catalog.limitedQuantity',
   'product.reviewCount',
 ];
 

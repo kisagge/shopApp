@@ -75,6 +75,13 @@ export interface ProductCardProps {
   readonly isNew?: boolean;
   /** 지금 열려 있고 끝이 정해진 세일 — "기간 한정" 을 붙인다 */
   readonly limitedTime?: boolean;
+  /**
+   * 구매 수량 한도가 걸렸는가 — "수량 한정".
+   *
+   * 기간 한정과 **함께** 설 수 있다. 한정 수량 타임세일이 바로 그런 물건이라, 둘 중 하나를
+   * 가리면 손님은 그 물건을 반쯤만 알게 된다.
+   */
+  readonly limitedQuantity?: boolean;
   /** 상품 이미지. 없으면 톤 블록 플레이스홀더가 들어간다 */
   readonly image?: {
     readonly src: string;
@@ -133,6 +140,7 @@ const TONE = {
 export function ProductCard({
   href, brand, name, price, listPrice, discountPercent,
   rating, reviewCount, soldOut = false, isNew = false, limitedTime = false,
+  limitedQuantity = false,
   image, placeholderTone = 'sand', linkComponent, wishlistButton, footer, className,
   imageComponent, imageSizes, imagePriority = false, locale = DEFAULT_LOCALE,
 }: ProductCardProps) {
@@ -171,7 +179,7 @@ export function ProductCard({
             뱃지는 **세로로 쌓는다.** 기간 한정 세일은 할인율과 **함께** 붙는다 — 한 자리에 겹쳐
             두면 둘 중 하나가 가려진다.
           */}
-          {!soldOut && (discountPercent !== undefined || isNew || limitedTime) && (
+          {!soldOut && (discountPercent !== undefined || isNew || limitedTime || limitedQuantity) && (
             <div className="absolute top-2 left-2 flex flex-col items-start gap-1">
               {discountPercent !== undefined && discountPercent > 0 && (
                 // 할인율은 아래 Price가 이미 읽어 준다. 뱃지까지 읽으면 같은 말을 두 번 듣게 된다.
@@ -191,6 +199,16 @@ export function ProductCard({
               {limitedTime && (
                 <Badge tone="sale" className="h-5 px-1.5 text-[10px]">
                   {uiText(locale, 'catalog.limitedTime')}
+                </Badge>
+              )}
+              {/*
+                **이 뱃지도 읽어 준다.** 수량 한도는 카드의 어디에도 안 적힌 말이고, 담아 보고서야
+                아는 것은 늦다. 수는 적지 않는다 — 매대가 숫자밭이 되고, 1회·1인 둘을 한 줄에
+                담을 수도 없다(그 수는 상세가 말한다).
+              */}
+              {limitedQuantity && (
+                <Badge tone="neutral" className="h-5 px-1.5 text-[10px]">
+                  {uiText(locale, 'catalog.limitedQuantity')}
                 </Badge>
               )}
             </div>

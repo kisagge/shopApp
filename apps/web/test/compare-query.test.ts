@@ -34,6 +34,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   name: '울 코트',
   listPrice: 390_000,
   salePrice: null,
+  maxPerOrder: null, maxPerUser: null,
   ratingSum: 0,
   reviewCount: 0,
   publishedAt: new Date('2026-01-01T00:00:00Z'),
