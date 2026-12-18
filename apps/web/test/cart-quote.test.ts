@@ -244,6 +244,49 @@ describe('담아 둔 사이에 생긴 문제를 알린다', () => {
     expect(q.lines[1]?.issue).toBe('USER_LIMIT_EXCEEDED');
   });
 
+  /**
+   * **재고도 같은 모양이다 — 단위는 옵션인데 줄은 여러 개일 수 있다.**
+   *
+   * 한도는 상품을 가로질러 세는데(위) 재고는 옵션 단위라 그 셈이 못 덮는다. 같은 옵션이 두 줄로
+   * 들어오면 줄마다 **전체 재고**를 보고 깎여, 재고 1개에 2개가 담긴 견적이 나왔다. 주문 생성은
+   * 트랜잭션이 막아 과판매로는 안 가지만, **결제를 누르고 나서야** 못 산다는 말을 듣는다 —
+   * 견적은 문제 뱃지조차 안 달았다. 장바구니 표는 (회원, 옵션) 이 유일해 여기로 오는 길은
+   * 손으로 만든 요청과 담기 전의 화면이다.
+   */
+  it('같은 옵션이 두 줄이어도 재고보다 많이 담기지 않는다', async () => {
+    findManyVariants.mockResolvedValue([variant({ stock: 1 })]);
+
+    const q = await quoteCart({
+      lines: [
+        { variantId: 'v-coat-m', quantity: 1 },
+        { variantId: 'v-coat-m', quantity: 1 },
+      ],
+      isRemoteArea: false,
+    }, null);
+
+    expect(q.lines.reduce((sum, l) => sum + l.quantity, 0), '재고 1개에 2개가 담겼다').toBe(1);
+    expect(q.lines[1]).toMatchObject({ quantity: 0, issue: 'SOLD_OUT' });
+  });
+
+  it('같은 상품의 다른 옵션은 서로의 재고를 깎지 않는다 — 단위가 다르다', async () => {
+    // 재고는 옵션마다 따로 쌓여 있다. 상품으로 묶어 세면 S 를 담았다고 M 이 품절이 된다
+    findManyVariants.mockResolvedValue([
+      variant({ id: 'v-coat-s', stock: 1 }),
+      variant({ id: 'v-coat-m', stock: 1 }),
+    ]);
+
+    const q = await quoteCart({
+      lines: [
+        { variantId: 'v-coat-s', quantity: 1 },
+        { variantId: 'v-coat-m', quantity: 1 },
+      ],
+      isRemoteArea: false,
+    }, null);
+
+    expect(q.lines.map((l) => l.quantity)).toEqual([1, 1]);
+    expect(q.lines.every((l) => l.issue === null), 'S 를 담았다고 M 이 품절이 됐다').toBe(true);
+  });
+
   it('품절이면 금액에서 빼고 표시한다 — 조용히 사라지면 안 된다', async () => {
     findManyVariants.mockResolvedValue([variant({ stock: 0 })]);
     const q = await quoteCart({ lines: [{ variantId: 'v-coat-m', quantity: 1 }], isRemoteArea: false }, null);
