@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   MAX_SEARCH_WORDS, MIN_SEARCH_LENGTH, PRICE_BUCKET, PRICE_BUCKET_IDS, PRODUCT_SORT, emptyResultReason, isLimitedTimeSale, isPriceBucketId, isProductSort, normalizePriceRange, normalizeSearchTerm, resolvePriceRange, saleIsOn, saleStateOf, searchTextFor, searchWords, sellingPriceOf, shouldNoticeSaleEnd,
+  type SalePricing,
 } from '../src/catalog';
 
 describe('검색어 정규화', () => {
@@ -159,6 +160,23 @@ describe('빈 결과 안내', () => {
 describe('파는 가격', () => {
   /** 창이 없는 할인 — 예약 없이 바로 거는 평소 모양 */
   const NOW = new Date('2026-12-12T03:00:00Z');
+
+  /**
+   * **창은 선택이 아니라 필수다 — 그 약속을 여기서 못 박는다.**
+   *
+   * 선택으로 두었더니 창을 안 싣고 넘기는 자리가 생겼고, 그때 이 규칙은 "창 없음" 으로 읽어
+   * **예약 세일과 끝난 세일을 전부 할인가로** 셈했다(운영 목록이 실제로 그 모양이었다). 칸을
+   * 이름으로 읽는 자리는 타입이 잡아 주지만 **통째로 펼쳐 넘기는 자리**는 조용히 빠진다.
+   *
+   * 아래 `@ts-expect-error` 는 **창을 다시 선택으로 돌리는 순간 타입 검사가 진다** — 오류가
+   * 사라지면 그 줄이 "기대한 오류가 없다" 로 터지기 때문이다. 검사를 돌리는 것이 아니라
+   * 컴파일이 지키는 약속이라, 여기서 부르는 값은 쓰지 않는다.
+   */
+  it('창을 안 적으면 컴파일되지 않는다', () => {
+    // @ts-expect-error 창은 필수다 — 없으면 "지금부터 끝없이" 로 읽혀 예약 세일이 늘 걸린다
+    const pricing: SalePricing = { listPrice: 413_000, salePrice: 289_000 };
+    expect(pricing.listPrice).toBe(413_000);
+  });
 
   it('할인가가 있으면 그것이 파는 가격이다', () => {
     expect(sellingPriceOf({ listPrice: 413_000, salePrice: 289_000, saleStartsAt: null, saleEndsAt: null }, NOW)).toBe(289_000);
