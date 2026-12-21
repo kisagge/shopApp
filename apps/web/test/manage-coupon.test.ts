@@ -11,6 +11,8 @@ const db = vi.hoisted(() => ({
   userCoupon: {
     findUnique: vi.fn<(...a: any[]) => any>(),
     create: vi.fn<(...a: any[]) => any>(),
+    findMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])),
+    createMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve({ count: 0 })),
   },
   $executeRaw: vi.fn<(...a: any[]) => any>(),
   $transaction: vi.fn<(...a: any[]) => any>(),
@@ -25,7 +27,7 @@ vi.mock('@shop/db', () => ({
 }));
 
 const {
-  createCoupon, updateCoupon, issueCouponToUser, claimCouponByCode, listCoupons,
+  createCoupon, updateCoupon, issueCouponToUser, issueCouponToUsers, claimCouponByCode, listCoupons,
 } = await import('~/lib/admin/manage-coupon');
 
 const admin: Actor = { id: 'u-admin', role: 'ADMIN', merchantId: null };
@@ -599,5 +601,56 @@ describe('받는 사이에 또 받으면', () => {
     await expect(issueCouponToUser('c-1', 'u-1', now))
       .rejects.toMatchObject({ code: 'ALREADY_ISSUED', status: 409 });
     expect(db.userCoupon.create).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **한 번에 지급 — 잡아 둔 수와 실제로 들어간 수가 다를 수 있다.**
+ *
+ * 한도는 한 문장(`UPDATE … WHERE issuedCount + n <= issueLimit`)으로 **먼저 잡는다.** 그런데 그
+ * 사이 누가 스스로 받아 갔으면 `createMany` 가 그 줄을 건너뛰고(`skipDuplicates`), 잡아 둔 수가
+ * 실제보다 많이 남는다 — **남은 장수가 거짓**이 되어 재고가 있는데 소진으로 보인다. 그래서 차이를
+ * 되돌린다.
+ */
+describe('한 번에 지급', () => {
+  const coupon = {
+    id: 'c-1', code: 'WELCOME', name: '웰컴', kind: 'AMOUNT', amount: 5000,
+    percent: 0, maxDiscount: null, minimumOrder: 0,
+    startsAt: new Date('2026-09-01T00:00:00+09:00'), endsAt: new Date('2026-12-31T00:00:00+09:00'),
+    isActive: true, issueLimit: 100, issuedCount: 0, merchantId: null,
+  };
+
+  beforeEach(() => {
+    db.coupon.findUnique.mockResolvedValue(coupon);
+    db.$executeRaw.mockResolvedValue(1);
+    db.userCoupon.findMany.mockResolvedValue([]);
+  });
+
+  it('건너뛴 사람 수만큼 발급 수를 되돌린다 — 안 그러면 남은 장수가 거짓이 된다', async () => {
+    db.userCoupon.createMany.mockResolvedValue({ count: 1 });
+
+    const result = await issueCouponToUsers(admin, 'c-1', ['u-1', 'u-2'], now);
+
+    expect(result.issued).toBe(1);
+    expect(db.coupon.update.mock.calls[0]?.[0].data).toEqual({ issuedCount: { decrement: 1 } });
+  });
+
+  it('다 들어갔으면 되돌리지 않는다', async () => {
+    db.userCoupon.createMany.mockResolvedValue({ count: 2 });
+
+    await issueCouponToUsers(admin, 'c-1', ['u-1', 'u-2'], now);
+
+    expect(db.coupon.update).not.toHaveBeenCalled();
+  });
+
+  it('이미 가진 사람은 세지 않는다 — 한도를 그만큼 덜 잡는다', async () => {
+    db.userCoupon.findMany.mockResolvedValue([{ userId: 'u-1' }]);
+    db.userCoupon.createMany.mockResolvedValue({ count: 1 });
+
+    const result = await issueCouponToUsers(admin, 'c-1', ['u-1', 'u-2'], now);
+
+    expect(result.skipped).toBe(1);
+    const sql = db.$executeRaw.mock.calls[0]?.[1];
+    expect(sql, '이미 가진 사람까지 한도에서 잡는다').toBe(1);
   });
 });

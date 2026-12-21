@@ -128,6 +128,20 @@ describe('멱등 — 결제창이 콜백을 두 번 부르는 일은 흔하다',
     expect(tx.payment.update).not.toHaveBeenCalled();
   });
 
+  /**
+   * **"부른다" 와 "잠근다" 는 다른 말이다.**
+   *
+   * 아래 검사는 질의를 **부르는 차례**만 본다 — `FOR UPDATE` 를 지워도 그 차례는 그대로다.
+   * 잠그지 않으면 두 요청이 둘 다 `PENDING` 을 읽고 **둘 다 승인**을 부른다(PG 는 한 번만
+   * 받아 주지만, 그 사이 우리 쪽 기록이 엇갈린다). 글자를 직접 본다.
+   */
+  it('주문 줄을 잠그고 읽는다', async () => {
+    await confirmPayment({ orderNo: '20260831-1234567', paymentKey: 'pk_1', amount: 289_000 }, user, gateway());
+
+    const sql = (tx.$queryRaw.mock.calls[0]?.[0] as readonly string[]).join('?');
+    expect(sql, '잠그지 않으면 둘 다 PENDING 을 보고 둘 다 승인한다').toContain('FOR UPDATE');
+  });
+
   it('잠근 다음에 승인을 부른다 — 부르는 동안 배치가 기다린다', async () => {
     const g = gateway();
     await confirmPayment({ orderNo: '20260831-1234567', paymentKey: 'pk_1', amount: 289_000 }, user, g);
