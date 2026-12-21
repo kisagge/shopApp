@@ -21,6 +21,8 @@ const db = vi.hoisted(() => ({
     deleteMany: vi.fn<(...a: any[]) => any>(),
   },
   $transaction: vi.fn<(...a: any[]) => any>(),
+  /** 범위 자물쇠 — 세는 것과 쓰는 것을 한 줄로 세운다(scope-lock) */
+  $executeRaw: vi.fn<(...a: any[]) => any>(() => Promise.resolve(1)),
 }));
 vi.mock('@shop/db', () => ({ prisma: db }));
 
@@ -512,5 +514,52 @@ describe('배경 사진 교체 — 무엇을 넘기는가', () => {
     await setCollectionImage(admin, 'c-1', await png(), '배경');
 
     expect(storage.remove).toHaveBeenCalledWith('products/collection-c-1/old.png');
+  });
+});
+
+/**
+ * **자리 번호를 셈에서 뽑는다** — 배너와 같은 모양이다. 둘을 동시에 만들면 같은 자리 번호를 갖고,
+ * 그러면 기획전 순서가 정해지지 않아 볼 때마다 바뀐다. 주소(slug) 판정도 같이 자물쇠 안에 둔다 —
+ * 밖에서 보면 둘 다 "비었다" 를 보고 그다음은 DB 유니크가 막아 **500** 이 된다(409 가 아니라).
+ */
+describe('세고 나서 쓰기', () => {
+  it('기획전 범위에 자물쇠를 걸고 그 안에서 센다', async () => {
+    const order: string[] = [];
+    db.$executeRaw.mockImplementation(() => { order.push('lock'); return Promise.resolve(1); });
+    db.collection.count.mockImplementation(() => { order.push('count'); return Promise.resolve(4); });
+
+    await createCollection(admin, { slug: 'winter', title: '겨울' } as never);
+
+    expect(order).toEqual(['lock', 'count']);
+    expect(db.$executeRaw.mock.calls[0]?.[1]).toBe('collection');
+    expect(db.collection.create.mock.calls[0]?.[0].data.sortOrder).toBe(4);
+  });
+
+  /*
+   * **안에서 센 수를 써야 한다.** 흉내에서는 트랜잭션이 같은 객체를 돌려주기 쉬워서 "안에서
+   * 셌는지" 가 보이지 않는다 — 안과 밖이 **다른 수**를 돌려주게 해 두면 그 차이가 드러난다.
+   */
+  it('트랜잭션 밖의 셈을 쓰면 자리 번호가 어긋난다', async () => {
+    db.collection.count.mockResolvedValue(99);
+    db.$transaction.mockImplementation(async (arg: any) =>
+      typeof arg === 'function'
+        ? arg({ ...db, collection: { ...db.collection, count: () => Promise.resolve(4) } })
+        : Promise.all(arg),
+    );
+
+    await createCollection(admin, { slug: 'winter', title: '겨울' } as never);
+
+    expect(db.collection.create.mock.calls[0]?.[0].data.sortOrder, '밖에서 센 수를 적었다').toBe(4);
+  });
+
+  it('주소 판정도 자물쇠 안이다 — 밖이면 둘 다 통과하고 500 이 된다', async () => {
+    const order: string[] = [];
+    db.$executeRaw.mockImplementation(() => { order.push('lock'); return Promise.resolve(1); });
+    db.collection.findUnique.mockImplementation(() => { order.push('slug'); return Promise.resolve(null); });
+
+    await createCollection(admin, { slug: 'winter', title: '겨울' } as never);
+
+    expect(order[0]).toBe('lock');
+    expect(order).toContain('slug');
   });
 });

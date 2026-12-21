@@ -1,5 +1,6 @@
 import 'server-only';
 import { prisma } from '@shop/db';
+import { withScopeLock } from '~/lib/db/scope-lock';
 import {
   assertPermission, resequence, imageObjectKey,
   publishStatus, isOnDisplay, MAX_COLLECTION_ITEMS, isSlugTaken,
@@ -148,10 +149,15 @@ export async function getCollectionItemsFor(
 
 
 /** 상품과 같은 규칙이다 — 기록에 남은 주소도 남의 것이면 못 쓴다. */
-async function slugTaken(slug: string, selfId?: string): Promise<boolean> {
+/** 만들 때는 자물쇠 안에서 묻는다 — 그래야 둘이 같은 주소로 동시에 들어와도 한쪽만 통과한다 */
+async function slugTaken(
+  slug: string,
+  selfId?: string,
+  db: Pick<typeof prisma, 'collection' | 'collectionSlug'> = prisma,
+): Promise<boolean> {
   const [live, history] = await Promise.all([
-    prisma.collection.findUnique({ where: { slug }, select: { id: true } }),
-    prisma.collectionSlug.findUnique({ where: { slug }, select: { collectionId: true } }),
+    db.collection.findUnique({ where: { slug }, select: { id: true } }),
+    db.collectionSlug.findUnique({ where: { slug }, select: { collectionId: true } }),
   ]);
   return isSlugTaken({
     liveOwnerId: live?.id ?? null,
@@ -166,12 +172,22 @@ export async function createCollection(
 ): Promise<CollectionRow> {
   assertPermission(actor, 'collection:write');
 
-  if (await slugTaken(input.slug)) throw new CollectionError('SLUG_TAKEN', 409);
+  /*
+   * **자리 번호를 셈에서 뽑는다** — 배너와 같은 모양이다. 세는 것이 쓰기와 같은 트랜잭션 안에
+   * 있어야, 둘을 동시에 만들어도 **같은 자리 번호**를 갖지 않는다(그러면 기획전 순서가 둘 중
+   * 어느 쪽인지 정해지지 않아 볼 때마다 바뀐다).
+   *
+   * **주소(slug) 판정도 같이 들어온다.** 밖에서 보면 둘이 같은 주소로 동시에 들어올 때 둘 다
+   * "비었다" 를 보고, 그다음은 DB 의 유니크가 막아 **500** 이 된다 — 운영자는 "이미 쓰는
+   * 주소입니다"(409) 대신 알 수 없는 오류를 받는다.
+   */
+  const created = await withScopeLock('collection', async (tx) => {
+    if (await slugTaken(input.slug, undefined, tx)) throw new CollectionError('SLUG_TAKEN', 409);
 
-  const count = await prisma.collection.count();
-  const created = await prisma.collection.create({
-    data: { ...input, sortOrder: count },
-    select,
+    return tx.collection.create({
+      data: { ...input, sortOrder: await tx.collection.count() },
+      select,
+    });
   });
   return toRow(created, new Date());
 }
