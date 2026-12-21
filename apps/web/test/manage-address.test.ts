@@ -12,6 +12,8 @@ const db = vi.hoisted(() => ({
     findUniqueOrThrow: vi.fn<(...a: any[]) => any>(),
   },
   $transaction: vi.fn<(...a: any[]) => any>(),
+  /** 범위 자물쇠 — 세는 것과 쓰는 것을 한 줄로 세운다(scope-lock) */
+  $executeRaw: vi.fn<(...a: any[]) => any>(() => Promise.resolve(1)),
 }));
 vi.mock('@shop/db', () => ({ prisma: db }));
 
@@ -175,5 +177,42 @@ describe('배송지 고치기', () => {
     db.address.updateMany.mockResolvedValue({ count: 0 });
     await expect(updateAddress('u-2', 'a-1', input())).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
     expect(db.address.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **세는 것과 쓰는 것이 한 줄로 서야 한다.**
+ *
+ * 밖에서 세면 두 요청이 같은 수를 본다 — 상한을 하나 넘기는 것보다 나쁜 것은 `count === 0` 이다.
+ * 배송지가 없는 사람이 두 곳을 동시에 저장하면 둘 다 "내가 첫 배송지" 라고 보고, 서로의 기본을
+ * 지운 뒤 각자 기본이 된다. 기본이 둘이면 주문 화면이 어느 쪽을 쓸지 알 수 없다.
+ *
+ * 겹침 자체는 흉내로 못 본다(진짜 두 연결이 필요하다) — e2e 가 두 요청을 같이 던져 본다.
+ * 여기서 보는 것은 **셈이 트랜잭션 안에 있고, 범위가 이 사람 한 명인가** 다.
+ */
+describe('세고 나서 쓰기', () => {
+  it('이 사람 범위에 자물쇠를 건다', async () => {
+    await createAddress('u-1', input());
+
+    const sql = db.$executeRaw.mock.calls[0]?.[0];
+    expect(sql, '자물쇠 없이 세고 쓴다').toBeDefined();
+    expect(db.$executeRaw.mock.calls[0]?.[1], '범위가 이 사람이 아니다').toBe('address:u-1');
+  });
+
+  it('세는 것이 자물쇠를 건 뒤다 — 먼저 세면 자물쇠가 헛돈다', async () => {
+    const order: string[] = [];
+    db.$executeRaw.mockImplementation(() => { order.push('lock'); return Promise.resolve(1); });
+    db.address.count.mockImplementation(() => { order.push('count'); return Promise.resolve(0); });
+
+    await createAddress('u-1', input());
+
+    expect(order).toEqual(['lock', 'count']);
+  });
+
+  it('상한도 자물쇠 안에서 본다', async () => {
+    db.address.count.mockResolvedValue(10);
+
+    await expect(createAddress('u-1', input())).rejects.toMatchObject({ code: 'TOO_MANY' });
+    expect(db.$executeRaw, '자물쇠 밖에서 거절하면 겹침을 못 막는다').toHaveBeenCalled();
   });
 });

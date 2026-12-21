@@ -1,5 +1,6 @@
 import 'server-only';
 import { prisma } from '@shop/db';
+import { withScopeLock } from '~/lib/db/scope-lock';
 import { isRemoteAreaPostalCode, normalizePhone, MAX_ADDRESSES } from '@shop/core';
 import type { AddressInput } from '@shop/contract';
 
@@ -51,13 +52,21 @@ export function listAddresses(userId: string): Promise<SavedAddress[]> {
 }
 
 export async function createAddress(userId: string, input: AddressInput): Promise<SavedAddress> {
-  const count = await prisma.address.count({ where: { userId } });
-  if (count >= MAX_ADDRESSES) throw new AddressError('TOO_MANY', 409);
+  /*
+   * **세는 것이 쓰기와 같은 트랜잭션 안에 있어야 한다.**
+   *
+   * 밖에서 세면 두 요청이 **같은 수를 본다.** 상한을 하나 넘기는 것보다 나쁜 것은 아래
+   * `count === 0` 이다 — 배송지가 하나도 없는 사람이 두 곳을 동시에 저장하면 **둘 다 "내가 첫
+   * 배송지"** 라고 보고, 서로의 기본을 지운 뒤 각자 기본이 된다. 기본이 둘이면 주문 화면이 어느
+   * 쪽을 쓸지 알 수 없다(바로 아래 주석이 적어 둔 그것이다).
+   */
+  return withScopeLock(`address:${userId}`, async (tx) => {
+    const count = await tx.address.count({ where: { userId } });
+    if (count >= MAX_ADDRESSES) throw new AddressError('TOO_MANY', 409);
 
-  // 첫 배송지는 반드시 기본이다. 요청이 무엇이라고 했든.
-  const makeDefault = input.isDefault || count === 0;
+    // 첫 배송지는 반드시 기본이다. 요청이 무엇이라고 했든.
+    const makeDefault = input.isDefault || count === 0;
 
-  return prisma.$transaction(async (tx) => {
     if (makeDefault) {
       // 기본은 하나뿐이다. 둘이 되면 주문 화면이 어느 쪽을 쓸지 알 수 없다.
       await tx.address.updateMany({ where: { userId, isDefault: true }, data: { isDefault: false } });

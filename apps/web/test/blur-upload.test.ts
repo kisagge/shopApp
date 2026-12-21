@@ -12,7 +12,12 @@ import { isBlurDataUrl, type Actor } from '@shop/core';
 
 const db = vi.hoisted(() => ({
   product: { findFirst: vi.fn<(...a: any[]) => any>() },
-  productImage: { create: vi.fn<(...a: any[]) => any>() },
+  /** 자리 번호는 자물쇠 안에서 센다(scope-lock) — 그 셈도 흉내 내야 한다 */
+  productImage: { create: vi.fn<(...a: any[]) => any>(), count: vi.fn<(...a: any[]) => any>(() => Promise.resolve(0)) },
+  $transaction: vi.fn<(...a: any[]) => any>(async (arg: any) =>
+    typeof arg === 'function' ? arg(db) : Promise.all(arg),
+  ),
+  $executeRaw: vi.fn<(...a: any[]) => any>(() => Promise.resolve(1)),
 }));
 vi.mock('@shop/db', () => ({ prisma: db }));
 

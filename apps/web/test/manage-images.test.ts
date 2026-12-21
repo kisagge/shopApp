@@ -9,6 +9,8 @@ const db = vi.hoisted(() => ({
     count: vi.fn<(...a: any[]) => any>(),
   },
   $transaction: vi.fn<(...a: any[]) => any>(),
+  /** 범위 자물쇠 — 세는 것과 쓰는 것을 한 줄로 세운다(scope-lock) */
+  $executeRaw: vi.fn<(...a: any[]) => any>(() => Promise.resolve(1)),
 }));
 vi.mock('@shop/db', () => ({ prisma: db }));
 
@@ -31,6 +33,15 @@ const storage = {
   remove: vi.fn<(...a: any[]) => any>(async () => {}),
 };
 
+/**
+ * 장수를 **두 군데**가 본다: 싸게 거절하는 앞 검사(`_count.images`)와, 자리 번호를 정하는 자물쇠
+ * 안의 셈(`productImage.count`). 흉내도 둘을 함께 맞춘다 — 어긋나 두면 검사가 거짓말을 한다.
+ */
+const givenImages = (n: number) => {
+  db.product.findFirst.mockResolvedValue(product(n));
+  db.productImage.count.mockResolvedValue(n);
+};
+
 const product = (imageCount = 0) => ({
   id: 'p-1',
   name: '울 코트',
@@ -40,11 +51,13 @@ const product = (imageCount = 0) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction.mockImplementation(async (arg: any) =>
+    typeof arg === 'function' ? arg(db) : Promise.all(arg),
+  );
   setStorage(storage);
-  db.product.findFirst.mockResolvedValue(product());
+  givenImages(0);
   db.productImage.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
     Promise.resolve({ id: 'i-new', url: data['url'], alt: data['alt'], sortOrder: data['sortOrder'] }));
-  db.$transaction.mockResolvedValue([]);
 });
 
 afterEach(() => setStorage(undefined));
@@ -87,7 +100,7 @@ describe('업로드 — 검증과 순서', () => {
   });
 
   it('8장을 넘기면 거절한다', async () => {
-    db.product.findFirst.mockResolvedValue(product(8));
+    givenImages(8);
     await expect(addProductImage(admin, 'p-1', { bytes: PNG, declaredType: 'image/png' }))
       .rejects.toMatchObject({ code: 'TOO_MANY_IMAGES' });
     expect(storage.put).not.toHaveBeenCalled();
@@ -116,7 +129,7 @@ describe('업로드 — 검증과 순서', () => {
   });
 
   it('sortOrder 는 기존 장수를 잇는다', async () => {
-    db.product.findFirst.mockResolvedValue(product(3));
+    givenImages(3);
     await addProductImage(admin, 'p-1', { bytes: PNG, declaredType: 'image/png' });
     expect(db.productImage.create.mock.calls[0]?.[0].data.sortOrder).toBe(3);
   });
@@ -252,5 +265,59 @@ describe('순서 변경', () => {
     await expect(reorderProductImages(admin, 'p-1', ['i-1', 'i-2', 'i-999']))
       .rejects.toMatchObject({ code: 'PRODUCT_NOT_FOUND' });
     expect(db.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **자리 번호는 쓰는 순간에 센다.** 올리기 전에 세어 두면 둘을 잇달아 올릴 때 같은 번호를 받는다 —
+ * 대표 사진이 올릴 때마다 바뀌고, 기본 대체 텍스트의 "n번째" 도 둘 다 같은 수를 적는다.
+ *
+ * **올리기는 자물쇠 밖에서 끝난다.** 바깥일을 트랜잭션 안에 두면 그동안 연결을 쥐고 있게 된다.
+ */
+describe('세고 나서 쓰기', () => {
+  it('상품 범위에 자물쇠를 걸고 그 안에서 자리 번호를 센다', async () => {
+    givenImages(2);
+
+    await addProductImage(merchantA, 'p-1', { bytes: PNG, declaredType: 'image/png' });
+
+    expect(db.$executeRaw.mock.calls[0]?.[1]).toBe('product-image:p-1');
+    expect(db.productImage.create.mock.calls[0]?.[0].data.sortOrder).toBe(2);
+  });
+
+  it('파일을 올린 뒤에 자물쇠를 건다 — 긴 일을 쥐고 기다리지 않는다', async () => {
+    const order: string[] = [];
+    storage.put.mockImplementation(async ({ key }: { key: string }) => {
+      order.push('put');
+      return { url: `https://cdn.test/${key}` };
+    });
+    db.$executeRaw.mockImplementation(() => { order.push('lock'); return Promise.resolve(1); });
+    givenImages(0);
+
+    await addProductImage(merchantA, 'p-1', { bytes: PNG, declaredType: 'image/png' });
+
+    expect(order).toEqual(['put', 'lock']);
+  });
+
+  /*
+   * **올리는 사이에 수가 달라질 수 있다.** 앞 검사의 수(싸게 거절하려고 읽은 것)와 자물쇠 안에서
+   * 센 수가 다르면, 자리 번호는 **안에서 센 쪽**을 따라야 한다 — 앞의 수를 적으면 잇달아 올린 두
+   * 장이 같은 번호를 받는다.
+   */
+  it('앞 검사의 수가 아니라 자물쇠 안에서 센 수로 자리를 정한다', async () => {
+    db.product.findFirst.mockResolvedValue(product(5));
+    db.productImage.count.mockResolvedValue(2);
+
+    await addProductImage(merchantA, 'p-1', { bytes: PNG, declaredType: 'image/png' });
+
+    expect(db.productImage.create.mock.calls[0]?.[0].data.sortOrder, '올리기 전 수를 적었다').toBe(2);
+  });
+
+  it('자물쇠 안에서도 상한을 본다 — 앞 검사는 싸게 거절하려는 것이다', async () => {
+    db.product.findFirst.mockResolvedValue(product(0));
+    db.productImage.count.mockResolvedValue(8);
+
+    await expect(addProductImage(merchantA, 'p-1', { bytes: PNG, declaredType: 'image/png' })).rejects.toMatchObject({
+      code: 'TOO_MANY_IMAGES',
+    });
   });
 });

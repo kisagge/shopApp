@@ -1,5 +1,6 @@
 import 'server-only';
 import { prisma } from '@shop/db';
+import { withScopeLock } from '~/lib/db/scope-lock';
 import { cachedRead, TAG, TTL } from '~/lib/cache';
 import {
   assertPermission, resequence, imageObjectKey,
@@ -106,12 +107,21 @@ export async function getLiveBanners(now = new Date()): Promise<BannerRow[]> {
 export async function createBanner(actor: Actor, input: CreateBannerInput): Promise<BannerRow> {
   assertPermission(actor, 'banner:write');
 
-  const count = await prisma.banner.count();
-  if (count >= MAX_BANNERS) throw new BannerError('TOO_MANY_BANNERS', 409);
+  /*
+   * **자리 번호를 셈에서 뽑는다** — 그래서 세는 것이 쓰기와 같은 트랜잭션 안에 있어야 한다.
+   * 둘이 겹치면 상한을 하나 넘기는 것으로 끝나지 않고 **두 배너가 같은 자리 번호**를 갖는다.
+   * 그러면 순서가 둘 중 어느 쪽인지 정해지지 않아, 볼 때마다 배너가 바뀌어 보인다.
+   *
+   * 배너는 운영이 가끔 만드는 것이라 범위를 통째로 잡아도 아무도 기다리지 않는다.
+   */
+  const created = await withScopeLock('banner', async (tx) => {
+    const count = await tx.banner.count();
+    if (count >= MAX_BANNERS) throw new BannerError('TOO_MANY_BANNERS', 409);
 
-  const created = await prisma.banner.create({
-    data: { ...input, sortOrder: count },
-    select,
+    return tx.banner.create({
+      data: { ...input, sortOrder: count },
+      select,
+    });
   });
   return toRow(created, new Date());
 }

@@ -1,5 +1,6 @@
 import 'server-only';
 import { prisma } from '@shop/db';
+import { withScopeLock } from '~/lib/db/scope-lock';
 import {
   canManageProduct, merchantScope, imageObjectKey,
   defaultAlt, resequence, ImageError, MAX_IMAGES_PER_PRODUCT,
@@ -55,11 +56,13 @@ export async function addProductImage(
 ): Promise<ProductImageRow> {
   const product = await loadProduct(actor, productId);
 
+  /*
+   * **먼저 싸게 거절한다.** 이미 꽉 찼으면 올리지도 않는다 — 올린 뒤에 거절하면 그 파일은
+   * 되돌리기로 지워야 하는 쓰레기가 된다. 진짜 판정은 아래 자물쇠 안에서 한 번 더 한다.
+   */
   if (product._count.images >= MAX_IMAGES_PER_PRODUCT) {
     throw new ImageError('TOO_MANY_IMAGES');
   }
-
-  const sortOrder = product._count.images;
 
   /*
    * 검사·다듬기(촬영 위치 제거)·키 만들기·되돌리기는 브랜드 로고·배너·기획전과 같은 길이다.
@@ -71,23 +74,36 @@ export async function addProductImage(
     tag: 'product-image',
     // 더하는 것이라 갈아 끼울 옛 파일이 없다
     previousKey: null,
+    /*
+     * **자리 번호는 쓰는 순간에 센다.** 올리기 전에 세어 두면 둘을 잇달아 올릴 때 **같은 번호**를
+     * 받는다 — 순서가 정해지지 않아 대표 사진이 올릴 때마다 바뀌고, 기본 대체 텍스트의 "n번째"
+     * 도 둘 다 같은 수를 적는다. 상한도 여기서 한 번 더 본다(위의 것은 싸게 거절하려는 것이다).
+     *
+     * **올리기는 자물쇠 밖에서 끝난다.** 바깥일을 트랜잭션 안에 두면 그동안 연결을 쥐고 있게
+     * 된다 — 여기 들어오는 것은 이미 올라간 파일의 주소뿐이다.
+     */
     write: ({ url, key, blurDataUrl }) =>
-      prisma.productImage.create({
-        data: {
-          productId,
-          url,
-          storageKey: key,
-          blurDataUrl,
-          sortOrder,
-          alt:
-            alt?.trim() ||
-            defaultAlt({
-              brandName: product.brand.name,
-              productName: product.name,
-              index: sortOrder,
-            }),
-        },
-        select: { id: true, url: true, alt: true, sortOrder: true },
+      withScopeLock(`product-image:${productId}`, async (tx) => {
+        const taken = await tx.productImage.count({ where: { productId } });
+        if (taken >= MAX_IMAGES_PER_PRODUCT) throw new ImageError('TOO_MANY_IMAGES');
+
+        return tx.productImage.create({
+          data: {
+            productId,
+            url,
+            storageKey: key,
+            blurDataUrl,
+            sortOrder: taken,
+            alt:
+              alt?.trim() ||
+              defaultAlt({
+                brandName: product.brand.name,
+                productName: product.name,
+                index: taken,
+              }),
+          },
+          select: { id: true, url: true, alt: true, sortOrder: true },
+        });
       }),
   });
 }

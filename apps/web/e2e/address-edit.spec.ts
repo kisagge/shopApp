@@ -65,3 +65,43 @@ test('수정을 누르면 채워진 폼이 되고, 우편번호를 고치면 도
   await page.getByRole('button', { name: '주소 검사 님의 배송지 삭제 확인' }).click();
   await expect(edit).toHaveCount(0, { timeout: 15_000 });
 });
+
+/**
+ * **두 요청이 겹쳐도 기본 배송지는 하나다.**
+ *
+ * 배송지가 없는 사람이 두 곳을 **동시에** 저장하면, 세는 것이 쓰기 밖에 있을 때 둘 다 "내가 첫
+ * 배송지" 라고 본다 — 서로의 기본을 지운 뒤 각자 기본이 되어 **기본이 둘**이 된다. 그러면 주문
+ * 화면이 어느 쪽을 쓸지 알 수 없다.
+ *
+ * 단위 검사는 흉내 하나로 도니 이 겹침을 볼 수 없다(진짜 두 연결이 필요하다). 그래서 여기서 두
+ * 요청을 같이 던진다 — 범위 자물쇠(`withScopeLock`)가 둘을 한 줄로 세우는지 보는 자리다.
+ */
+test('배송지가 없을 때 두 요청이 겹쳐도 기본은 하나다', async ({ page }) => {
+  const before = (await (await page.request.get('/api/addresses')).json()) as { addresses: { id: string }[] };
+  for (const a of before.addresses) await page.request.delete(`/api/addresses/${a.id}`);
+
+  const body = (recipient: string) => ({
+    data: {
+      recipient,
+      phone: '010-0000-2009',
+      postalCode: '04766',
+      address1: '서울 성동구 왕십리로 000',
+      isDefault: false,
+    },
+  });
+
+  // 같이 던진다 — 둘 다 "배송지 0개" 를 보게 만드는 것이 이 검사의 전부다
+  const [a, b] = await Promise.all([
+    page.request.post('/api/addresses', body('겹침 A')),
+    page.request.post('/api/addresses', body('겹침 B')),
+  ]);
+  expect(a.ok() && b.ok(), '둘 다 저장되어야 겹침을 본 것이다').toBe(true);
+
+  const after = (await (await page.request.get('/api/addresses')).json()) as {
+    addresses: { id: string; isDefault: boolean }[];
+  };
+  const defaults = after.addresses.filter((x) => x.isDefault);
+  expect(defaults, '기본이 둘이면 주문 화면이 어느 쪽을 쓸지 알 수 없다').toHaveLength(1);
+
+  for (const x of after.addresses) await page.request.delete(`/api/addresses/${x.id}`);
+});

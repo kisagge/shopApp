@@ -9,6 +9,8 @@ const db = vi.hoisted(() => ({
     delete: vi.fn<(...a: any[]) => any>(), count: vi.fn<(...a: any[]) => any>(),
   },
   $transaction: vi.fn<(...a: any[]) => any>(),
+  /** 범위 자물쇠 — 세는 것과 쓰는 것을 한 줄로 세운다(scope-lock) */
+  $executeRaw: vi.fn<(...a: any[]) => any>(() => Promise.resolve(1)),
 }));
 vi.mock('@shop/db', () => ({ prisma: db }));
 
@@ -49,9 +51,11 @@ const png = async () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction.mockImplementation(async (arg: any) =>
+    typeof arg === 'function' ? arg(db) : Promise.all(arg),
+  );
   setStorage(storage);
   db.banner.count.mockResolvedValue(0);
-  db.$transaction.mockResolvedValue([]);
 });
 afterEach(() => setStorage(undefined));
 
@@ -319,5 +323,41 @@ describe('배경 사진 교체', () => {
     await setBannerImage(admin, 'b-1', await png(), '대체 글');
 
     expect(storage.remove).toHaveBeenCalledWith('products/banner-b-1/old.png');
+  });
+});
+
+/**
+ * **자리 번호를 셈에서 뽑는다** — 그래서 세는 것이 쓰기와 같은 트랜잭션 안에 있어야 한다. 둘이
+ * 겹치면 두 배너가 **같은 자리 번호**를 갖고, 그러면 순서가 정해지지 않아 볼 때마다 바뀌어 보인다.
+ */
+describe('세고 나서 쓰기', () => {
+  it('배너 범위에 자물쇠를 걸고 그 안에서 센다', async () => {
+    const order: string[] = [];
+    db.$executeRaw.mockImplementation(() => { order.push('lock'); return Promise.resolve(1); });
+    db.banner.count.mockImplementation(() => { order.push('count'); return Promise.resolve(2); });
+
+    await createBanner(admin, { headline: '새 배너' } as never);
+
+    expect(order).toEqual(['lock', 'count']);
+    expect(db.$executeRaw.mock.calls[0]?.[1]).toBe('banner');
+    expect(db.banner.create.mock.calls[0]?.[0].data.sortOrder).toBe(2);
+  });
+
+  /*
+   * **안에서 센 수를 써야 한다.** 흉내에서는 트랜잭션이 같은 객체를 돌려주기 쉬워서 "안에서
+   * 셌는지" 가 보이지 않는다 — 그래서 **안과 밖이 다른 수**를 돌려주게 해 둔다. 밖의 수를 쓰면
+   * 겹쳤을 때 자리 번호가 겹친다는 것이 이 차이로 드러난다.
+   */
+  it('트랜잭션 밖의 셈을 쓰면 자리 번호가 어긋난다', async () => {
+    db.banner.count.mockResolvedValue(99);
+    db.$transaction.mockImplementation(async (arg: any) =>
+      typeof arg === 'function'
+        ? arg({ ...db, banner: { ...db.banner, count: () => Promise.resolve(2) } })
+        : Promise.all(arg),
+    );
+
+    await createBanner(admin, { headline: '새 배너' } as never);
+
+    expect(db.banner.create.mock.calls[0]?.[0].data.sortOrder, '밖에서 센 수를 적었다').toBe(2);
   });
 });
