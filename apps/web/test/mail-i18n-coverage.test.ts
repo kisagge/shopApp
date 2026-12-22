@@ -33,7 +33,6 @@ const BUILDERS = [
  * 사전을 끼우면 운영자가 자기 브라우저 말에 따라 다른 리포트를 받는다.
  */
 const EXEMPT: Readonly<Record<string, string>> = {
-  'apps/web/src/lib/errors/index.ts': '오류 리포트는 손님이 아니라 운영진에게 간다.',
 };
 
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');

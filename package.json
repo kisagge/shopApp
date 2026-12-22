@@ -33,7 +33,8 @@
     "ci:local": "bash tooling/ci-local.sh full",
     "audit:ci": "node tooling/audit.mjs",
     "i18n:groups": "node tooling/gen-client-groups.mjs",
-    "mutate:all": "node tooling/mutations-all.mjs"
+    "mutate:all": "node tooling/mutations-all.mjs",
+    "exempt:check": "node tooling/exempt-check.mjs"
   },
   "devDependencies": {
     "turbo": "2.11.10",

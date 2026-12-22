@@ -457,8 +457,6 @@ describe('두 번 눌러도 한 번만 나간다', () => {
  * `pending` 만 푸는 catch 도 거기 걸린다.
  */
 const QUIET_CATCH_EXEMPT: Readonly<Record<string, string>> = {
-  '/components/error-reporter.tsx':
-    '요청 실패를 받는 자리가 아니다 — 오류를 글로 적다가(JSON.stringify) 순환 참조로 던질 때의 되돌림이다. 여기서 또 말하면 오류 보고가 오류를 낸다.',
   '/components/cart-sync.tsx':
     '기기 사이 장바구니 병합이다. 사람이 누른 일이 아니고 로컬 장바구니는 그대로이며 다음 방문에 다시 시도한다 — 아무 일도 안 했는데 경고가 뜨는 편이 더 나쁘다.',
 };

@@ -53,8 +53,6 @@ const tables = walk(ADMIN).filter((rel) => {
 const EXEMPT: Readonly<Record<string, string>> = {
   'products/stock-form.tsx':
     '상품의 옵션 표다. 상품에는 옵션이 최소 하나 있으므로 빌 일이 없다 — 옵션이 없는 상품은 애초에 만들어지지 않는다.',
-  'orders/[orderNo]/page.tsx':
-    '주문에 담긴 상품 표다. 줄이 하나도 없는 주문은 만들어지지 않는다(주문 생성이 빈 줄을 거절한다).',
 };
 
 describe('어드민 표는 비었을 때 이유를 말한다', () => {
