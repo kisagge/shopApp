@@ -92,3 +92,14 @@ overrides:
   # 들어오는 길은 @capacitor/cli 와 sharp 인데, sharp 는 next 아래로도 깔려 요청 경로(이미지 변환)에
   # 닿는다. 무늬를 넣는 쪽이 공격자가 아니라 우리 코드라도, 고침이 있으면 올린다.
   semver: '^7.8.6'
+  # 서버가 NO_BACKSLASH_ESCAPES 모드일 때의 SQL 주입(GHSA-f763-mv98-7rv9, high). 3.25.0 에서
+  # 고쳐졌고 같은 큰 판이다. 우리는 Postgres 만 쓰고 이 드라이버는 better-auth 아래 prisma 가
+  # 선택적으로 끌고 오는 것이라 도는 길이 없지만, 고쳐진 판이 있으면 올린다는 것이 이 자리의 규칙이다.
+  mysql2: '^3.25.0'
+  # 바이너리 plist 해석기의 재귀 폭주(GHSA-rwwr-mcmf-whxp, high). **두 큰 판을 건너뛴다**
+  # (3.1.1 → 5.0.1) — @capacitor/cli 가 `^3` 을 못 박고 있어 상류로는 못 푼다.
+  #
+  # 그래도 면제로 두지 않는 까닭은 tar 와 같다: **확인할 자리가 있다.** plist 를 읽는 길은
+  # Capacitor CLI 의 iOS 설정 읽기뿐이고, 그 길은 문지기의 `cap sync` 단계가 조건 없이 지난다 —
+  # 판을 건너뛴 판단이 깨지면 게이트가 먼저 말해 준다.
+  plist: '^5.0.1'
