@@ -84,6 +84,14 @@ export const SEED_ACCOUNT = {
   /** 한 줄짜리 주문을 통째로 무른다 — order-cancel. 자기 주문과 자기 장바구니가 있어야 한다 */
   orderCanceler: 'order-cancel@plain.test',
 
+  /**
+   * 1인 누적 한도를 **다 쓰고**, 취소해서 **몫이 돌아오는지** 본다 — purchase-limit.
+   *
+   * 자기 주문을 만들고 자기가 되돌리므로 남의 명세를 건드리지 않는다. 한도가 걸린 상품
+   * (시드의 머플러)을 사는 유일한 계정이라, 다른 검사의 셈에 끼지도 않는다.
+   */
+  limitBuyer: 'limit-buyer@plain.test',
+
   /** 두 줄을 받고 한 줄만 반품한다 */
   partialReturner: 'partial-return@plain.test',
 
@@ -162,4 +170,5 @@ export const CART_ACCOUNTS = [
   'cartDeposit', 'cartTotal', 'cartCallback', 'cartLines', 'failureEscaper', 'raceBuyerA', 'raceBuyerB', 'doubleSpender', 'orderSearch', 'lowStockBuyer',
   'partialCanceler', 'orderCanceler', 'partialReturner', 'merchantReturner', 'wishlistRestock', 'exchanger',
   'purchaseConfirmer', 'reviewEditor', 'reorderer', 'orderPrivacy', 'orderAddressEditor',
+  'limitBuyer',
 ] as const satisfies readonly (keyof typeof SEED_ACCOUNT)[];

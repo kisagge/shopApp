@@ -234,6 +234,14 @@ const PRODUCTS: SeedProduct[] = [
     description: '램스울 100%. 목둘레를 좁게 잡아 이너로 입기 편합니다.',
     brandSlug: 'atelier-k', categorySlug: 'knit-crewneck',
     listPrice: 129_000, salePrice: null,
+    /*
+     * **누적 한도만** 걸린 상품 — 한 주문으로 한도에 닿는다(purchase-limit 명세가 산다).
+     *
+     * 머플러는 1회 2개·1인 3개라 **한 주문으로는 누적 한도에 못 닿는다** — 1회 한도가 먼저
+     * 걸려 주문서가 막힌다. 두 한도를 함께 보여 주는 자리는 머플러로 두고, 사 보는 자리는
+     * 1회 한도가 없는 이 상품으로 가른다.
+     */
+    maxPerUser: 2,
     colors: [{ value: '차콜', hex: '#45423E' }, { value: '오트밀', hex: '#E6DFD3' }],
     sizes: ['M', 'L'],
     stock: { M: 4, L: 18 },

@@ -38,6 +38,9 @@ export const STATE_FILE = {
   /** 한 줄짜리 주문을 통째로 무른다 — order-cancel. 열쇠는 시드 계정 이름과 같아야 한다(auth.setup) */
   orderCanceler: 'test-results/.auth/order-cancel.json',
 
+  /** 1인 누적 한도를 다 쓰고 취소해 몫이 돌아오는지 본다 — purchase-limit */
+  limitBuyer: 'test-results/.auth/limit-buyer.json',
+
   /** 자기 리뷰를 쓰고 고친다 — review-edit */
   reviewEditor: 'test-results/.auth/review-edit.json',
 
@@ -131,6 +134,14 @@ export const RACE_PRODUCT = {
    * 물고 있으므로 옵션과 재고가 넉넉한 자사 브랜드 상품이어야 한다(가맹점 재고 알림을 흔들지 않는다).
    */
   orderAddress: 'cotton-cable-crewneck',
+  /**
+   * 1인 누적 한도를 다 쓰고 취소해 몫이 돌아오는지 본다 — purchase-limit.
+   *
+   * **1회 한도가 없고 누적만 2개**인 상품이다. 머플러(1회 2개·1인 3개)로는 한 주문에 2개까지만
+   * 담겨 누적 한도에 닿지 못한다 — 주문서가 1회 한도로 먼저 막힌다. 두 한도를 함께 **보여 주는**
+   * 자리는 머플러가 맡고(상세·카드·운영 목록), 여기서는 **사 본다**.
+   */
+  purchaseLimit: 'lambswool-crewneck',
   /** 사서 받고 구매확정한다 — purchase-confirm. 재고 하나를 물고 돌려주지 않으므로 옵션과 재고가 넉넉한 자사 브랜드 상품이다 */
   purchaseConfirm: 'canvas-low-sneakers',
   /**
