@@ -394,6 +394,14 @@ describe('그사이 들어온 일부 취소', () => {
   it('잠근 뒤에 주문을 다시 읽는다', async () => {
     await cancelOrder('20260831-1234567', customer, '변심', gateway());
     expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    /*
+     * **"불렀다" 와 "잠갔다" 는 다른 말이다.** 아래 차례 단정은 `FOR UPDATE` 를 떼도 그대로
+     * 통과한다 — 질의는 여전히 돌고 순서도 그대로이기 때문이다. 글자를 직접 본다.
+     */
+    expect(
+      (tx.$queryRaw.mock.calls[0]?.[0] as readonly string[]).join('?'),
+      '취소가 겹치면 재고가 두 번 돌아온다',
+    ).toContain('FOR UPDATE');
     expect(tx.$queryRaw.mock.invocationCallOrder[0]!).toBeLessThan(read.findOrder.mock.invocationCallOrder[1]!);
     expect(tx.$queryRaw.mock.invocationCallOrder[0]!).toBeLessThan(read.aggregate.mock.invocationCallOrder[0]!);
   });

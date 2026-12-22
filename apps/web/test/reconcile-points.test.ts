@@ -105,6 +105,24 @@ describe('대사', () => {
 });
 
 describe('고치기', () => {
+  /**
+   * **잠근 다음에 센다.** 대사는 잔액을 읽고 원장을 다시 세어 **덮어쓴다** — 그 사이에 적립이나
+   * 사용이 들어오면 그 변화를 지운다. 그래서 줄을 잠그고 그 안에서 읽는다.
+   *
+   * 흉내는 `FOR UPDATE` 를 떼도 그대로 답하므로, 호출 횟수나 차례로는 이 보증을 못 본다 —
+   * 글자를 직접 본다.
+   */
+  it('줄을 잠그고 읽는다 — 그 사이 들어온 적립을 지우지 않게', async () => {
+    lockedAs(1000, 900);
+
+    await reconcilePoints(admin, { fix: true });
+
+    expect(
+      (tx.$queryRaw.mock.calls[0]?.[0] as readonly string[]).join('?'),
+      '잠그지 않으면 대사가 그 사이의 적립·사용을 덮어쓴다',
+    ).toContain('FOR UPDATE');
+  });
+
   beforeEach(() => {
     db.$queryRaw.mockResolvedValue([row('a', 7000, 5000)]);
   });
