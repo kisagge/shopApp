@@ -1317,6 +1317,7 @@ export const ko = {
   'reorder.skip.UNAVAILABLE': '{name} · {option} — 지금은 팔지 않습니다',
   'reorder.skip.SOLD_OUT': '{name} · {option} — 품절입니다',
   'reorder.skip.CART_FULL': '{name} · {option} — 장바구니가 가득 차서 담지 못했습니다',
+  'reorder.skip.LIMIT_REACHED': '{name} · {option} — 구매 가능 수량을 모두 사용했습니다',
   'reorder.goCart': '장바구니 보기',
   'reorder.failed': '다시 담지 못했습니다.',
   'reorder.notFound': '주문을 찾을 수 없습니다.',

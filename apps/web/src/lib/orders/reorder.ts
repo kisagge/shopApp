@@ -3,6 +3,7 @@ import { prisma } from '@shop/db';
 import { planReorder, sellingPriceOf, won, type ReorderVariant } from '@shop/core';
 import type { ReorderResponse } from '@shop/contract';
 import { variantStateOf } from '~/lib/queries/cart';
+import { purchasedKey, purchasedQuantities } from '~/lib/catalog/purchase-limit';
 
 /**
  * 지난 주문을 다시 담을 줄을 만든다. **쓰지 않는다** — 장바구니는 브라우저가 들고
@@ -45,6 +46,8 @@ export async function planReorderFor(
       product: {
         select: {
           id: true, name: true, listPrice: true, salePrice: true, status: true, deletedAt: true,
+          // 다시 담기는 **이미 산 사람**의 단추다 — 한도를 안 읽으면 담아 놓고 장바구니가 깎는다
+          maxPerOrder: true, maxPerUser: true,
           // 창을 안 읽으면 `saleIsOn` 이 '창 없음' 으로 보고 예약 세일을 늘 적용한다
           saleStartsAt: true, saleEndsAt: true,
           brand: { select: { name: true, merchant: { select: { status: true } } } },
@@ -55,12 +58,33 @@ export async function planReorderFor(
   });
   const byId = new Map(rows.map((r) => [r.id, r]));
 
+  /*
+   * 이미 산 수량은 장바구니·재입고 알림과 **같은 함수**로 센다. 한도가 걸린 상품만 묻는다 —
+   * 대부분의 주문에는 그런 상품이 없고, 그때는 이 왕복이 통째로 없다.
+   */
+  const purchased = await purchasedQuantities(
+    [userId],
+    rows.filter((r) => r.product.maxPerUser !== null).map((r) => r.product.id),
+  );
+
   const plan = planReorder(
     order.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity, canceled: i.canceledAt !== null })),
     new Map<string, ReorderVariant>(
       ids.map((id) => {
         const r = byId.get(id);
-        return [id, r ? { ...variantStateOf(r), stock: r.stock } : null];
+        return [
+          id,
+          r
+            ? {
+                ...variantStateOf(r),
+                stock: r.stock,
+                productId: r.product.id,
+                maxPerOrder: r.product.maxPerOrder,
+                maxPerUser: r.product.maxPerUser,
+                purchased: purchased.get(purchasedKey(userId, r.product.id)) ?? 0,
+              }
+            : null,
+        ];
       }),
     ),
     new Set(cartVariantIds),

@@ -50,7 +50,18 @@ const product = (imageCount = 0) => ({
 });
 
 beforeEach(() => {
+  /*
+   * **`clearAllMocks` 는 호출 기록만 지운다 — 걸어 둔 구현은 남는다.**
+   *
+   * 한 검사가 `storage.remove.mockRejectedValue(…)` 로 지우기를 실패시키면 그 거절이 뒤 검사로
+   * **새어 나간다.** 실제로 그래서 뒤에 붙인 검사가 "고아 객체 남음" 을 로그에 뿌렸다 —
+   * 되돌리기는 던지지 않으므로 검사는 통과하고, 그 줄만 남아 사람을 헷갈리게 한다.
+   *
+   * 저장소 흉내는 판마다 **다시 무장한다**.
+   */
   vi.clearAllMocks();
+  storage.put.mockImplementation(async ({ key }: { key: string }) => ({ url: `https://cdn.test/${key}` }));
+  storage.remove.mockImplementation(async () => {});
   db.$transaction.mockImplementation(async (arg: any) =>
     typeof arg === 'function' ? arg(db) : Promise.all(arg),
   );

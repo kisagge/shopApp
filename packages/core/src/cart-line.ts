@@ -1,5 +1,5 @@
 import { isVisibleStatus, type ProductStatus } from './product-publish';
-import type { LineIssue } from './cart';
+import { clampLineQuantity, type LineIssue } from './cart';
 import { MAX_CART_LINES, MAX_QUANTITY, type CartLineState } from './cart-sync';
 
 /**
@@ -91,8 +91,22 @@ export interface ReorderSource {
   readonly canceled: boolean;
 }
 
-/** 지금 그 옵션의 형편. 행이 없으면 null */
-export type ReorderVariant = (VariantState & { readonly stock: number }) | null;
+/**
+ * 지금 그 옵션의 형편. 행이 없으면 null.
+ *
+ * 한도는 **상품** 단위라 옵션마다 같은 값이 실린다 — 같은 상품의 옵션이 둘이면 둘이 한 몫을
+ * 나눠 갖는다(아래 `taken`).
+ */
+export type ReorderVariant =
+  | (VariantState & {
+      readonly stock: number;
+      readonly productId: string;
+      readonly maxPerOrder: number | null;
+      readonly maxPerUser: number | null;
+      /** 이 계정이 그 상품을 이미 산 수량(취소·반품으로 돌아간 것은 뺀다) */
+      readonly purchased: number;
+    })
+  | null;
 
 export const REORDER_SKIP = [
   /** 취소·반품한 줄 — 돌려보낸 것을 다시 담으면 뜻밖이다 */
@@ -102,6 +116,14 @@ export const REORDER_SKIP = [
   'SOLD_OUT',
   /** 장바구니 줄 수 상한 */
   'CART_FULL',
+  /**
+   * 구매 수량 한도를 다 썼다 — **다시 담기가 가장 먼저 만나는 벽이다.**
+   *
+   * 이 단추를 누르는 사람은 그 상품을 **이미 산 사람**이다. 1인 누적 한도가 걸려 있으면 지난
+   * 주문이 곧 그 한도를 채운 주문일 수 있다 — 담아 봐야 장바구니가 0 으로 깎고 빨간 뱃지를
+   * 단다. 품절과 같은 자리에서 **까닭과 함께** 빼는 것이 이 함수의 약속이다.
+   */
+  'LIMIT_REACHED',
 ] as const;
 export type ReorderSkip = (typeof REORDER_SKIP)[number];
 
@@ -146,6 +168,7 @@ export function planReorder(
   }
 
   const add: { variantId: string; quantity: number; reduced: boolean }[] = [];
+  const takenPerProduct = new Map<string, number>();
   let lines = cartVariantIds.size;
 
   for (const [variantId, ordered] of wanted) {
@@ -154,9 +177,24 @@ export function planReorder(
       skipped.push({ variantId, reason: 'UNAVAILABLE' });
       continue;
     }
-    const stock = Math.max(0, v.stock);
-    if (stock === 0) {
-      skipped.push({ variantId, reason: 'SOLD_OUT' });
+    /*
+     * **깎는 규칙은 장바구니와 같은 것을 쓴다**(`clampLineQuantity`). 재고·1회 한도·1인 누적을
+     * 여기서 따로 적으면 두 자리가 언젠가 어긋나고, 어긋나면 담은 뒤에야 다른 말을 듣는다.
+     *
+     * 한도는 상품 단위라 **앞 옵션이 가져간 몫**을 들고 간다 — 같은 상품의 옵션 둘을 담을 때
+     * 둘이 각자 한도만큼 담기면 합이 한도를 넘는다.
+     */
+    const taken = takenPerProduct.get(v.productId) ?? 0;
+    const { quantity, issue } = clampLineQuantity({
+      requested: Math.min(ordered, MAX_QUANTITY),
+      stock: v.stock,
+      maxPerOrder: v.maxPerOrder === null ? null : v.maxPerOrder - taken,
+      maxPerUser: v.maxPerUser,
+      purchased: v.purchased + taken,
+    });
+
+    if (quantity <= 0) {
+      skipped.push({ variantId, reason: issue === 'SOLD_OUT' ? 'SOLD_OUT' : 'LIMIT_REACHED' });
       continue;
     }
 
@@ -167,7 +205,7 @@ export function planReorder(
     }
     if (isNewLine) lines += 1;
 
-    const quantity = Math.min(ordered, stock, MAX_QUANTITY);
+    takenPerProduct.set(v.productId, taken + quantity);
     add.push({ variantId, quantity, reduced: quantity < ordered });
   }
 

@@ -1278,6 +1278,7 @@ export const en: Dictionary = {
   'reorder.skip.UNAVAILABLE': '{name} · {option} — no longer on sale',
   'reorder.skip.SOLD_OUT': '{name} · {option} — sold out',
   'reorder.skip.CART_FULL': '{name} · {option} — not added because your cart is full',
+  'reorder.skip.LIMIT_REACHED': '{name} · {option} — you have reached the purchase limit',
   'reorder.goCart': 'View cart',
   'reorder.failed': 'Couldn’t add this order again.',
   'reorder.notFound': 'Order not found.',

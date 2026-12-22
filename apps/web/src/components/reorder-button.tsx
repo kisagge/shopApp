@@ -17,6 +17,7 @@ const SKIP_KEY = {
   UNAVAILABLE: 'reorder.skip.UNAVAILABLE',
   SOLD_OUT: 'reorder.skip.SOLD_OUT',
   CART_FULL: 'reorder.skip.CART_FULL',
+  LIMIT_REACHED: 'reorder.skip.LIMIT_REACHED',
 } as const satisfies Record<ReorderSkip, MessageKey>;
 
 /**

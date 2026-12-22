@@ -1273,6 +1273,7 @@ export const ja: Dictionary = {
   'reorder.skip.UNAVAILABLE': '{name} · {option} — 現在は販売していません',
   'reorder.skip.SOLD_OUT': '{name} · {option} — 品切れです',
   'reorder.skip.CART_FULL': '{name} · {option} — カートがいっぱいのため入れられませんでした',
+  'reorder.skip.LIMIT_REACHED': '{name} · {option} — 購入可能数量をすべて使い切りました',
   'reorder.goCart': 'カートを見る',
   'reorder.failed': 'もう一度カートに入れられませんでした。',
   'reorder.notFound': '注文が見つかりません。',

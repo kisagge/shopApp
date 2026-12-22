@@ -54,6 +54,13 @@ beforeEach(() => {
   db.$transaction.mockImplementation(async (arg: any) =>
     typeof arg === 'function' ? arg(db) : Promise.all(arg),
   );
+  /*
+   * **흉내를 판마다 다시 무장한다.** `clearAllMocks` 는 호출 기록만 지우고 걸어 둔 구현은
+   * 남긴다 — 아래 "지우기가 실패해도" 검사가 건 거절이 뒤 검사로 새어, 멀쩡한 판에서 "고아
+   * 객체 남음" 이 찍혔다. 되돌리기는 던지지 않으니 검사는 통과하고 그 줄만 남는다.
+   */
+  storage.put.mockImplementation(async ({ key }: { key: string }) => ({ url: `https://cdn.test/${key}` }));
+  storage.remove.mockImplementation(async () => {});
   setStorage(storage);
   db.banner.count.mockResolvedValue(0);
 });

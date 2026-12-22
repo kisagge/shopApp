@@ -122,7 +122,21 @@ describe('옵션 바꾸기', () => {
   });
 });
 
-const stocked = (stock: number, over: Partial<VariantState> = {}): ReorderVariant => ({ ...live, ...over, stock });
+/** 한도가 없는 평범한 옵션 — 한도를 보는 검사만 그 칸을 덮어쓴다 */
+const stocked = (
+  stock: number,
+  over: Partial<VariantState> & {
+    productId?: string; maxPerOrder?: number | null; maxPerUser?: number | null; purchased?: number;
+  } = {},
+): ReorderVariant => ({
+  ...live,
+  productId: 'p-1',
+  maxPerOrder: null,
+  maxPerUser: null,
+  purchased: 0,
+  ...over,
+  stock,
+});
 
 describe('다시 담기', () => {
   it('주문한 만큼 담는다', () => {
@@ -216,13 +230,79 @@ describe('다시 담기', () => {
 });
 
 /**
- * **다시 담지 못한 까닭은 넷뿐이다.**
+ * **다시 담지 못한 까닭은 다섯뿐이다.**
  *
- * 네 값은 각각 검사가 있다(위). 빠진 것은 **값이 하나 늘었을 때 지는 검사**다 — 까닭을 하나
+ * 다섯 값은 각각 검사가 있다(위). 빠진 것은 **값이 하나 늘었을 때 지는 검사**다 — 까닭을 하나
  * 더하면서 화면에 그 말을 붙이는 것을 잊으면, 손님은 담기지 않은 줄을 보고 까닭을 못 듣는다.
  * 그래서 까닭마다 "그것이 실제로 나오는 입력" 을 표로 세운다. 값이 늘면 표에 없어 검사가 먼저 진다.
  */
-describe('다시 담지 못한 까닭 — 넷뿐이다', () => {
+/**
+ * **다시 담기는 그 상품을 이미 산 사람의 단추다.**
+ *
+ * 그러니 1인 누적 한도를 가장 먼저 만난다 — 지난 주문이 곧 그 한도를 채운 주문일 수 있다.
+ * 담아 놓고 장바구니가 0 으로 깎는 대신, 품절과 같은 자리에서 까닭과 함께 뺀다. 깎는 규칙은
+ * 장바구니와 **같은 것**을 쓴다(clampLineQuantity).
+ */
+describe('다시 담기와 구매 한도', () => {
+  it('몫을 다 썼으면 담지 않고 까닭을 말한다', () => {
+    const plan = planReorder(
+      [{ variantId: 'a', quantity: 2, canceled: false }],
+      new Map([['a', stocked(50, { maxPerUser: 3, purchased: 3 })]]),
+      new Set(),
+    );
+
+    expect(plan.add).toEqual([]);
+    expect(plan.skipped).toEqual([{ variantId: 'a', reason: 'LIMIT_REACHED' }]);
+  });
+
+  it('남은 몫만큼만 담고 줄였다고 말한다', () => {
+    const plan = planReorder(
+      [{ variantId: 'a', quantity: 3, canceled: false }],
+      new Map([['a', stocked(50, { maxPerUser: 3, purchased: 2 })]]),
+      new Set(),
+    );
+
+    expect(plan.add).toEqual([{ variantId: 'a', quantity: 1, reduced: true }]);
+  });
+
+  it('1회 한도도 본다 — 장바구니에서 또 깎이지 않게', () => {
+    const plan = planReorder(
+      [{ variantId: 'a', quantity: 3, canceled: false }],
+      new Map([['a', stocked(50, { maxPerOrder: 2 })]]),
+      new Set(),
+    );
+
+    expect(plan.add).toEqual([{ variantId: 'a', quantity: 2, reduced: true }]);
+  });
+
+  it('같은 상품의 옵션 둘이 한 몫을 나눠 갖는다', () => {
+    const plan = planReorder(
+      [
+        { variantId: 'a', quantity: 2, canceled: false },
+        { variantId: 'b', quantity: 2, canceled: false },
+      ],
+      new Map([
+        ['a', stocked(50, { maxPerUser: 3 })],
+        ['b', stocked(50, { maxPerUser: 3 })],
+      ]),
+      new Set(),
+    );
+
+    expect(plan.add.reduce((sum, l) => sum + l.quantity, 0), '둘이 각자 한도만큼 담겼다').toBe(3);
+  });
+
+  it('품절이 한도보다 먼저다 — 매대에 없는 것이 먼저 할 말이다', () => {
+    const plan = planReorder(
+      [{ variantId: 'a', quantity: 1, canceled: false }],
+      new Map([['a', stocked(0, { maxPerUser: 1, purchased: 1 })]]),
+      new Set(),
+    );
+
+    expect(plan.skipped[0]?.reason).toBe('SOLD_OUT');
+  });
+});
+
+describe('다시 담지 못한 까닭 — 다섯뿐이다', () => {
   /** 까닭 → 그 까닭이 나오는 가장 작은 입력 */
   const CAUSE: Readonly<Record<ReorderSkip, () => ReturnType<typeof planReorder>>> = {
     CANCELED: () =>
@@ -240,6 +320,12 @@ describe('다시 담지 못한 까닭 — 넷뿐이다', () => {
         [{ variantId: 'z', quantity: 1, canceled: false }],
         new Map([['z', stocked(5)]]),
         new Set(Array.from({ length: MAX_CART_LINES }, (_, i) => `c-${i}`)),
+      ),
+    LIMIT_REACHED: () =>
+      planReorder(
+        [{ variantId: 'a', quantity: 1, canceled: false }],
+        new Map([['a', stocked(5, { maxPerUser: 2, purchased: 2 })]]),
+        new Set(),
       ),
   };
 
