@@ -83,7 +83,7 @@ describe('이번 요청의 밝기', () => {
   });
 
   it('요청 맥락이 없으면 system 으로 물러난다 — 배치가 터지지 않게', async () => {
-    nextHeaders.cookies.mockRejectedValue(new Error('called outside a request'));
+    nextHeaders.cookies.mockRejectedValueOnce(new Error('called outside a request'));
 
     expect(await getTheme()).toBe('system');
   });
@@ -93,7 +93,7 @@ describe('이번 요청의 밝기', () => {
      * 삼키면 그 화면이 정적으로 잡혀 **모두에게 같은 색이 나간다.** 빌드가
      * 깨져 주는 것이 조용히 잘못 배포되는 것보다 낫다.
      */
-    nextHeaders.cookies.mockRejectedValue(control());
+    nextHeaders.cookies.mockRejectedValueOnce(control());
 
     await expect(getTheme()).rejects.toThrow('NEXT_REDIRECT');
   });
@@ -137,13 +137,13 @@ describe('이번 요청의 언어', () => {
   });
 
   it('요청 맥락이 없으면 기본 언어로 물러난다', async () => {
-    nextHeaders.cookies.mockRejectedValue(new Error('called outside a request'));
+    nextHeaders.cookies.mockRejectedValueOnce(new Error('called outside a request'));
 
     expect(await getLocale()).toBe('ko');
   });
 
   it('Next 가 흐름을 제어하려고 던진 것은 그대로 넘긴다', async () => {
-    nextHeaders.cookies.mockRejectedValue(control());
+    nextHeaders.cookies.mockRejectedValueOnce(control());
 
     await expect(getLocale()).rejects.toThrow('NEXT_REDIRECT');
   });

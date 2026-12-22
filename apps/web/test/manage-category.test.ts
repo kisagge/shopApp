@@ -286,14 +286,14 @@ describe('없는 갈래를 가리키면', () => {
  */
 describe('주소가 겹쳤을 때', () => {
   it('409 로 어느 칸이 문제인지 짚어 준다', async () => {
-    db.category.create.mockRejectedValue({ code: 'P2002', meta: { target: ['slug'] } });
+    db.category.create.mockRejectedValueOnce({ code: 'P2002', meta: { target: ['slug'] } });
 
     await expect(createCategory(admin, create({ name: '코트', slug: 'coat' })))
       .rejects.toMatchObject({ name: 'CategoryError', code: 'SLUG_TAKEN', status: 409 });
   });
 
   it('우리가 모르는 고장은 감싸지 않는다', async () => {
-    db.category.create.mockRejectedValue(new Error('연결이 끊겼다'));
+    db.category.create.mockRejectedValueOnce(new Error('연결이 끊겼다'));
 
     await expect(createCategory(admin, create({ name: '코트', slug: 'coat' })))
       .rejects.toThrow('연결이 끊겼다');

@@ -777,7 +777,7 @@ describe('함께 보낸 조회가 깨지면', () => {
     db.order.findFirst.mockResolvedValue({
       orderNo: '20260831-1234567', payable: 289_000, status: 'PENDING',
     });
-    db.address.findFirst.mockRejectedValue(broken);
+    db.address.findFirst.mockRejectedValueOnce(broken);
     db.productVariant.findMany.mockRejectedValue(broken);
 
     expect(await createOrder(withKey(), user))

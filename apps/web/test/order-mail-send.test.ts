@@ -250,7 +250,7 @@ describe('고친 메일 문구', () => {
 
   it('문구 표를 못 읽어도 메일은 나간다 — 기본 문구로 물러난다', async () => {
     /* 삼키는 것이 의도다. 문구 하나 때문에 결제 안내를 못 보내면 안 된다 */
-    db.mailTemplate.findUnique.mockRejectedValue(new Error('표가 없다'));
+    db.mailTemplate.findUnique.mockRejectedValueOnce(new Error('표가 없다'));
 
     await confirm(gateway());
 

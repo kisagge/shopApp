@@ -298,7 +298,7 @@ describe('이름이 겹쳤을 때', () => {
   const unique = { code: 'P2002', meta: { target: ['name'] } };
 
   it('만들 때 — 409 로 어느 칸이 문제인지 짚어 준다', async () => {
-    db.brand.create.mockRejectedValue(unique);
+    db.brand.create.mockRejectedValueOnce(unique);
 
     await expect(createBrand(admin, createBrandSchema.parse({ name: 'MOOR', slug: 'moor-2' })))
       .rejects.toMatchObject({ name: 'BrandError', code: 'NAME_TAKEN', status: 409 });
@@ -314,7 +314,7 @@ describe('이름이 겹쳤을 때', () => {
 
   it.each([
     ['만들 때', async () => {
-      db.brand.create.mockRejectedValue(new Error('연결이 끊겼다'));
+      db.brand.create.mockRejectedValueOnce(new Error('연결이 끊겼다'));
       await createBrand(admin, createBrandSchema.parse({ name: '새 간판', slug: 'new-one' }));
     }],
     ['고칠 때', async () => {

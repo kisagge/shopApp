@@ -137,7 +137,7 @@ describe('알림함이 읽는 문구', () => {
   });
 
   it('표를 못 읽으면 빈 표 — 알림함은 기본 문구로 열린다', async () => {
-    db.notificationTemplate.findMany.mockRejectedValue(new Error('db down'));
+    db.notificationTemplate.findMany.mockRejectedValueOnce(new Error('db down'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect((await getNotificationTemplates('ko')).size).toBe(0);
   });

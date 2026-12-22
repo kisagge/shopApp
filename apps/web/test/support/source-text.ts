@@ -98,3 +98,18 @@ export function bodyAfterParams(code: string, from: number): string {
   const brace = code.indexOf('{', open + params.length);
   return brace === -1 ? '' : matchedFrom(code, brace, '{', '}');
 }
+
+/**
+ * `beforeEach(() => { … })` 처럼 **콜백을 인자로 받는 호출**의 몸통을 떼어 온다.
+ *
+ * `bodyAfterParams` 는 여기 맞지 않는다 — 그 자는 `function f(인자) { 몸통 }` 꼴을 위해 인자
+ * 목록을 **지나서** 몸통을 찾는데, 콜백을 받는 호출은 **인자 목록 안에 몸통이 들어 있다.**
+ * 그걸 모르고 쓰면 다음 블록을 몸통으로 읽어, 그물이 멀쩡한 파일을 범인으로 올린다(마흔둘을
+ * 그렇게 올렸다).
+ *
+ * 여는 이름 뒤 **첫 `{` 부터 짝을 맞춘다.** 중괄호를 손으로 세는 자리는 이 파일 하나다.
+ */
+export function callbackBody(code: string, from: number): string {
+  const brace = code.indexOf('{', from);
+  return brace === -1 ? '' : matchedFrom(code, brace, '{', '}');
+}

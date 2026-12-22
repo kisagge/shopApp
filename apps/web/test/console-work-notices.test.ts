@@ -69,7 +69,7 @@ describe('반품·교환 신청', () => {
 
   it('알림을 못 남겨도 던지지 않는다 — 신청은 이미 들어왔다', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    db.orderItem.findMany.mockRejectedValue(new Error('db down'));
+    db.orderItem.findMany.mockRejectedValueOnce(new Error('db down'));
 
     await expect(notifyReturnRequested({ orderNo: 'O-1', itemIds: ['i-1'] })).resolves.toBeUndefined();
     expect(error).toHaveBeenCalled();
@@ -193,7 +193,7 @@ describe('배송지 변경', () => {
 
   it('못 만들어도 던지지 않는다 — 주소는 이미 바뀌었다', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    db.orderItem.findMany.mockRejectedValue(new Error('DB 가 안 열린다'));
+    db.orderItem.findMany.mockRejectedValueOnce(new Error('DB 가 안 열린다'));
 
     await expect(notifyAddressChanged({ orderNo: '20260930-0000001', changedBy: 'u-1' })).resolves.toBeUndefined();
     expect(error).toHaveBeenCalled();
