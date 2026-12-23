@@ -13,6 +13,12 @@ const db = vi.hoisted(() => ({
   wishlistItem: { findMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])), updateMany: vi.fn<(...a: any[]) => any>() },
   /** 다 산 사람은 부르지 않는다 — 셈은 장바구니·재입고와 같은 함수가 한다 */
   orderItem: { findMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])) },
+  /**
+   * **인하 후보는 생 SQL 이 좁힌다.** 찜의 기준값과 상품의 파는 값을 견주는 일이라 Prisma 의
+   * `where` 로는 못 적는다 — 흉내도 그 질의를 알아야 한다. 기본은 "후보 없음" 이고, 인하를 보는
+   * 검사만 자기 줄을 돌려준다.
+   */
+  $queryRaw: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])),
 }));
 vi.mock('@shop/db', () => ({ prisma: db }));
 const send = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
@@ -409,6 +415,11 @@ describe('찜한 상품의 가격 인하', () => {
   const priced = (price: number | null, over: Record<string, unknown> = {}) =>
     wish({ product: { ...wish().product, salePrice: price }, ...over });
 
+  /** 생 SQL 거르개가 그 줄을 후보로 집었다고 둔다 — 값 판정은 아래 코어가 한다 */
+  beforeEach(() => {
+    db.$queryRaw.mockResolvedValue([{ id: 'w-9' }]);
+  });
+
   it('많이 내렸으면 알리고 기준을 새 값으로 맞춘다', async () => {
     db.wishlistItem.findMany.mockResolvedValue([priced(80_000)]);
     db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
@@ -513,6 +524,35 @@ describe('찜한 상품의 가격 인하', () => {
     expect(
       recordNotification.mock.calls.filter((c: any[]) => c[0].kind === 'WISHLIST_PRICE_DROP'),
     ).toEqual([]);
+  });
+
+  /**
+   * **거르개가 DB 에 있어야 한다.** 찜을 전부 읽어 TS 에서 거르면, 찜 줄이 한 판 상한보다 많을 때
+   * **아무 순서 없이 잘린 몫만** 보게 된다 — 대부분의 찜은 영영 안 보고 그 사실이 조용하다.
+   * e2e 가 그 자리를 먼저 밟아 알려 줬다(알림함이 비어 있었다).
+   *
+   * 판정은 같은 행의 두 칸을 견주는 일이라(기준값 vs 파는 값) Prisma 의 `where` 로는 못 적는다.
+   */
+  it('후보를 생 SQL 로 좁힌다 — 전부 읽어 TS 에서 거르면 잘린 몫만 본다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([priced(80_000)]);
+    db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+
+    await sendExpiryNotices(NOW);
+
+    const sql = (db.$queryRaw.mock.calls[0]?.[0] as readonly string[]).join('?');
+    expect(sql, '기준값과 파는 값을 견주지 않는다').toContain('"sellingPrice" <');
+    expect(sql, '기준이 없는 줄까지 후보로 본다').toContain('"noticedPrice" IS NOT NULL');
+    // 좁힌 id 로만 줄을 읽는다 — 전부 읽으면 좁힌 뜻이 없다
+    expect(db.wishlistItem.findMany.mock.calls.at(-1)?.[0].where.id).toEqual({ in: ['w-9'] });
+  });
+
+  it('후보가 없으면 줄을 읽지도 않는다', async () => {
+    db.$queryRaw.mockResolvedValue([]);
+    db.wishlistItem.findMany.mockResolvedValue([]);
+
+    const result = await sendExpiryNotices(NOW);
+
+    expect(result.priceDrop).toBe(0);
   });
 
   it('기준을 쓸 때 옛 값을 조건으로 건다 — 겹쳐 돌아도 한 번만 바뀐다', async () => {

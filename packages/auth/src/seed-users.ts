@@ -55,6 +55,8 @@ const USERS: SeedUser[] = [
   { email: SEED_ACCOUNT.addressEditor, name: '배송지 검사 손님', role: 'CUSTOMER', phone: '010-0000-2003' },
   { email: SEED_ACCOUNT.couponCollector, name: '쿠폰 검사 손님', role: 'CUSTOMER', phone: '010-0000-2004' },
   { email: SEED_ACCOUNT.couponGrantTarget, name: '쿠폰 지급 검사 손님', role: 'CUSTOMER', phone: '010-0000-2007' },
+  // 찜한 상품의 가격 인하를 본다. 장바구니를 쥐지 않으므로 CART_ACCOUNTS 가 아니라 여기 적는다
+  { email: SEED_ACCOUNT.priceWatcher, name: '가격 알림 검사 손님', role: 'CUSTOMER', phone: '010-0000-2008' },
 
   ...CART_ACCOUNTS.map((key, i) => ({
     email: SEED_ACCOUNT[key],

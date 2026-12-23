@@ -387,6 +387,31 @@ describe('파생 컬럼 — 정렬과 검색을 위해 저장하는 값', () => 
     expect(db.product.update.mock.calls[0]?.[0].data.maxPerOrder).toBe(3);
   });
 
+  /**
+   * **할인가가 정가보다 크면 안 된다 — 합친 뒤에야 알 수 있다.**
+   *
+   * 계약에도 그 규칙이 있지만 **보낸 것만** 본다 — 할인가만 보낸 부분 수정은 정가를 모르니
+   * 거기서 판단할 수 없다. 그래서 통과했고 `sellingPrice` 가 정가보다 높아져 **정가보다 비싸게
+   * 팔렸다.** 창 규칙("창이 있으면 할인가가 있어야 한다")의 바로 옆자리다.
+   */
+  it('할인가만 보내도 정가보다 크면 거절한다', async () => {
+    await expect(updateProduct(merchantA, 'p-1', patch({ salePrice: 999_999 })))
+      .rejects.toMatchObject({ code: 'SALE_PRICE_ABOVE_LIST' });
+    expect(db.product.update, '정가보다 비싼 값이 저장됐다').not.toHaveBeenCalled();
+  });
+
+  it('정가를 함께 올리면 통과한다 — 합친 값으로 본다', async () => {
+    await updateProduct(merchantA, 'p-1', patch({ listPrice: 1_000_000, salePrice: 999_999 }));
+
+    expect(db.product.update.mock.calls[0]?.[0].data.sellingPrice).toBe(999_999);
+  });
+
+  it('정가와 같으면 통과한다 — 할인 없는 상태를 그렇게 적는 가게가 있다', async () => {
+    await updateProduct(merchantA, 'p-1', patch({ salePrice: 413_000 }));
+
+    expect(db.product.update.mock.calls[0]?.[0].data.sellingPrice).toBe(413_000);
+  });
+
   it('1인 누적 한도도 저장한다', async () => {
     await updateProduct(merchantA, 'p-1', patch({ maxPerUser: 4 }));
     expect(db.product.update.mock.calls[0]?.[0].data.maxPerUser).toBe(4);

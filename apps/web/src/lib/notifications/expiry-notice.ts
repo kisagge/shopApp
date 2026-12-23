@@ -211,9 +211,33 @@ async function noticeEndingSales(now: Date): Promise<{ notified: number; noticed
  * 다 산 사람에게는 보내지 않는다(세일 종료 예고와 같은 규칙).
  */
 async function noticePriceDrops(now: Date, alreadyNoticed: ReadonlySet<string>): Promise<number> {
+  /*
+   * **거르개가 DB 에 있어야 한다.** 처음에는 찜을 전부 읽어 TS 에서 걸렀는데, 찜 줄이 `BATCH`
+   * 보다 많으면 **아무 순서 없이 잘린 몫만** 보게 된다 — 대부분의 찜은 영영 안 보고, 그 사실이
+   * 조용하다(알림이 안 갈 뿐이다). e2e 가 그 자리를 먼저 밟아 알려 줬다.
+   *
+   * 그런데 판정은 **같은 행의 두 칸을 견주는 것**이라(찜의 기준값 vs 상품의 파는 값) Prisma 의
+   * `where` 로는 못 적는다 — 쿠폰 한도(`issuedCount + n <= issueLimit`)와 같은 자리다. 그래서
+   * 생 SQL 로 **후보의 id 만** 받아 오고, 값 판정과 알림은 그대로 코어·Prisma 가 한다.
+   *
+   * `sellingPrice` 는 저장해 둔 파생값이다(정렬·범위 필터 때문에 둔 칸이고, 창이 열리고 닫힐 때
+   * 경계 배치가 맞춘다). 여기서는 **거르개로만** 쓰고, 실제 값은 아래에서 코어가 다시 센다.
+   */
+  const narrowed = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT w.id
+      FROM wishlist_items w
+      JOIN products p ON p.id = w."productId"
+      JOIN users u ON u.id = w."userId"
+     WHERE w."noticedPrice" IS NOT NULL
+       AND p."sellingPrice" < w."noticedPrice"
+       AND u."deletedAt" IS NULL
+       AND p."deletedAt" IS NULL
+     LIMIT ${BATCH}
+  `;
+  if (narrowed.length === 0) return 0;
+
   const candidates = await prisma.wishlistItem.findMany({
-    where: { user: { deletedAt: null }, product: { ...onDisplay() } },
-    take: BATCH,
+    where: { id: { in: narrowed.map((row) => row.id) }, product: { ...onDisplay() } },
     select: {
       id: true, userId: true, noticedPrice: true,
       product: {

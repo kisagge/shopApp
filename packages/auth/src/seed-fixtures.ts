@@ -92,6 +92,13 @@ export const SEED_ACCOUNT = {
    */
   limitBuyer: 'limit-buyer@plain.test',
 
+  /**
+   * 찜해 둔 상품의 **값이 내리면 알림이 오고 목록이 말하는지** 본다 — price-drop.
+   *
+   * 자기 찜만 건드리고 끝나면 지운다. 장바구니는 쥐지 않는다.
+   */
+  priceWatcher: 'price-watcher@plain.test',
+
   /** 두 줄을 받고 한 줄만 반품한다 */
   partialReturner: 'partial-return@plain.test',
 

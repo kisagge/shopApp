@@ -76,10 +76,22 @@ const asDate = (value: string | null | undefined): Date | null =>
  * 아무 일도 하지 않으면서 "할인 예약됨" 처럼 보이는 상태다.
  */
 function assertSaleWindow(merged: {
+  listPrice: number;
   salePrice: number | null;
   saleStartsAt: Date | null;
   saleEndsAt: Date | null;
 }): void {
+  /*
+   * **할인가가 정가보다 크면 안 된다 — 이것도 합친 뒤에야 알 수 있다.**
+   *
+   * 계약에는 그 규칙이 있지만(createProductSchema 의 priceRule) **보낸 것만** 본다 — 할인가만
+   * 보낸 부분 수정은 정가를 모르니 거기서 판단할 수 없다. 그래서 통과했고, `sellingPrice` 가
+   * 정가보다 높아져 **정가보다 비싸게 팔렸다.** 창 규칙의 바로 옆자리인데 한쪽만 막혀 있었다.
+   */
+  if (merged.salePrice !== null && merged.salePrice > merged.listPrice) {
+    throw new ProductError('SALE_PRICE_ABOVE_LIST', 400);
+  }
+
   const hasWindow = merged.saleStartsAt !== null || merged.saleEndsAt !== null;
   if (hasWindow && merged.salePrice === null) throw new ProductError('SALE_WINDOW_INVALID', 400);
   if (

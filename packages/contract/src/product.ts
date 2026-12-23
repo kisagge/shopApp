@@ -184,7 +184,7 @@ export const PRODUCT_ERROR = [
   'SLUG_TAKEN', 'BRAND_NOT_ALLOWED', 'PRODUCT_NOT_FOUND', 'CATEGORY_NOT_FOUND', 'SKU_TAKEN',
   'PUBLISH_NOT_ALLOWED', 'NOT_AWAITING_REVIEW', 'REJECT_REASON_REQUIRED', 'RETURN_ADDRESS_REQUIRED',
   'ALREADY_ARCHIVED', 'NOT_ARCHIVED', 'RESTORE_NOT_ALLOWED',
-  'STOCK_CHANGED', 'SALE_WINDOW_INVALID',
+  'STOCK_CHANGED', 'SALE_WINDOW_INVALID', 'SALE_PRICE_ABOVE_LIST',
 ] as const;
 export type ProductErrorCode = (typeof PRODUCT_ERROR)[number];
 
@@ -202,6 +202,7 @@ export const PRODUCT_ERROR_MESSAGE: Readonly<Record<ProductErrorCode, string>> =
   NOT_ARCHIVED: '보관함에 없는 상품입니다',
   RESTORE_NOT_ALLOWED: '운영진이 보관한 상품은 운영진만 되돌릴 수 있습니다',
   SALE_WINDOW_INVALID: '할인 기간을 적었으면 할인가도 있어야 합니다',
+  SALE_PRICE_ABOVE_LIST: '할인가는 정가보다 클 수 없습니다',
   STOCK_CHANGED: '읽은 뒤 재고가 바뀌었습니다(그사이 팔렸거나 누가 고쳤습니다). 새로 불러와 다시 고쳐 주세요',
 };
 
