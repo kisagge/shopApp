@@ -250,7 +250,7 @@ pnpm db:migrate           # 마이그레이션 생성 + 적용 + 클라이언트
 | **백 로직** | `packages/*/test`, `apps/web/test/*-api.test.ts` | 금액 계산, 주문 상태 전이, 매출 인식, 권한 정책, 이벤트 퍼널, 입력 검증, enum 정합성 |
 
 ```
-core 1,803 · web 8,362 · contract 407 · ui 144 · auth 103 · i18n 39 · db 77 · native 31 · mail 7
+core 1,803 · web 8,366 · contract 407 · ui 144 · auth 103 · i18n 39 · db 77 · native 31 · mail 7
 e2e 1,008 (Playwright, 98 파일)
 ```
 

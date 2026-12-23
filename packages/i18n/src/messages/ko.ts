@@ -391,6 +391,7 @@ export const ko = {
   'my.couponsLead': '주문서에서 쓸 쿠폰을 고를 수 있습니다.',
 
   'my.wishlistHeading': '찜한 상품',
+  'my.wishlistDropped': '찜한 뒤 {percent}% 내렸어요',
   'my.wishlistEmpty': '찜한 상품이 없습니다',
   'my.wishlistEmptyHint': '마음에 드는 상품의 하트를 눌러 두면 여기 모입니다.',
   'my.wishlistGo': '상품 보러 가기',

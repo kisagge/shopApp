@@ -77,6 +77,19 @@ export default async function WishlistPage() {
                     <span className="text-[11px] text-[var(--fg-muted)]">{item.brand}</span>
                     <span className="text-[14px] text-[var(--fg)]">{item.name}</span>
                     <span className="tnum text-[14px] font-semibold">{formatMoney(locale, item.price)}</span>
+                    {/*
+                      **찜은 "나중에 살 것" 이라는 표시다.** 그 나중이 올 때까지 값이 내린 줄
+                      모르면 목록은 아무 일도 하지 않는다 — 알림은 한 번 가고 지나가지만, 이
+                      줄은 들어올 때마다 보인다.
+
+                      기준은 **찜할 때의 값**이다(알림의 기준은 알릴 때마다 움직여서, 그걸로
+                      적으면 알림을 받고 들어온 사람에게 뱃지가 안 보인다).
+                    */}
+                    {item.droppedPercent > 0 && (
+                      <span className="text-[11px] font-medium text-accent">
+                        {t('my.wishlistDropped', { percent: item.droppedPercent })}
+                      </span>
+                    )}
                     <span className="text-[11px] text-[var(--fg-muted)]">
                       <time dateTime={item.addedAt.toISOString()}>
                         {dateFormat.format(item.addedAt)}

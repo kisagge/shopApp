@@ -365,6 +365,7 @@ export const ja: Dictionary = {
   'my.couponsLead': '注文時に使うクーポンを選べます。',
 
   'my.wishlistHeading': 'お気に入り',
+  'my.wishlistDropped': 'お気に入り登録後{percent}%下がりました',
   'my.wishlistEmpty': 'お気に入りがありません',
   'my.wishlistEmptyHint': '気になる商品のハートを押しておくと、ここに集まります。',
   'my.wishlistGo': '商品を見る',

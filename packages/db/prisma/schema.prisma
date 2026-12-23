@@ -1648,6 +1648,13 @@ model WishlistItem {
   /// 배치가 **조용히 기준만 잡는다**(그 판에는 알리지 않는다).
   noticedPrice Int?
 
+  /// **찜할 때의 파는 값** — 화면이 "찜한 뒤 N% 내렸어요" 를 말하는 기준이다.
+  ///
+  /// `noticedPrice` 와 하는 일이 다르다: 그쪽은 **알릴 때마다 움직이는** 기준이라(지난번 알려 준
+  /// 값), 화면 뱃지를 그걸로 만들면 배치가 돈 뒤 뱃지가 사라진다 — 알림을 받고 들어온 사람에게
+  /// 아무것도 안 보이는 셈이다. 이 칸은 **한 번 적고 안 움직인다.**
+  wishedPrice Int?
+
   @@unique([userId, productId])
   @@index([userId, createdAt])
   @@map("wishlist_items")

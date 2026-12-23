@@ -197,8 +197,13 @@ describe('가격 인하의 기준값', () => {
 
     await addToWishlist('u-1', 'p-1');
 
+    /*
+     * **기준이 둘이다.** `wishedPrice` 는 화면이 "찜한 뒤 N% 내렸어요" 를 말하는 기준이라 안
+     * 움직이고, `noticedPrice` 는 알림이 "지난번 알려 준 값" 을 재는 기준이라 알릴 때마다
+     * 움직인다. 처음에는 둘 다 같은 값이다.
+     */
     expect(db.wishlistItem.upsert.mock.calls[0]?.[0].create).toEqual({
-      userId: 'u-1', productId: 'p-1', noticedPrice: 100_000,
+      userId: 'u-1', productId: 'p-1', wishedPrice: 100_000, noticedPrice: 100_000,
     });
   });
 
@@ -210,7 +215,9 @@ describe('가격 인하의 기준값', () => {
 
     await addToWishlist('u-1', 'p-1');
 
-    expect(db.wishlistItem.upsert.mock.calls[0]?.[0].create.noticedPrice).toBe(129_000);
+    expect(db.wishlistItem.upsert.mock.calls[0]?.[0].create).toMatchObject({
+      wishedPrice: 129_000, noticedPrice: 129_000,
+    });
   });
 
   it('이미 찜한 줄의 기준은 건드리지 않는다', async () => {
@@ -221,5 +228,56 @@ describe('가격 인하의 기준값', () => {
     await addToWishlist('u-1', 'p-1');
 
     expect(db.wishlistItem.upsert.mock.calls[0]?.[0].update, '다시 누르면 기준이 올라간다').toEqual({});
+  });
+});
+
+/**
+ * **찜한 뒤 내린 몫을 목록이 말한다.**
+ *
+ * 알림은 한 번 가고 지나가지만 이 줄은 들어올 때마다 보인다. 기준은 **찜할 때의 값**이다 —
+ * 알림의 기준(`noticedPrice`)은 알릴 때마다 움직여서, 그걸로 적으면 알림을 받고 들어온 사람에게
+ * 뱃지가 안 보인다.
+ */
+describe('찜 목록의 가격 인하 표시', () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    createdAt: new Date('2026-12-01T00:00:00Z'),
+    wishedPrice: 100_000,
+    product: {
+      id: 'p-1', slug: 'wool-coat', name: '울 코트', status: 'ACTIVE',
+      listPrice: 129_000, salePrice: 80_000, deletedAt: null,
+      publishedAt: new Date('2026-07-01T00:00:00Z'),
+      saleStartsAt: null, saleEndsAt: null,
+      brand: { name: 'MOOR', merchant: null },
+      images: [], variants: [{ stock: 5 }],
+    },
+    ...over,
+  });
+
+  it('찜할 때보다 싸면 몇 % 인지 말한다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([row()]);
+
+    const items = await getWishlist('u-1');
+
+    expect(items[0]?.droppedPercent).toBe(20);
+  });
+
+  it('안 내렸으면 0 이다 — 뱃지를 안 단다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([
+      row({ product: { ...row().product, salePrice: 100_000 } }),
+    ]);
+
+    expect((await getWishlist('u-1'))[0]?.droppedPercent).toBe(0);
+  });
+
+  it('기준이 없는 옛 찜은 0 이다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([row({ wishedPrice: null })]);
+
+    expect((await getWishlist('u-1'))[0]?.droppedPercent).toBe(0);
+  });
+
+  it('기준 칸을 읽는다 — 흉내는 select 를 무시하니 직접 못 박는다', async () => {
+    await getWishlist('u-1');
+
+    expect(db.wishlistItem.findMany.mock.calls[0]?.[0].select.wishedPrice).toBe(true);
   });
 });

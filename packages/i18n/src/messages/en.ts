@@ -370,6 +370,7 @@ export const en: Dictionary = {
   'my.couponsLead': 'You can pick a coupon at checkout.',
 
   'my.wishlistHeading': 'Saved items',
+  'my.wishlistDropped': 'Down {percent}% since you saved it',
   'my.wishlistEmpty': 'Nothing saved yet',
   'my.wishlistEmptyHint': 'Tap the heart on anything you like and it will show up here.',
   'my.wishlistGo': 'Browse products',

@@ -1,6 +1,6 @@
 import 'server-only';
 import { prisma } from '@shop/db';
-import { isOnDisplay, sellingPriceOf } from '@shop/core';
+import { isOnDisplay, priceDropPercent, sellingPriceOf } from '@shop/core';
 
 /**
  * 찜.
@@ -27,6 +27,13 @@ export interface WishlistProduct {
   readonly soldOut: boolean;
   /** 판매가 내려간 상품. 목록에서 지우지 않고 표시만 한다 */
   readonly unavailable: boolean;
+  /**
+   * **찜한 뒤 몇 % 내렸는가.** 안 내렸으면 0.
+   *
+   * 기준은 찜할 때의 값(`wishedPrice`)이다 — 알림의 기준으로 재면 배치가 돈 뒤 사라져서, 알림을
+   * 받고 들어온 사람에게 아무것도 안 보인다. 이 기능보다 먼저 찜한 줄은 기준이 없어 0 이다.
+   */
+  readonly droppedPercent: number;
   readonly addedAt: Date;
 }
 
@@ -61,10 +68,21 @@ export async function addToWishlist(userId: string, productId: string): Promise<
    * **이미 찜한 줄의 기준은 건드리지 않는다.** 다시 찜하기를 눌렀다고 기준을 지금 값으로
    * 올리면, 값이 내린 뒤에 누른 사람은 그 인하를 영영 못 듣는다.
    */
+  const price = sellingPriceOf(product, new Date());
+
   await prisma.wishlistItem.upsert({
     where: { userId_productId: { userId, productId } },
     update: {},
-    create: { userId, productId, noticedPrice: sellingPriceOf(product, new Date()) },
+    create: {
+      userId, productId,
+      /*
+       * **기준이 둘이다.** `wishedPrice` 는 화면이 "찜한 뒤 N% 내렸어요" 를 말하는 기준이라 한 번
+       * 적고 안 움직이고, `noticedPrice` 는 알림이 "지난번 알려 준 값" 을 재는 기준이라 알릴
+       * 때마다 움직인다. 처음에는 둘 다 같은 값이다.
+       */
+      wishedPrice: price,
+      noticedPrice: price,
+    },
   });
 }
 
@@ -92,6 +110,8 @@ export async function getWishlist(userId: string): Promise<WishlistProduct[]> {
     take: MAX_WISHLIST_ITEMS,
     select: {
       createdAt: true,
+      // 화면이 "찜한 뒤 N% 내렸어요" 를 말하는 기준 — 안 읽으면 모든 줄이 0 이 된다
+      wishedPrice: true,
       product: {
         select: {
           id: true, slug: true, name: true, status: true,
@@ -109,12 +129,15 @@ export async function getWishlist(userId: string): Promise<WishlistProduct[]> {
   return rows.map((row) => {
     const p = row.product;
     const image = p.images[0];
+    const price = sellingPriceOf(p, now);
     return {
       productId: p.id,
       slug: p.slug,
       name: p.name,
       brand: p.brand.name,
-      price: sellingPriceOf(p, now),
+      price,
+      // 찜한 뒤 내린 몫. 기준이 없는 옛 줄은 0 이다 — 판정은 코어가 한다
+      droppedPercent: row.wishedPrice === null ? 0 : priceDropPercent(row.wishedPrice, price),
       listPrice: p.listPrice,
       imageUrl: image?.url ?? null,
       imageAlt: image?.alt ?? null,
