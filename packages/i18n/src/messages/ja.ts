@@ -1416,6 +1416,7 @@ export const ja: Dictionary = {
   'mail.restored.login': 'ログインする',
   'notif.COUPON_EXPIRING': 'クーポン{count}枚の有効期限がまもなく切れます。最も早いものは{date}です。',
   'notif.WISHLIST_SALE_ENDING': 'お気に入りの{productName}のセールが{date}に終わります。',
+  'notif.WISHLIST_PRICE_DROP': 'お気に入りの{productName}が{percent}%下がって{price}円になりました',
   'notif.POINTS_EXPIRING': '{points}ポイントがまもなく失効します。最も早いものは{date}です。',
   'mail.couponExpiring.subject': '[PLAIN] クーポン{count}枚の有効期限がまもなく切れます',
   'mail.couponExpiring.heading': 'まもなく期限切れのクーポンがあります',

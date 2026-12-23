@@ -43,7 +43,12 @@ export class WishlistError extends Error {
 export async function addToWishlist(userId: string, productId: string): Promise<void> {
   const product = await prisma.product.findFirst({
     where: { id: productId, deletedAt: null },
-    select: { id: true },
+    /*
+     * **찜하는 순간의 파는 값을 적어 둔다** — 가격 인하 알림의 기준이다. 창을 함께 읽는 까닭은
+     * 예약 세일 때문이다: 안 읽으면 `sellingPriceOf` 가 '창 없음' 으로 보고 **아직 시작도 안 한
+     * 세일가**를 기준으로 적어, 세일이 실제로 열려도 "안 내렸다" 가 된다.
+     */
+    select: { id: true, listPrice: true, salePrice: true, saleStartsAt: true, saleEndsAt: true },
   });
   if (!product) throw new WishlistError('PRODUCT_NOT_FOUND', 404);
 
@@ -52,10 +57,14 @@ export async function addToWishlist(userId: string, productId: string): Promise<
 
   // 유니크 제약이 중복을 막는다. 이미 있으면 조용히 넘어간다 —
   // "이미 찜했습니다" 는 오류가 아니라 원하던 상태다.
+  /*
+   * **이미 찜한 줄의 기준은 건드리지 않는다.** 다시 찜하기를 눌렀다고 기준을 지금 값으로
+   * 올리면, 값이 내린 뒤에 누른 사람은 그 인하를 영영 못 듣는다.
+   */
   await prisma.wishlistItem.upsert({
     where: { userId_productId: { userId, productId } },
     update: {},
-    create: { userId, productId },
+    create: { userId, productId, noticedPrice: sellingPriceOf(product, new Date()) },
   });
 }
 

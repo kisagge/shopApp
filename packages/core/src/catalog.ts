@@ -304,6 +304,34 @@ export function saleStateOf(input: SalePricing, now: Date): SaleState {
  * 필요하다. 세일은 다르다: 이미 찜해 둔 상품이고 누르면 바로 담긴다. 일주일 전에 알리면 그날
  * 잊고, 그 사이에 **끝난 세일을 알린 꼴**이 되기도 쉽다(세일은 며칠짜리가 흔하다).
  */
+/**
+ * 찜한 상품의 값이 **알릴 만큼** 내렸는가.
+ *
+ * **지난번 알려 준 값과 견준다.** 그 값은 찜할 때의 값으로 시작하고, 알릴 때마다 새 값으로
+ * 바뀐다 — 손님이 아는 값이 늘 기준이다. "정가보다 싸다" 로 재면 늘 세일 중인 상품이 매일
+ * 울리고, "어제보다 싸다" 로 재면 100원씩 야금야금 내릴 때마다 울린다.
+ *
+ * **기준이 없으면 알리지 않는다.** 이 기능이 생기기 전에 찜한 줄에는 적어 둔 값이 없다 — 본 적
+ * 없는 값을 두고 "내렸습니다" 라고 할 수는 없다. 그런 줄은 부르는 쪽이 조용히 기준만 잡는다.
+ */
+export const PRICE_DROP_PERCENT = 5;
+
+export function shouldNoticePriceDrop(input: {
+  readonly noticedPrice: number | null;
+  readonly price: number;
+}): boolean {
+  if (input.noticedPrice === null || input.noticedPrice <= 0) return false;
+  if (input.price >= input.noticedPrice) return false;
+  const dropped = ((input.noticedPrice - input.price) / input.noticedPrice) * 100;
+  return dropped >= PRICE_DROP_PERCENT;
+}
+
+/** 얼마나 내렸는가(%) — 알림에 싣는다. 내리지 않았으면 0 */
+export function priceDropPercent(noticedPrice: number, price: number): number {
+  if (noticedPrice <= 0 || price >= noticedPrice) return 0;
+  return Math.round(((noticedPrice - price) / noticedPrice) * 100);
+}
+
 export const SALE_NOTICE_HOURS = 24;
 
 export function saleNoticeUntil(now: Date): Date {

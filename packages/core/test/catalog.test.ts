@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  MAX_SEARCH_WORDS, MIN_SEARCH_LENGTH, PRICE_BUCKET, PRICE_BUCKET_IDS, PRODUCT_SORT, emptyResultReason, isLimitedTimeSale, isPriceBucketId, isProductSort, normalizePriceRange, normalizeSearchTerm, resolvePriceRange, saleIsOn, saleStateOf, searchTextFor, searchWords, sellingPriceOf, shouldNoticeSaleEnd,
+  MAX_SEARCH_WORDS, MIN_SEARCH_LENGTH, PRICE_BUCKET, PRICE_BUCKET_IDS, PRODUCT_SORT, emptyResultReason, isLimitedTimeSale, isPriceBucketId, isProductSort, normalizePriceRange, normalizeSearchTerm, resolvePriceRange, saleIsOn, saleStateOf, searchTextFor, searchWords, sellingPriceOf, shouldNoticeSaleEnd, shouldNoticePriceDrop, priceDropPercent, PRICE_DROP_PERCENT,
   type SalePricing,
 } from '../src/catalog';
 
@@ -473,5 +473,51 @@ describe('가격 구간 이름', () => {
   // 목록을 손으로 적지 않았는지 — 구간이 늘면 위 루프도 함께 늘어야 한다
   it('구간 목록과 이름 목록의 길이가 같다', () => {
     expect(PRICE_BUCKET_IDS).toHaveLength(PRICE_BUCKET.length);
+  });
+});
+
+/**
+ * **찜한 상품의 값이 내렸다.**
+ *
+ * 세일 종료는 알리면서 시작은 안 알리고 있었다 — 찜은 "나중에 살 것" 이라는 표시인데, 그 나중이
+ * 올 때까지 값이 내린 줄 모르면 찜은 아무 일도 하지 않는 목록이다.
+ *
+ * 견주는 값은 **지난번 알려 준 값**이다(찜할 때 값으로 시작한다). 정가와 견주면 늘 세일 중인
+ * 상품이 매일 울리고, 어제 값과 견주면 100원씩 야금야금 내릴 때마다 울린다.
+ */
+describe('가격 인하 알림', () => {
+  it('지난번 알려 준 값보다 많이 내렸으면 알린다', () => {
+    expect(shouldNoticePriceDrop({ noticedPrice: 100_000, price: 90_000 })).toBe(true);
+  });
+
+  it('조금 내린 것은 알리지 않는다 — 알림함이 쓰레기가 된다', () => {
+    expect(shouldNoticePriceDrop({ noticedPrice: 100_000, price: 99_000 })).toBe(false);
+  });
+
+  it(`기준은 ${PRICE_DROP_PERCENT}% 다 — 딱 그만큼이면 알린다`, () => {
+    expect(shouldNoticePriceDrop({ noticedPrice: 100_000, price: 95_000 })).toBe(true);
+    expect(shouldNoticePriceDrop({ noticedPrice: 100_000, price: 95_001 })).toBe(false);
+  });
+
+  it('올랐으면 알리지 않는다', () => {
+    expect(shouldNoticePriceDrop({ noticedPrice: 90_000, price: 100_000 })).toBe(false);
+  });
+
+  it('같으면 알리지 않는다 — 매일 도는 배치가 매일 울린다', () => {
+    expect(shouldNoticePriceDrop({ noticedPrice: 90_000, price: 90_000 })).toBe(false);
+  });
+
+  it('기준이 없으면 알리지 않는다 — 본 적 없는 값을 두고 "내렸다" 고 할 수 없다', () => {
+    expect(shouldNoticePriceDrop({ noticedPrice: null, price: 10 })).toBe(false);
+  });
+
+  it('기준이 0 이면 알리지 않는다 — 나눗셈이 무한이 된다', () => {
+    expect(shouldNoticePriceDrop({ noticedPrice: 0, price: 0 })).toBe(false);
+  });
+
+  it('얼마나 내렸는지 반올림해 말한다 — 알림에 싣는다', () => {
+    expect(priceDropPercent(100_000, 71_000)).toBe(29);
+    expect(priceDropPercent(90_000, 90_000), '안 내렸으면 0').toBe(0);
+    expect(priceDropPercent(0, 0), '기준이 0 이면 0').toBe(0);
   });
 });

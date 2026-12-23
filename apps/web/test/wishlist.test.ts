@@ -181,3 +181,45 @@ describe('찜 여부 일괄 조회', () => {
     expect(db.wishlistItem.findMany).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * **찜하는 순간의 파는 값을 적어 둔다** — 가격 인하 알림의 기준이다.
+ *
+ * 안 적으면 그 줄은 기준이 없어, 배치가 **첫 판에 조용히 기준만 잡는다** — 그 사이의 인하는
+ * 영영 못 듣는다. 이미 찜한 줄의 기준은 건드리지 않는다: 다시 찜하기를 눌렀다고 지금 값으로
+ * 올리면, 값이 내린 뒤에 누른 사람이 그 인하를 못 듣는다.
+ */
+describe('가격 인하의 기준값', () => {
+  it('찜할 때 지금 파는 값을 적는다', async () => {
+    db.product.findFirst.mockResolvedValue({
+      id: 'p-1', listPrice: 129_000, salePrice: 100_000, saleStartsAt: null, saleEndsAt: null,
+    });
+
+    await addToWishlist('u-1', 'p-1');
+
+    expect(db.wishlistItem.upsert.mock.calls[0]?.[0].create).toEqual({
+      userId: 'u-1', productId: 'p-1', noticedPrice: 100_000,
+    });
+  });
+
+  it('예약 세일이 아직 안 열렸으면 정가를 적는다 — 창을 안 읽으면 세일가를 적는다', async () => {
+    db.product.findFirst.mockResolvedValue({
+      id: 'p-1', listPrice: 129_000, salePrice: 100_000,
+      saleStartsAt: new Date('2099-01-01T00:00:00Z'), saleEndsAt: null,
+    });
+
+    await addToWishlist('u-1', 'p-1');
+
+    expect(db.wishlistItem.upsert.mock.calls[0]?.[0].create.noticedPrice).toBe(129_000);
+  });
+
+  it('이미 찜한 줄의 기준은 건드리지 않는다', async () => {
+    db.product.findFirst.mockResolvedValue({
+      id: 'p-1', listPrice: 129_000, salePrice: null, saleStartsAt: null, saleEndsAt: null,
+    });
+
+    await addToWishlist('u-1', 'p-1');
+
+    expect(db.wishlistItem.upsert.mock.calls[0]?.[0].update, '다시 누르면 기준이 올라간다').toEqual({});
+  });
+});

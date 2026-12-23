@@ -2,7 +2,7 @@ import 'server-only';
 import { prisma } from '@shop/db';
 import {
   expiryNoticeUntil, kstDate, kstDateTime, mailButton, mailLead, mailList, mailShell, mayMail, pointsExpiringSoon,
-  saleNoticeUntil, shouldNoticeSaleEnd, purchaseHeadroom,
+  saleNoticeUntil, shouldNoticeSaleEnd, shouldNoticePriceDrop, priceDropPercent, sellingPriceOf, purchaseHeadroom,
   type MailMessage,
 } from '@shop/core';
 import { onDisplay } from '~/lib/queries/catalog/shelf';
@@ -77,6 +77,8 @@ export interface ExpiryNoticeResult {
   readonly points: number;
   /** 찜한 상품의 세일이 곧 끝난다고 알린 찜의 수 */
   readonly saleEnding: number;
+  /** 찜한 상품의 값이 내렸다고 알린 찜의 수 */
+  readonly priceDrop: number;
 }
 
 /**
@@ -92,10 +94,18 @@ export async function sendExpiryNotices(now: Date = new Date()): Promise<ExpiryN
   const until = expiryNoticeUntil(now);
   const [coupons, points] = [await noticeCoupons(now, until), await noticePoints(now, until)];
   const saleEnding = await noticeEndingSales(now);
+  /*
+   * **한 상품에 두 알림을 보내지 않는다.** 세일이 시작되면 값이 내리고, 그 세일이 곧 끝나면
+   * 끝 예고도 뜬다 — 같은 상품을 두고 "싸졌습니다" 와 "곧 끝납니다" 가 나란히 오면 둘 다
+   * 가볍게 읽힌다. 끝 예고를 보낸 줄은 **기준만 지금 값으로 맞추고** 건너뛴다(손님은 이미 그
+   * 값을 들었다).
+   */
+  const priceDrop = await noticePriceDrops(now, saleEnding.noticedIds);
   return {
     couponUsers: coupons.users, coupons: coupons.items,
     pointUsers: points.users, points: points.amount,
-    saleEnding,
+    saleEnding: saleEnding.notified,
+    priceDrop,
   };
 }
 
@@ -115,7 +125,7 @@ export async function sendExpiryNotices(now: Date = new Date()): Promise<ExpiryN
  * 세는 함수도 하나다. 그런 줄은 **표시도 걸지 않는다** — 취소·반품으로 몫이 돌아오면 아직 열려
  * 있는 그 세일을 두고 다시 부를 수 있어야 한다.
  */
-async function noticeEndingSales(now: Date): Promise<number> {
+async function noticeEndingSales(now: Date): Promise<{ notified: number; noticedIds: Set<string> }> {
   const until = saleNoticeUntil(now);
   const candidates = await prisma.wishlistItem.findMany({
     where: {
@@ -150,6 +160,7 @@ async function noticeEndingSales(now: Date): Promise<number> {
   );
 
   let notified = 0;
+  const noticedIds = new Set<string>();
   for (const item of due) {
     // 몫이 없으면 표시도 걸지 않는다 — 몫이 돌아오면 같은 세일을 두고 다시 부른다
     const headroom = purchaseHeadroom({
@@ -174,6 +185,94 @@ async function noticeEndingSales(now: Date): Promise<number> {
         userId: item.userId,
         kind: 'WISHLIST_SALE_ENDING',
         params: { productName: item.product.name, date: kstDateTime(endsAt) },
+        linkPath: `/product/${item.product.slug}`,
+      },
+    });
+    notified += 1;
+    noticedIds.add(item.id);
+  }
+  return { notified, noticedIds };
+}
+
+/**
+ * 찜한 상품의 **값이 내렸다**고 알린다.
+ *
+ * 세일 **종료**는 알리면서 **시작**은 안 알리고 있었다 — 찜은 "나중에 살 것" 이라는 표시인데,
+ * 그 나중이 올 때까지 값이 내린 줄 모르면 찜은 아무 일도 하지 않는 목록이다.
+ *
+ * **지난번 알려 준 값과 견준다**(`noticedPrice`, 찜할 때 값으로 시작). 정가와 견주면 늘 세일
+ * 중인 상품이 매일 울리고, 어제 값과 견주면 100원씩 내릴 때마다 울린다. 판정은 코어가 한다
+ * (`shouldNoticePriceDrop`) — 거친 선별만 DB 가 한다.
+ *
+ * **기준이 없는 옛 줄은 조용히 기준만 잡는다.** 본 적 없는 값을 두고 "내렸습니다" 라고 할 수
+ * 없다. 알린 줄과 건너뛴 줄 모두 기준을 지금 값으로 맞춘다 — 그래야 다음 인하가 **그 값 기준**
+ * 으로 재어진다.
+ *
+ * 다 산 사람에게는 보내지 않는다(세일 종료 예고와 같은 규칙).
+ */
+async function noticePriceDrops(now: Date, alreadyNoticed: ReadonlySet<string>): Promise<number> {
+  const candidates = await prisma.wishlistItem.findMany({
+    where: { user: { deletedAt: null }, product: { ...onDisplay() } },
+    take: BATCH,
+    select: {
+      id: true, userId: true, noticedPrice: true,
+      product: {
+        select: {
+          id: true, name: true, slug: true, listPrice: true, salePrice: true,
+          saleStartsAt: true, saleEndsAt: true, maxPerUser: true,
+        },
+      },
+    },
+  });
+
+  const priced = candidates.map((item) => ({ item, price: sellingPriceOf(item.product, now) }));
+  const due = priced.filter(
+    ({ item, price }) =>
+      !alreadyNoticed.has(item.id) && shouldNoticePriceDrop({ noticedPrice: item.noticedPrice, price }),
+  );
+  const limited = due.filter(({ item }) => item.product.maxPerUser != null);
+  const purchased = await purchasedQuantities(
+    [...new Set(limited.map(({ item }) => item.userId))],
+    [...new Set(limited.map(({ item }) => item.product.id))],
+  );
+
+  const dueIds = new Set(due.map(({ item }) => item.id));
+
+  let notified = 0;
+  for (const { item, price } of priced) {
+    const tell =
+      dueIds.has(item.id) &&
+      purchaseHeadroom({
+        maxPerUser: item.product.maxPerUser,
+        purchased: purchased.get(purchasedKey(item.userId, item.product.id)) ?? 0,
+      }) > 0;
+
+    /*
+     * **기준은 알리든 말든 맞춘다.** 기준이 없던 줄은 여기서 처음 생기고(그 판에는 안 알린다),
+     * 알린 줄은 새 값이 다음 기준이 된다. 다 산 사람의 줄도 맞춘다 — 그 사람은 지금 값을 볼 수
+     * 있고, 몫이 돌아온 뒤에 **그때 값에서 또 내렸을 때** 들으면 된다.
+     */
+    if (item.noticedPrice !== price) {
+      await prisma.wishlistItem.updateMany({
+        where: { id: item.id, noticedPrice: item.noticedPrice },
+        data: { noticedPrice: price },
+      });
+    }
+    if (!tell) continue;
+
+    await deliverNotice({
+      tag: 'wishlist:price-drop',
+      ref: item.id,
+      // 메일은 보내지 않는다 — 누르면 바로 담는 자리이고, 알림함이 그 자리로 데려간다
+      mail: null,
+      notification: {
+        userId: item.userId,
+        kind: 'WISHLIST_PRICE_DROP',
+        params: {
+          productName: item.product.name,
+          price: formatNumber('ko', price),
+          percent: String(priceDropPercent(item.noticedPrice!, price)),
+        },
         linkPath: `/product/${item.product.slug}`,
       },
     });

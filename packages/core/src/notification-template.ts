@@ -41,6 +41,8 @@ export const NOTIFICATION_PARAMS = {
   COUPON_EXPIRING: ['count', 'date'],
   /** 무엇이 언제까지인지 — 둘 다 없으면 알림함에서 그 줄을 눌러 보기 전에는 알 수 없다 */
   WISHLIST_SALE_ENDING: ['productName', 'date'],
+  /** 얼마가 됐는지와 얼마나 내렸는지 — 둘 중 하나만으로는 누를지 말지 못 정한다 */
+  WISHLIST_PRICE_DROP: ['productName', 'price', 'percent'],
   POINTS_EXPIRING: ['points', 'date'],
   /** 금액까지 싣는다 — 기간만 알리면 얼마인지 보러 결국 화면을 열게 된다 */
   SETTLEMENT_CLOSED: ['period', 'amount'],
@@ -71,6 +73,8 @@ export const NOTIFICATION_SAMPLE_PARAMS: Readonly<Record<string, string>> = {
   merchantName: '스튜디오 눈',
   period: '2026-08',
   amount: '1,284,000',
+  price: '71,000',
+  percent: '20',
 };
 
 /** 알림 한 줄의 상한. 머리의 알림 목록과 앱 알림에 한눈에 들어가야 한다 */

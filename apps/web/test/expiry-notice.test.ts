@@ -255,7 +255,15 @@ describe('찜한 상품의 세일 종료', () => {
 
       await sendExpiryNotices(NOW);
 
-      expect(db.wishlistItem.updateMany).not.toHaveBeenCalled();
+      /*
+       * **그 칸만 본다.** 같은 배치의 가격 인하 쪽도 `updateMany` 로 기준값(`noticedPrice`)을
+       * 맞추므로, 호출 자체를 세면 "세일 표시를 안 걸었다" 가 아니라 "아무것도 안 썼다" 를
+       * 재게 된다 — 뭉뚱그린 단정은 남의 일로 진다.
+       */
+      expect(
+        db.wishlistItem.updateMany.mock.calls.filter((c: any[]) => 'saleNoticedFor' in c[0].data),
+        '세일 표시를 걸었다',
+      ).toEqual([]);
     });
 
     it('몫이 남았으면 부른다', async () => {
@@ -334,7 +342,10 @@ describe('찜한 상품의 세일 종료', () => {
     const result = await sendExpiryNotices(NOW);
 
     expect(result.saleEnding).toBe(0);
-    expect(db.wishlistItem.updateMany).not.toHaveBeenCalled();
+    expect(
+      db.wishlistItem.updateMany.mock.calls.filter((c: any[]) => 'saleNoticedFor' in c[0].data),
+      '같은 세일을 두 번 알렸다',
+    ).toEqual([]);
   });
 
   it('다음 세일은 다시 알린다 — 끝 시각이 다르면 다른 세일이다', async () => {
@@ -374,5 +385,144 @@ describe('찜한 상품의 세일 종료', () => {
     await sendExpiryNotices(NOW);
 
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **찜한 상품의 값이 내렸다.**
+ *
+ * 세일 **종료**는 알리면서 **시작**은 안 알리고 있었다 — 찜은 "나중에 살 것" 이라는 표시인데, 그
+ * 나중이 올 때까지 값이 내린 줄 모르면 찜은 아무 일도 하지 않는 목록이다.
+ *
+ * 견주는 값은 **지난번 알려 준 값**(`noticedPrice`)이다. 정가와 견주면 늘 세일 중인 상품이 매일
+ * 울리고, 어제 값과 견주면 100원씩 내릴 때마다 울린다.
+ */
+describe('찜한 상품의 가격 인하', () => {
+  const wish = (over: Record<string, unknown> = {}) => ({
+    id: 'w-9', userId: 'u-9', saleNoticedFor: null, noticedPrice: 100_000,
+    product: {
+      id: 'p-9', name: '램스울 니트', slug: 'lambswool-crewneck',
+      listPrice: 129_000, salePrice: null, saleStartsAt: null, saleEndsAt: null, maxPerUser: null,
+    },
+    ...over,
+  });
+  const priced = (price: number | null, over: Record<string, unknown> = {}) =>
+    wish({ product: { ...wish().product, salePrice: price }, ...over });
+
+  it('많이 내렸으면 알리고 기준을 새 값으로 맞춘다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([priced(80_000)]);
+    db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await sendExpiryNotices(NOW);
+
+    expect(result.priceDrop).toBe(1);
+    expect(recordNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u-9',
+        kind: 'WISHLIST_PRICE_DROP',
+        params: { productName: '램스울 니트', price: '80,000', percent: '20' },
+        linkPath: '/product/lambswool-crewneck',
+      }),
+    );
+    expect(db.wishlistItem.updateMany.mock.calls[0]?.[0].data).toEqual({ noticedPrice: 80_000 });
+  });
+
+  it('조금 내린 것은 알리지 않는다 — 그래도 기준은 맞춘다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([priced(99_000)]);
+    db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await sendExpiryNotices(NOW);
+
+    expect(result.priceDrop).toBe(0);
+    expect(db.wishlistItem.updateMany.mock.calls[0]?.[0].data).toEqual({ noticedPrice: 99_000 });
+  });
+
+  it('기준이 없는 옛 찜은 조용히 기준만 잡는다 — 본 적 없는 값으로 "내렸다" 고 할 수 없다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([priced(80_000, { noticedPrice: null })]);
+    db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await sendExpiryNotices(NOW);
+
+    expect(result.priceDrop).toBe(0);
+    expect(db.wishlistItem.updateMany.mock.calls[0]?.[0].data).toEqual({ noticedPrice: 80_000 });
+  });
+
+  it('값이 그대로면 쓰지도 않는다 — 매일 도는 배치가 매일 쓸 이유가 없다', async () => {
+    // 파는 값이 기준과 같다(세일가 10만 = noticedPrice)
+    db.wishlistItem.findMany.mockResolvedValue([priced(100_000)]);
+
+    await sendExpiryNotices(NOW);
+
+    const priceWrites = db.wishlistItem.updateMany.mock.calls
+      .filter((c: any[]) => 'noticedPrice' in c[0].data);
+    expect(priceWrites).toEqual([]);
+  });
+
+  it('다 산 사람에게는 보내지 않는다 — 그래도 기준은 맞춘다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([
+      priced(80_000, { product: { ...wish().product, salePrice: 80_000, maxPerUser: 2 } }),
+    ]);
+    db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+    db.orderItem.findMany.mockResolvedValue([
+      { quantity: 2, order: { userId: 'u-9' }, variant: { productId: 'p-9' } },
+    ]);
+
+    const result = await sendExpiryNotices(NOW);
+
+    expect(result.priceDrop).toBe(0);
+    expect(db.wishlistItem.updateMany.mock.calls[0]?.[0].data).toEqual({ noticedPrice: 80_000 });
+  });
+
+  /*
+   * **올랐으면 기준도 따라 올린다.** 세일이 끝나 값이 제자리로 가면 손님이 보는 값도 그것이다 —
+   * 기준을 낮은 채로 두면 다음 세일 때 "내렸습니다" 를 못 듣는다(같은 값인데 기준보다 높으니까).
+   */
+  it('올랐으면 알리지 않고 기준만 따라 올린다 — 다음 인하를 들을 수 있게', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([priced(120_000)]);
+    db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await sendExpiryNotices(NOW);
+
+    expect(result.priceDrop).toBe(0);
+    expect(db.wishlistItem.updateMany.mock.calls[0]?.[0].data).toEqual({ noticedPrice: 120_000 });
+  });
+
+  /**
+   * **한 상품에 두 알림을 보내지 않는다.** 세일이 시작되면 값이 내리고, 그 세일이 곧 끝나면 끝
+   * 예고도 뜬다 — 나란히 오면 둘 다 가볍게 읽힌다. 끝 예고를 보낸 줄은 기준만 맞추고 건너뛴다
+   * (손님은 이미 그 값을 들었다).
+   */
+  it('세일 종료 예고를 보낸 줄에는 인하를 또 보내지 않는다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([
+      wish({
+        product: {
+          ...wish().product,
+          salePrice: 80_000,
+          // 이 묶음의 '지금' 은 2026-09-15 다 — 창도 그 언저리여야 끝 예고가 뜬다
+          saleStartsAt: new Date('2026-09-10T00:00:00Z'),
+          saleEndsAt: new Date('2026-09-15T20:00:00Z'),
+        },
+      }),
+    ]);
+    db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await sendExpiryNotices(NOW);
+
+    expect(result.saleEnding, '끝 예고가 안 갔다 — 이 검사의 전제가 깨졌다').toBe(1);
+    expect(result.priceDrop, '같은 줄에 두 알림이 갔다').toBe(0);
+    expect(
+      recordNotification.mock.calls.filter((c: any[]) => c[0].kind === 'WISHLIST_PRICE_DROP'),
+    ).toEqual([]);
+  });
+
+  it('기준을 쓸 때 옛 값을 조건으로 건다 — 겹쳐 돌아도 한 번만 바뀐다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([priced(80_000)]);
+    db.wishlistItem.updateMany.mockResolvedValue({ count: 1 });
+
+    await sendExpiryNotices(NOW);
+
+    expect(db.wishlistItem.updateMany.mock.calls[0]?.[0].where).toEqual({
+      id: 'w-9', noticedPrice: 100_000,
+    });
   });
 });
