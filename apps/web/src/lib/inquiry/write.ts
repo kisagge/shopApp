@@ -1,6 +1,6 @@
 import 'server-only';
 import { prisma } from '@shop/db';
-import {
+import { isAnswered,
   canAnswerInquiry, canDeleteInquiry,
   INQUIRY_ERROR,
   type Actor, type InquiryErrorCode,
@@ -116,7 +116,8 @@ export async function answerInquiry(
   if (!canAnswerInquiry(actor, { merchantId })) {
     throw new InquiryError('NOT_ALLOWED', 403);
   }
-  if (inquiry.answeredAt !== null) throw new InquiryError('ALREADY_ANSWERED', 409);
+  // 판정은 코어가 한다 — 같은 줄을 두 군데 적으면 한쪽만 고쳐진다
+  if (isAnswered(inquiry)) throw new InquiryError('ALREADY_ANSWERED', 409);
 
   const updated = await prisma.inquiry.update({
     where: { id: inquiryId },
