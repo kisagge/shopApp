@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BANNER_TONE, COLLECTION_SLUG_PATTERN, MAX_COLLECTION_ITEMS } from '@shop/core';
+import { BANNER_TONE, COLLECTION_SLUG_PATTERN, MAX_COLLECTION_ITEMS, windowOrdered } from '@shop/core';
 
 /**
  * 기획전 계약.
@@ -37,10 +37,7 @@ const collectionShape = {
   endsAt: dateInput,
 };
 
-const windowOrdered = (v: {
-  startsAt?: Date | null | undefined;
-  endsAt?: Date | null | undefined;
-}): boolean => !v.startsAt || !v.endsAt || v.startsAt.getTime() < v.endsAt.getTime();
+
 
 export const createCollectionSchema = z
   .object({
@@ -52,13 +49,13 @@ export const createCollectionSchema = z
     startsAt: collectionShape.startsAt.default(null),
     endsAt: collectionShape.endsAt.default(null),
   })
-  .refine(windowOrdered, { message: 'valid.endBeforeStart', path: ['endsAt'] });
+  .refine((v) => windowOrdered(v), { message: 'valid.endBeforeStart', path: ['endsAt'] });
 export type CreateCollectionInput = z.infer<typeof createCollectionSchema>;
 
 export const updateCollectionSchema = z
   .object(collectionShape)
   .partial()
-  .refine(windowOrdered, { message: 'valid.endBeforeStart', path: ['endsAt'] });
+  .refine((v) => windowOrdered(v), { message: 'valid.endBeforeStart', path: ['endsAt'] });
 export type UpdateCollectionInput = z.infer<typeof updateCollectionSchema>;
 
 /**
@@ -83,6 +80,7 @@ export const COLLECTION_ERROR = [
   'COLLECTION_NOT_FOUND',
   'SLUG_TAKEN',
   'PRODUCT_NOT_FOUND',
+  'WINDOW_INVALID',
 ] as const;
 export type CollectionErrorCode = (typeof COLLECTION_ERROR)[number];
 
@@ -90,4 +88,5 @@ export const COLLECTION_ERROR_MESSAGE: Readonly<Record<CollectionErrorCode, stri
   COLLECTION_NOT_FOUND: '기획전을 찾을 수 없습니다',
   SLUG_TAKEN: '이미 쓰고 있는 주소입니다',
   PRODUCT_NOT_FOUND: '없는 상품이 섞여 있습니다',
+  WINDOW_INVALID: '종료가 시작보다 앞설 수 없습니다',
 };

@@ -1,5 +1,6 @@
 import 'server-only';
 import { prisma } from '@shop/db';
+import { windowOrdered } from '@shop/core';
 import { withScopeLock } from '~/lib/db/scope-lock';
 import {
   assertPermission, resequence, imageObjectKey,
@@ -206,6 +207,20 @@ export async function updateCollection(
   const renaming = input.slug !== undefined && input.slug !== before.slug;
   if (renaming && (await slugTaken(input.slug!, collectionId))) {
     throw new CollectionError('SLUG_TAKEN', 409);
+  }
+
+  /*
+   * **합친 값으로 창을 다시 본다.** 계약은 **보낸 것만** 본다 — 끝 시각만 보낸 수정은 저장된
+   * 시작 시각을 모른다. 뒤집힌 창은 오류를 내지 않고 **기획전을 조용히 안 열리게** 만든다
+   * (배너·상품의 세일 창이 같은 함정이었다). 규칙은 한 곳에 있다 — 계약과 여기가 같은 것을 본다.
+   */
+  if (
+    !windowOrdered({
+      startsAt: input.startsAt !== undefined ? input.startsAt : before.startsAt,
+      endsAt: input.endsAt !== undefined ? input.endsAt : before.endsAt,
+    })
+  ) {
+    throw new CollectionError('WINDOW_INVALID', 400);
   }
 
   // 보내지 않은 필드는 키 자체를 빼서 넘긴다 — "지우려는 null" 과

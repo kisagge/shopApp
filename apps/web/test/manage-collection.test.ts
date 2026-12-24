@@ -563,3 +563,25 @@ describe('세고 나서 쓰기', () => {
     expect(order).toContain('slug');
   });
 });
+
+/**
+ * **합친 뒤에야 아는 어긋남** — 배너·상품과 같은 자리다. 끝 시각만 보낸 수정은 저장된 시작
+ * 시각을 모르고, 뒤집힌 창은 오류 없이 **기획전을 안 열리게** 만든다.
+ */
+describe('부분 수정은 합친 값으로 본다', () => {
+  it('끝 시각만 보내도 저장된 시작보다 앞서면 거절한다', async () => {
+    db.collection.findUnique.mockResolvedValue({
+      id: 'c-1', slug: 'winter', title: '겨울', subtitle: null, description: null,
+      imageUrl: null, imageAlt: null, imageCredit: null, storageKey: null,
+      tone: 'sand', sortOrder: 0, isActive: true,
+      startsAt: new Date('2026-12-01T00:00:00Z'),
+      endsAt: new Date('2026-12-31T00:00:00Z'),
+      items: [],
+    });
+
+    await expect(
+      updateCollection(admin, 'c-1', { endsAt: new Date('2026-11-01T00:00:00Z') }),
+    ).rejects.toMatchObject({ code: 'WINDOW_INVALID' });
+    expect(db.collection.update, '뒤집힌 창이 저장됐다').not.toHaveBeenCalled();
+  });
+});

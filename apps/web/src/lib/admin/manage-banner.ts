@@ -1,5 +1,7 @@
 import 'server-only';
 import { prisma } from '@shop/db';
+import { ctaPaired } from '@shop/contract';
+import { windowOrdered } from '@shop/core';
 import { withScopeLock } from '~/lib/db/scope-lock';
 import { cachedRead, TAG, TTL } from '~/lib/cache';
 import {
@@ -136,6 +138,22 @@ export async function updateBanner(
 
   const before = await prisma.banner.findUnique({ where: { id: bannerId }, select });
   if (!before) throw new BannerError('BANNER_NOT_FOUND', 404);
+
+  /*
+   * **합친 값으로 다시 본다.** 계약은 **보낸 것만** 본다 — 끝 시각만 보낸 수정은 저장된 시작
+   * 시각을 모르고, 링크만 지운 수정은 저장된 라벨을 모른다. 그대로 두면 **창이 뒤집혀 배너가
+   * 영영 안 뜨고**(오류 없이 조용히 사라진다) 누를 수 없는 라벨이 남는다.
+   *
+   * 상품의 할인가·세일 창이 같은 함정이었다. 규칙은 한 곳에 있다 — 계약과 여기가 같은 것을 본다.
+   */
+  const merged = {
+    startsAt: input.startsAt !== undefined ? input.startsAt : before.startsAt,
+    endsAt: input.endsAt !== undefined ? input.endsAt : before.endsAt,
+    ctaLabel: input.ctaLabel !== undefined ? input.ctaLabel : before.ctaLabel,
+    href: input.href !== undefined ? input.href : before.href,
+  };
+  if (!windowOrdered(merged)) throw new BannerError('WINDOW_INVALID', 400);
+  if (!ctaPaired(merged)) throw new BannerError('CTA_NEEDS_HREF', 400);
 
   // 보내지 않은 필드는 키 자체를 빼서 넘긴다. exactOptionalPropertyTypes 아래에서
   // undefined 를 그대로 실어 보내면 Prisma 입력 타입과 맞지 않고,

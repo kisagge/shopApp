@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BANNER_TONE } from '@shop/core';
+import { BANNER_TONE, windowOrdered } from '@shop/core';
 
 /**
  * 홈 배너 계약.
@@ -44,15 +44,18 @@ const bannerShape = {
 /** 버튼 문구와 링크는 짝이다. 하나만 있으면 누를 수 없거나 어디로 가는지 모른다. */
 // exactOptionalPropertyTypes 아래에서는 선택 속성에 undefined 를 명시해야
 // 부분 갱신 스키마의 refine 인자와 맞는다.
-const ctaPaired = (v: {
+/**
+ * **라벨이 있으면 링크가 있어야 한다.** 누를 수 없는 라벨은 누르려다 마는 자리다.
+ *
+ * 쓰기 경로도 이것을 본다 — 계약은 **보낸 것만** 보므로, 링크만 지운 부분 수정은 저장된 라벨을
+ * 모른다(상품의 할인가·창에서 같은 함정에 걸렸다).
+ */
+export const ctaPaired = (v: {
   ctaLabel?: string | null | undefined;
   href?: string | null | undefined;
 }): boolean => (v.ctaLabel ?? null) === null || (v.href ?? null) !== null;
 
-const windowOrdered = (v: {
-  startsAt?: Date | null | undefined;
-  endsAt?: Date | null | undefined;
-}): boolean => !v.startsAt || !v.endsAt || v.startsAt.getTime() < v.endsAt.getTime();
+
 
 export const createBannerSchema = z
   .object({
@@ -68,7 +71,7 @@ export const createBannerSchema = z
     endsAt: bannerShape.endsAt.default(null),
   })
   .refine(ctaPaired, { message: 'valid.ctaNeedsHref', path: ['href'] })
-  .refine(windowOrdered, { message: 'valid.endBeforeStart', path: ['endsAt'] });
+  .refine((v) => windowOrdered(v), { message: 'valid.endBeforeStart', path: ['endsAt'] });
 export type CreateBannerInput = z.infer<typeof createBannerSchema>;
 
 /** 기본값을 붙이지 않는다 — .partial() 은 .default() 를 걷어내지 않는다. */
@@ -76,17 +79,19 @@ export const updateBannerSchema = z
   .object(bannerShape)
   .partial()
   .refine(ctaPaired, { message: 'valid.ctaNeedsHref', path: ['href'] })
-  .refine(windowOrdered, { message: 'valid.endBeforeStart', path: ['endsAt'] });
+  .refine((v) => windowOrdered(v), { message: 'valid.endBeforeStart', path: ['endsAt'] });
 export type UpdateBannerInput = z.infer<typeof updateBannerSchema>;
 
 export const reorderBannerSchema = z.object({
   orderedIds: z.array(z.string()).min(1, 'valid.tooFewItems').max(20, 'valid.tooManyItems'),
 });
 
-export const BANNER_ERROR = ['BANNER_NOT_FOUND', 'TOO_MANY_BANNERS'] as const;
+export const BANNER_ERROR = ['BANNER_NOT_FOUND', 'TOO_MANY_BANNERS', 'WINDOW_INVALID', 'CTA_NEEDS_HREF'] as const;
 export type BannerErrorCode = (typeof BANNER_ERROR)[number];
 
 export const BANNER_ERROR_MESSAGE: Readonly<Record<BannerErrorCode, string>> = {
   BANNER_NOT_FOUND: '배너를 찾을 수 없습니다',
   TOO_MANY_BANNERS: '배너는 6개까지 만들 수 있습니다',
+  WINDOW_INVALID: '종료가 시작보다 앞설 수 없습니다',
+  CTA_NEEDS_HREF: '버튼 글자를 적었으면 링크도 있어야 합니다',
 };

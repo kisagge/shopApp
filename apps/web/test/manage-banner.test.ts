@@ -368,3 +368,61 @@ describe('세고 나서 쓰기', () => {
     expect(db.banner.create.mock.calls[0]?.[0].data.sortOrder, '밖에서 센 수를 적었다').toBe(2);
   });
 });
+
+/**
+ * **합친 뒤에야 아는 어긋남.** 계약은 **보낸 것만** 본다 — 끝 시각만 보낸 수정은 저장된 시작
+ * 시각을 모르고, 링크만 지운 수정은 저장된 라벨을 모른다. 그대로 두면 **창이 뒤집혀 배너가 영영
+ * 안 뜨고**(오류 없이 조용히 사라진다) 누를 수 없는 라벨이 남는다.
+ *
+ * 상품의 할인가·세일 창이 같은 함정이었다 — 거기서 한쪽만 막혀 있던 것을 이번에 함께 메웠다.
+ */
+describe('부분 수정은 합친 값으로 본다', () => {
+  const stored = {
+    id: 'b-1', headline: '겨울 코트', eyebrow: null, subcopy: null,
+    ctaLabel: '보러 가기', href: '/collection/winter',
+    imageUrl: null, imageAlt: null, imageCredit: null, storageKey: null,
+    tone: 'sand', sortOrder: 0, isActive: true,
+    startsAt: new Date('2026-12-01T00:00:00Z'),
+    endsAt: new Date('2026-12-31T00:00:00Z'),
+  };
+
+  beforeEach(() => {
+    db.banner.findUnique.mockResolvedValue(stored);
+    db.banner.update.mockResolvedValue(stored);
+  });
+
+  it('끝 시각만 보내도 저장된 시작보다 앞서면 거절한다', async () => {
+    await expect(
+      updateBanner(admin, 'b-1', { endsAt: new Date('2026-11-01T00:00:00Z') }),
+    ).rejects.toMatchObject({ code: 'WINDOW_INVALID' });
+    expect(db.banner.update, '뒤집힌 창이 저장됐다 — 배너가 영영 안 뜬다').not.toHaveBeenCalled();
+  });
+
+  /*
+   * **거울 같은 경우다.** 끝만 보내는 쪽은 저장된 **시작**을 봐야 하고, 시작만 보내는 쪽은
+   * 저장된 **끝**을 봐야 한다 — 한쪽만 검사하면 "보낸 것만 합치는" 고장이 반쪽에서 살아남는다
+   * (돌연변이가 그 자리를 짚어 줬다).
+   */
+  it('시작 시각만 보내도 저장된 끝보다 뒤면 거절한다', async () => {
+    await expect(
+      updateBanner(admin, 'b-1', { startsAt: new Date('2027-01-15T00:00:00Z') }),
+    ).rejects.toMatchObject({ code: 'WINDOW_INVALID' });
+  });
+
+  it('링크만 지우면 거절한다 — 저장된 라벨이 누를 수 없게 된다', async () => {
+    await expect(updateBanner(admin, 'b-1', { href: null }))
+      .rejects.toMatchObject({ code: 'CTA_NEEDS_HREF' });
+  });
+
+  it('라벨과 링크를 함께 지우면 통과한다 — 버튼 없는 배너다', async () => {
+    await updateBanner(admin, 'b-1', { ctaLabel: null, href: null });
+
+    expect(db.banner.update).toHaveBeenCalled();
+  });
+
+  it('창을 통째로 지우면 통과한다 — 늘 걸린 배너다', async () => {
+    await updateBanner(admin, 'b-1', { startsAt: null, endsAt: null });
+
+    expect(db.banner.update).toHaveBeenCalled();
+  });
+});
