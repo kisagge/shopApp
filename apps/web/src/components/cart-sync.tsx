@@ -21,6 +21,12 @@ function toLines(items: readonly CartItem[]): CartLineState[] {
     variantId: i.variantId,
     quantity: i.quantity,
     selected: i.selected,
+    /*
+     * **보관 상태도 보낸다.** 스토어와 계약과 서버를 다 고쳐 놓고 **보내는 자리**를 빠뜨렸더니,
+     * 저장은 성공하는데 서버는 "담긴 줄" 로 받아 적었다 — 새로 고치면 보관함이 조용히 비었다.
+     * 단위 검사로는 안 보이는 자리다(스토어·계약·서버가 각자 맞았다). e2e 가 잡았다.
+     */
+    saved: i.saved === true,
   }));
 }
 
@@ -44,6 +50,12 @@ function replayPending(
   const touched = (variantId: string): boolean => {
     const a = before.get(variantId);
     const b = after.get(variantId);
+    /*
+     * **보관 상태는 여기서 따로 세지 않는다.** 옮기는 규칙이 고름을 함께 뒤집으므로
+     * (core 의 `setLineSaved`) 보관만 달라지는 경우가 없다 — 적어 두면 닿지 않는 가지가 되고,
+     * 돌연변이로 재면 "지워도 아무도 안 진다" 로 나온다. 아래 `mine.saved` 는 그 반대다:
+     * 손댄 줄을 다시 쓸 때 보관 상태를 안 실으면 서버 값이 덮는다.
+     */
     return a?.quantity !== b?.quantity || a?.selected !== b?.selected;
   };
 
@@ -53,7 +65,7 @@ function replayPending(
     .map((i) => {
       const mine = after.get(i.variantId);
       return mine && touched(i.variantId)
-        ? { ...i, quantity: mine.quantity, selected: mine.selected }
+        ? { ...i, quantity: mine.quantity, selected: mine.selected, saved: mine.saved === true }
         : { ...i };
     });
 

@@ -44,6 +44,9 @@ export const STATE_FILE = {
   /** 찜한 상품의 값이 내리면 알림이 오고 목록이 말하는지 본다 — price-drop */
   priceWatcher: 'test-results/.auth/price-watcher.json',
 
+  /** 담은 것을 보관함으로 옮겼다 되돌린다 — cart-saved */
+  cartSaver: 'test-results/.auth/cart-saved.json',
+
   /** 자기 리뷰를 쓰고 고친다 — review-edit */
   reviewEditor: 'test-results/.auth/review-edit.json',
 
@@ -137,6 +140,8 @@ export const RACE_PRODUCT = {
    * 물고 있으므로 옵션과 재고가 넉넉한 자사 브랜드 상품이어야 한다(가맹점 재고 알림을 흔들지 않는다).
    */
   orderAddress: 'cotton-cable-crewneck',
+  /** 담았다가 보관함으로 옮긴다 — cart-saved. 금액에서 빠지는지 보므로 값이 있는 상품이면 된다 */
+  cartSaved: 'hooded-duffle-coat',
   /**
    * 찜해 두고 값을 내려 알림과 목록 표시를 본다 — price-drop. 운영이 값을 고쳤다 되돌리므로
    * **다른 명세가 값을 보는 상품이면 안 된다**(할인율·정렬·세일 뱃지가 흔들린다).

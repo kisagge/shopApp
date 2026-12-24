@@ -267,3 +267,63 @@ describe('병합이 안 되면', () => {
     expect(calls('POST').length).toBeGreaterThanOrEqual(2);
   });
 });
+
+/**
+ * **보관 상태도 서버로 간다.**
+ *
+ * 스토어와 계약과 서버를 다 고쳐 놓고 **보내는 자리**(`toLines`)를 빠뜨렸더니, 저장은 성공하는데
+ * 서버는 "담긴 줄" 로 받아 적었다 — 새로 고치면 보관함이 조용히 비었다. 셋이 각자 맞아서 단위
+ * 검사로는 안 보였고 e2e 가 잡았다. 그 자리를 여기서도 못 박는다.
+ */
+describe('나중에 살 것 — 저장', () => {
+  /**
+   * **병합을 기다리는 사이에 옮긴 것이 덮이면 안 된다.**
+   *
+   * 병합 응답은 서버가 알던 상태(담긴 줄)를 들고 온다. 기다리는 사이에 손님이 보관함으로
+   * 옮겼다면 그 변경이 더 최근의 의사다 — 수량·고름과 같은 자리인데, 보관 상태만 그 셈에서
+   * 빠져 있으면 **옮긴 것이 아무 말 없이 담긴 줄로 돌아온다**(돌연변이가 그 자리를 짚었다).
+   */
+  it('병합을 기다리는 사이에 옮긴 것은 서버 값이 덮지 않는다', async () => {
+    let finish!: (r: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    useCartStore.setState({ items: [line('v-1')] });
+    render(asUser('u1'));
+
+    act(() => {
+      useCartStore.getState().setSaved('v-1', true);
+    });
+    await act(async () => {
+      // 서버는 "담긴 줄" 로 알고 있다
+      finish(new Response(JSON.stringify({ items: [line('v-1')] }), { status: 200 }));
+    });
+
+    expect(useCartStore.getState().items[0]).toMatchObject({ saved: true, selected: false });
+  });
+
+  it('보관 상태를 실어 보낸다', async () => {
+    // 서버도 그 줄을 들고 있다고 둔다 — 병합이 빈 장바구니를 돌려주면 옮길 줄이 사라진다
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ items: [line('v-1')] }), { status: 200 })),
+    );
+    useCartStore.setState({ items: [line('v-1')] });
+    render(asUser('u1'));
+    await act(async () => {});
+
+    // 병합이 끝난 뒤의 변경만 저장된다 — 옮기고 미뤄 둔 시간을 흘린다
+    act(() => {
+      useCartStore.getState().setSaved('v-1', true);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(1_000);
+    });
+
+    // 이 파일의 다른 검사와 같은 모양으로 읽는다 — 몸통은 글자로 넣는다
+    const body = JSON.parse(calls('PUT').at(-1)![1]!.body as string) as {
+      lines: { variantId: string; saved?: boolean }[];
+    };
+    expect(body.lines[0], '보관 상태 없이 보내면 서버가 담긴 줄로 적는다').toMatchObject({
+      variantId: 'v-1', saved: true,
+    });
+  });
+});

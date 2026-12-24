@@ -99,6 +99,11 @@ export const SEED_ACCOUNT = {
    */
   priceWatcher: 'price-watcher@plain.test',
 
+  /**
+   * 담은 것을 **나중에 살 것**으로 옮겼다 되돌린다 — cart-saved. 자기 장바구니를 쥔다.
+   */
+  cartSaver: 'cart-saver@plain.test',
+
   /** 두 줄을 받고 한 줄만 반품한다 */
   partialReturner: 'partial-return@plain.test',
 
@@ -178,4 +183,5 @@ export const CART_ACCOUNTS = [
   'partialCanceler', 'orderCanceler', 'partialReturner', 'merchantReturner', 'wishlistRestock', 'exchanger',
   'purchaseConfirmer', 'reviewEditor', 'reorderer', 'orderPrivacy', 'orderAddressEditor',
   'limitBuyer',
+  'cartSaver',
 ] as const satisfies readonly (keyof typeof SEED_ACCOUNT)[];
