@@ -800,6 +800,17 @@ model CartItem {
   quantity  Int            @default(1)
   selected  Boolean        @default(true)
 
+  /// **나중에 살 것으로 옮긴 시각.** null 이면 지금 담은 것이다.
+  ///
+  /// 지우기와 담아 두기 사이가 없었다 — 지금 안 살 물건을 두고 **지우거나, 금액에 섞인 채 두거나**
+  /// 뿐이었다. 보관함의 줄은 견적에 들어가지 않고 주문되지도 않는다.
+  ///
+  /// 불린이 아니라 시각인 까닭: 언제 옮겼는지가 **목록 차례**가 되고, 오래 둔 것을 나중에 가려낼
+  /// 수 있다(쿠폰·세일이 끝나는 줄을 먼저 보여 주는 식으로). 켜고 끄는 칸은 그 정보를 버린다.
+  ///
+  /// 줄 수 상한(MAX_CART_LINES)은 **함께** 센다 — 한 표이고, 따로 두면 50 + 50 이 된다.
+  savedAt   DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

@@ -26,8 +26,12 @@ const USER = 'u-1';
 const V1 = 'cmtgrsydv0011x9ohazcdqo6p';
 const V2 = 'cmtgrsydt0010x9oh878ft0ck';
 
-const row = (variantId: string, quantity = 1, selected = true) => ({
-  variantId, quantity, selected,
+const row = (
+  variantId: string,
+  quantity = 1,
+  over: { selected?: boolean; savedAt?: Date | null } = {},
+) => ({
+  variantId, quantity, selected: over.selected ?? true, savedAt: over.savedAt ?? null,
   variant: {
     label: '오트밀 / M', priceOverride: null,
     product: {
@@ -120,8 +124,13 @@ describe('전체 교체', () => {
 
 describe('병합', () => {
   it('서버 것과 로컬 것을 합쳐 저장한다', async () => {
+    /*
+     * **읽기가 셋이다.** 합치려고 한 번, 보관함으로 옮긴 시각을 지키려고 한 번(그 시각을 저장할
+     * 때마다 덮으면 "언제 옮겼는가" 가 리셋된다), 저장한 뒤 돌려주려고 한 번.
+     */
     db.cartItem.findMany
       .mockResolvedValueOnce([{ variantId: V1, quantity: 3, selected: true }])
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([row(V1, 3), row(V2, 5)]);
 
     const result = await mergeServerCart(USER, [
@@ -177,5 +186,50 @@ describe('동시 저장', () => {
       replaceServerCart('u-1', [{ variantId: 'v-1', quantity: 1, selected: true }]),
     ).rejects.toThrow('연결 끊김');
     expect(db.$transaction).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * **옮긴 시각은 처음 한 번만 적는다.**
+ *
+ * 저장할 때마다 지금으로 덮으면 "언제 옮겼는가" 가 매번 리셋되어, 오래 둔 줄을 가려낼 수 없다 —
+ * 그러려고 불린 대신 시각으로 둔 칸이다. 되돌리면 비운다(안 비우면 되돌려도 보관함에 남는다).
+ */
+describe('나중에 살 것 — 옮긴 시각', () => {
+  const OLD = new Date('2026-12-01T00:00:00Z');
+
+  it('이미 보관함에 있던 줄은 그 시각을 그대로 둔다', async () => {
+    db.productVariant.findMany.mockResolvedValue([{ id: V1 }]);
+    db.cartItem.findMany.mockResolvedValue([{ variantId: V1, savedAt: OLD }]);
+
+    await replaceServerCart(USER, [{ variantId: V1, quantity: 1, selected: false, saved: true }]);
+
+    expect(db.cartItem.upsert.mock.calls[0]?.[0].update.savedAt).toEqual(OLD);
+  });
+
+  it('새로 옮긴 줄은 시각을 적는다', async () => {
+    db.productVariant.findMany.mockResolvedValue([{ id: V1 }]);
+    db.cartItem.findMany.mockResolvedValue([]);
+
+    await replaceServerCart(USER, [{ variantId: V1, quantity: 1, selected: false, saved: true }]);
+
+    expect(db.cartItem.upsert.mock.calls[0]?.[0].update.savedAt).toBeInstanceOf(Date);
+  });
+
+  it('되돌리면 비운다 — 안 비우면 되돌려도 보관함에 남는다', async () => {
+    db.productVariant.findMany.mockResolvedValue([{ id: V1 }]);
+    db.cartItem.findMany.mockResolvedValue([{ variantId: V1, savedAt: OLD }]);
+
+    await replaceServerCart(USER, [{ variantId: V1, quantity: 1, selected: true, saved: false }]);
+
+    expect(db.cartItem.upsert.mock.calls[0]?.[0].update.savedAt).toBeNull();
+  });
+
+  it('읽을 때 시각을 켜고 끄는 값으로 바꾼다 — 화면은 그것만 알면 된다', async () => {
+    db.cartItem.findMany.mockResolvedValue([row(V1, 1, { savedAt: OLD })]);
+
+    const items = await getServerCart(USER);
+
+    expect(items[0]?.saved).toBe(true);
   });
 });

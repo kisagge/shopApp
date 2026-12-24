@@ -13,7 +13,38 @@ export interface CartLineState {
   readonly variantId: string;
   readonly quantity: number;
   readonly selected: boolean;
+  /**
+   * 나중에 살 것으로 옮겼는가. 없으면 지금 담은 것이다(옛 장바구니가 그렇다).
+   *
+   * 보관함의 줄은 **견적에 들어가지 않는다** — 그래서 고름(selected)과 함께 다룬다.
+   */
+  readonly saved?: boolean;
 }
+
+/**
+ * 한 줄을 보관함으로 옮기거나 되돌린다.
+ *
+ * **옮기면 고름이 풀린다.** 보관함의 줄은 주문하지 않을 줄인데 고른 채로 두면, 전체 선택이나
+ * 금액 셈에 섞여 들어간다 — "안 살 것" 이라고 말해 놓고 계산에 넣는 꼴이다. 되돌리면 다시
+ * 고른다: 방금 "살 것" 으로 옮겨 놓고 또 눌러야 하면 한 걸음이 늘 뿐이다.
+ */
+export function setLineSaved(
+  lines: readonly CartLineState[],
+  variantId: string,
+  saved: boolean,
+): CartLineState[] {
+  return lines.map((line) =>
+    line.variantId === variantId ? { ...line, saved, selected: !saved } : line,
+  );
+}
+
+/** 지금 담은 줄만 — 견적·주문이 보는 것 */
+export const activeLines = (lines: readonly CartLineState[]): CartLineState[] =>
+  lines.filter((line) => line.saved !== true);
+
+/** 나중에 살 것 */
+export const savedLines = (lines: readonly CartLineState[]): CartLineState[] =>
+  lines.filter((line) => line.saved === true);
 
 /**
  * 로컬 장바구니와 서버 장바구니를 합친다.
@@ -43,6 +74,11 @@ export function mergeCartLines(
         variantId: line.variantId,
         quantity: existing ? Math.max(existing.quantity, line.quantity) : line.quantity,
         selected: line.selected,
+        /*
+         * **보관함도 로컬을 따른다.** 고름과 같은 까닭이다 — 방금 한 행동이 더 최근의 의사다.
+         * 다른 기기에서 보관함에 넣어 둔 것을 여기서 꺼냈다면, 꺼낸 쪽이 지금 원하는 것이다.
+         */
+        saved: line.saved ?? false,
       }),
     );
   }
@@ -57,6 +93,7 @@ function clampLine(line: CartLineState): CartLineState {
     variantId: line.variantId,
     quantity: Math.min(Math.max(1, Math.floor(line.quantity)), MAX_QUANTITY),
     selected: line.selected,
+    saved: line.saved ?? false,
   };
 }
 
@@ -66,6 +103,10 @@ export function sameCart(a: readonly CartLineState[], b: readonly CartLineState[
   const byId = new Map(b.map((l) => [l.variantId, l]));
   return a.every((line) => {
     const other = byId.get(line.variantId);
-    return other?.quantity === line.quantity && other.selected === line.selected;
+    return (
+      other?.quantity === line.quantity &&
+      other.selected === line.selected &&
+      (other.saved ?? false) === (line.saved ?? false)
+    );
   });
 }

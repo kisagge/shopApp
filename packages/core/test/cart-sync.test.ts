@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { mergeCartLines, sameCart, MAX_CART_LINES, MAX_QUANTITY } from '../src/cart-sync';
+import {
+  activeLines, mergeCartLines, sameCart, savedLines, setLineSaved,
+  MAX_CART_LINES, MAX_QUANTITY, type CartLineState,
+} from '../src/cart-sync';
 
-const line = (variantId: string, quantity = 1, selected = true) => ({ variantId, quantity, selected });
+/** 줄 하나. 병합은 보관 상태도 들고 가므로 기대값에도 그 칸이 있다 */
+const line = (variantId: string, quantity = 1, selected = true, saved = false): CartLineState =>
+  ({ variantId, quantity, selected, saved });
 
 describe('병합 — 수량', () => {
   it('한쪽에만 있으면 그대로 가져온다', () => {
@@ -89,5 +94,59 @@ describe('같은 장바구니 판정', () => {
 
   it('개수가 다르면 다르다', () => {
     expect(sameCart([line('a')], [line('a'), line('b')])).toBe(false);
+  });
+});
+
+/**
+ * **나중에 살 것.** 지우기와 담아 두기 사이가 없었다 — 지금 안 살 물건을 두고 지우거나, 금액에
+ * 섞인 채 두거나 뿐이었다.
+ *
+ * 보관함의 줄은 견적에 들어가지 않으므로 **고름과 함께** 다룬다.
+ */
+describe('나중에 살 것', () => {
+  it('옮기면 고름이 풀린다 — 안 살 것을 계산에 넣지 않는다', () => {
+    expect(setLineSaved([line('a', 2, true)], 'a', true))
+      .toEqual([{ variantId: 'a', quantity: 2, selected: false, saved: true }]);
+  });
+
+  it('되돌리면 다시 고른다 — 한 걸음을 더 밟게 하지 않는다', () => {
+    expect(setLineSaved([line('a', 2, false, true)], 'a', false))
+      .toEqual([{ variantId: 'a', quantity: 2, selected: true, saved: false }]);
+  });
+
+  it('남의 줄은 건드리지 않는다', () => {
+    const before = [line('a'), line('b')];
+    const after = setLineSaved(before, 'a', true);
+
+    expect(after[1]).toEqual(line('b'));
+    expect(before[0]!.saved, '받은 배열을 고쳤다').toBe(false);
+  });
+
+  it('견적이 보는 것은 담은 줄뿐이다', () => {
+    const lines = [line('a'), line('b', 1, false, true)];
+
+    expect(activeLines(lines).map((l) => l.variantId)).toEqual(['a']);
+    expect(savedLines(lines).map((l) => l.variantId)).toEqual(['b']);
+  });
+
+  it('옛 장바구니(칸이 없는 줄)는 담은 것으로 본다', () => {
+    const old = [{ variantId: 'a', quantity: 1, selected: true }];
+
+    expect(activeLines(old)).toHaveLength(1);
+    expect(savedLines(old)).toHaveLength(0);
+  });
+
+  it('병합은 로컬의 보관 상태를 따른다 — 방금 한 행동이 더 최근의 의사다', () => {
+    const merged = mergeCartLines([line('a', 1, true, false)], [line('a', 1, true, true)]);
+
+    expect(merged[0]?.saved, '다른 기기의 보관함이 여기서 꺼낸 것을 되돌린다').toBe(false);
+  });
+
+  it('같은 내용인지 볼 때 보관 상태도 본다 — 안 그러면 옮긴 것이 저장되지 않는다', () => {
+    /*
+     * **한 가지만 다르게 둔다.** 고름까지 함께 바꾸면, 보관 비교를 떼어 내도 고름 차이가 대신
+     * 잡아 준다 — 그러면 이 검사는 보관 상태를 본 적이 없는 셈이다(돌연변이가 그 자리를 짚었다).
+     */
+    expect(sameCart([line('a', 1, false, false)], [line('a', 1, false, true)])).toBe(false);
   });
 });

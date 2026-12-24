@@ -17,8 +17,9 @@ import { CartOptionChange } from '~/components/cart-option-change';
 
 export function CartView() {
   const t = useT();
+  const locale = useLocale();
   const items = useCartStore((s) => s.items);
-  const { toggleSelected, setAllSelected, removeSelected, remove, increment, decrement } =
+  const { toggleSelected, setAllSelected, removeSelected, remove, increment, decrement, setSaved } =
     useCartStore.getState();
 
   /**
@@ -29,8 +30,15 @@ export function CartView() {
    * (React 가 "getServerSnapshot should be cached" 로 경고하는 그 상황이다.)
    * 스토어에서는 참조가 안정된 items 만 구독하고 나머지는 useMemo 로 만든다.
    */
-  const selected = useMemo(() => items.filter((i) => i.selected), [items]);
-  const allSelected = items.length > 0 && selected.length === items.length;
+  /*
+   * **보관함은 금액에 섞이지 않는다.** "나중에 사기" 는 지우기와 담아 두기 사이가 없어서 생긴
+   * 자리다 — 지금 안 살 물건을 지우거나, 금액에 섞인 채 두거나 뿐이었다. 그래서 견적에 넣는
+   * 줄과 눈에만 보이는 줄을 여기서 가른다.
+   */
+  const active = useMemo(() => items.filter((i) => i.saved !== true), [items]);
+  const saved = useMemo(() => items.filter((i) => i.saved === true), [items]);
+  const selected = useMemo(() => active.filter((i) => i.selected), [active]);
+  const allSelected = active.length > 0 && selected.length === active.length;
 
   const quote = useCartQuote({ items: selected });
 
@@ -88,13 +96,14 @@ export function CartView() {
       <p role="status" className="sr-only">{announcement}</p>
 
       <ul ref={listRef as React.RefObject<HTMLUListElement>} className="flex flex-col">
-        {items.map((item, index) => (
+        {active.map((item, index) => (
           <li key={item.variantId} className="border-b border-[var(--border)] px-4 py-5 md:px-0">
             <CartRow
               item={item}
               line={byVariant.get(item.variantId)}
               loading={quote.isPending && item.selected}
               onToggle={() => toggleSelected(item.variantId)}
+              onSave={() => setSaved(item.variantId, true)}
               onRemove={() => {
                 // 어느 자리였는지 먼저 기억한다. 지운 뒤에는 알 방법이 없다.
                 rememberRemoval(index);
@@ -112,6 +121,54 @@ export function CartView() {
           </li>
         ))}
       </ul>
+
+      {/*
+        **나중에 살 것.** 금액에도 주문에도 들어가지 않는다 — 눈에만 둔다. 비면 아예 그리지
+        않는다: 빈 칸은 "여기 뭔가 있어야 하나" 를 묻게 만든다.
+      */}
+      {saved.length > 0 && (
+        <section aria-labelledby="cart-saved" className="mt-10 border-t border-[var(--border)] pt-6">
+          <h2 id="cart-saved" className="px-4 text-[13px] font-semibold md:px-0">
+            {t('cart.savedHeading')}{' '}
+            <span className="tnum font-normal text-[var(--fg-muted)]">
+              {t('cart.savedCount', { count: saved.length })}
+            </span>
+          </h2>
+
+          <ul className="flex flex-col">
+            {saved.map((item) => (
+              <li
+                key={item.variantId}
+                className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-4 last:border-0 md:px-0"
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-[13px]">{item.productName}</span>
+                  <span className="text-[11px] text-[var(--fg-muted)]">{item.optionLabel}</span>
+                  <span className="tnum text-[13px] font-semibold">
+                    {formatMoney(locale, item.salePrice * item.quantity)}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSaved(item.variantId, false)}
+                  className="h-8 shrink-0 rounded-sm border border-[var(--border-strong)] px-3 text-[12px]"
+                >
+                  {t('cart.moveToCart')}
+                </button>
+                <button
+                  type="button"
+                  aria-label={t('cart.removeItem', { name: item.productName })}
+                  onClick={() => remove(item.variantId)}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center text-[var(--fg-muted)]"
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <Summary quote={quote} selectedCount={selected.length} />
 
@@ -153,13 +210,14 @@ function Check({ on }: { on: boolean }) {
 }
 
 function CartRow({
-  item, line, loading, onToggle, onRemove, onIncrement, onDecrement, onOptionChanged,
+  item, line, loading, onToggle, onRemove, onSave, onIncrement, onDecrement, onOptionChanged,
 }: {
   item: CartItem;
   line: CartQuoteLine | undefined;
   loading: boolean;
   onToggle: () => void;
   onRemove: () => void;
+  onSave: () => void;
   onIncrement: () => void;
   onDecrement: () => void;
   onOptionChanged: (message: string) => void;
@@ -253,6 +311,18 @@ function CartRow({
           **품절 줄에서 할 수 있는 일이 지우기뿐이었다.** 같은 상품의 다른 옵션으로 바꾸는
           길을 줄 안에 둔다. 살 수 없는 줄이면 눈에 띄게 — 그게 이 줄의 다음 할 일이다.
         */}
+        {/*
+          **지우기와 담아 두기 사이.** 지금 안 살 물건을 지우면 다시 찾아야 하고, 둔 채로 두면
+          금액에 섞인다. 옮기면 고름이 풀려 계산에서 빠진다(규칙은 core 의 setLineSaved).
+        */}
+        <button
+          type="button"
+          onClick={onSave}
+          className="w-fit text-[11px] text-[var(--fg-muted)] underline underline-offset-2"
+        >
+          {t('cart.saveForLater')}
+        </button>
+
         <CartOptionChange
           item={item}
           prominent={line !== undefined && (line.issue === 'SOLD_OUT' || line.issue === 'INACTIVE')}

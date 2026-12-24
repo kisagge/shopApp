@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from './render';
+import { render, screen, within } from './render';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { CartQuoteResponse } from '@shop/contract';
@@ -393,5 +393,60 @@ describe('주문하기 단추', () => {
     expect(assign).not.toHaveBeenCalled();
     // 장바구니를 연 걸음(view_cart)은 찍혀 있다 — 주문 걸음만 안 찍힌다
     expect(track).not.toHaveBeenCalledWith('begin_checkout', expect.anything());
+  });
+});
+
+/**
+ * **지우기와 담아 두기 사이.**
+ *
+ * 지금 안 살 물건을 두고 할 수 있는 일이 둘뿐이었다 — 지우거나(다시 찾아야 한다), 둔 채로
+ * 두거나(금액에 섞인다). 보관함의 줄은 **견적에도 주문에도 들어가지 않고** 눈에만 남는다.
+ */
+describe('나중에 살 것', () => {
+  it('옮기면 담은 목록에서 빠지고 보관함에 선다', async () => {
+    const user = userEvent.setup();
+    useCartQuote.mockReturnValue(ok(quote()));
+    useCartStore.setState({ items: [item({ productName: '울 코트' })] });
+    render(<CartView />);
+
+    await user.click(screen.getByRole('button', { name: '나중에 사기' }));
+
+    /*
+     * **접근 이름에 개수가 붙는다.** 제목이 "나중에 살 것 1개" 로 읽히므로 정확히 맞추면 진다 —
+     * 조각 사이 공백은 계산기마다 다르기도 하다. 느슨하게 찾는다.
+     */
+    const saved = screen.getByRole('region', { name: /나중에 살 것/ });
+    expect(within(saved).getByText('울 코트')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '나중에 사기' }), '담은 목록에 남아 있다').toBeNull();
+  });
+
+  it('옮기면 금액 셈에서 빠진다 — 안 살 것을 계산에 넣지 않는다', async () => {
+    const user = userEvent.setup();
+    useCartQuote.mockReturnValue(ok(quote()));
+    useCartStore.setState({ items: [item()] });
+    render(<CartView />);
+
+    await user.click(screen.getByRole('button', { name: '나중에 사기' }));
+
+    expect(useCartStore.getState().items[0]?.selected, '고른 채로 남았다').toBe(false);
+  });
+
+  it('되돌리면 다시 담긴다', async () => {
+    const user = userEvent.setup();
+    useCartQuote.mockReturnValue(ok(quote({ lines: [] })));
+    useCartStore.setState({ items: [item({ saved: true, selected: false })] });
+    render(<CartView />);
+
+    await user.click(screen.getByRole('button', { name: '장바구니로' }));
+
+    expect(useCartStore.getState().items[0]).toMatchObject({ saved: false, selected: true });
+  });
+
+  it('보관함이 비면 그 구역을 그리지 않는다 — 빈 칸은 묻게 만든다', () => {
+    useCartQuote.mockReturnValue(ok(quote()));
+    useCartStore.setState({ items: [item()] });
+    render(<CartView />);
+
+    expect(screen.queryByRole('region', { name: /나중에 살 것/ })).toBeNull();
   });
 });

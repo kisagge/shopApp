@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { MAX_QUANTITY, swapLineVariant } from '@shop/core';
+import { MAX_QUANTITY, setLineSaved, swapLineVariant } from '@shop/core';
 
 export interface CartItem {
   readonly variantId: string;
@@ -14,6 +14,13 @@ export interface CartItem {
   readonly salePrice: number;
   quantity: number;
   selected: boolean;
+  /**
+   * 나중에 살 것으로 옮겼는가. 옛 장바구니에는 없다 — 그때는 담은 것으로 본다.
+   *
+   * 보관함의 줄은 **견적에 들어가지 않는다**. 지우기와 담아 두기 사이가 없어서, 지금 안 살
+   * 물건을 두고 지우거나 금액에 섞인 채 두거나 뿐이었다.
+   */
+  saved?: boolean;
   /**
    * 담을 때 본 첫 사진과 그 흐린 미리보기. **화면 표시용이다.**
    *
@@ -41,6 +48,8 @@ interface CartState {
   /** 한 줄을 같은 상품의 다른 옵션으로 바꾼다. 규칙은 core 의 swapLineVariant */
   swapVariant: (fromVariantId: string, to: Omit<CartItem, 'quantity' | 'selected'>) => void;
   setAllSelected: (selected: boolean) => void;
+  /** 나중에 살 것으로 옮기거나 되돌린다. 규칙은 core 의 setLineSaved(옮기면 고름이 풀린다) */
+  setSaved: (variantId: string, saved: boolean) => void;
   clear: () => void;
 }
 
@@ -80,6 +89,9 @@ export const useCartStore = create<CartState>()(
         set((s) => ({ items: s.items.filter((i) => i.variantId !== variantId) })),
 
       removeSelected: () => set((s) => ({ items: s.items.filter((i) => !i.selected) })),
+
+      setSaved: (variantId, saved) =>
+        set((s) => ({ items: setLineSaved(s.items, variantId, saved) as CartItem[] })),
 
       setQuantity: (variantId, quantity) =>
         set((s) => ({

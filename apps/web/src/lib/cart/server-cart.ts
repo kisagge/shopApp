@@ -21,6 +21,8 @@ export interface ServerCartItem {
   readonly salePrice: number;
   readonly quantity: number;
   readonly selected: boolean;
+  /** 나중에 살 것으로 옮겼는가 — 화면은 켜고 끄는 값만 알면 된다(언제인지는 DB 가 들고 있다) */
+  readonly saved: boolean;
   /** 첫 사진과 흐린 미리보기 — 다른 기기에서 담은 줄도 열자마자 사진이 보이게 */
   readonly imageUrl: string | null;
   readonly blurDataUrl: string | null;
@@ -41,6 +43,8 @@ export async function getServerCart(userId: string): Promise<ServerCartItem[]> {
       variantId: true,
       quantity: true,
       selected: true,
+      // 보관함으로 옮긴 시각. 안 읽으면 다른 기기에서 옮겨 둔 것이 되살아난다
+      savedAt: true,
       variant: {
         select: {
           label: true,
@@ -67,6 +71,7 @@ export async function getServerCart(userId: string): Promise<ServerCartItem[]> {
     const product = row.variant.product;
     return {
       variantId: row.variantId,
+      saved: row.savedAt !== null,
       productId: product.id,
       productName: product.name,
       brand: product.brand.name,
@@ -101,6 +106,22 @@ export async function replaceServerCart(
   const valid = new Set(known.map((v) => v.id));
   const usable = lines.filter((l) => valid.has(l.variantId));
 
+  /*
+   * **옮긴 시각은 처음 한 번만 적는다.** 저장할 때마다 지금으로 덮으면 "언제 옮겼는가" 가 매번
+   * 리셋되어 오래 둔 줄을 가려낼 수 없다 — 그러려고 불린 대신 시각으로 둔 칸이다. 그래서 지금
+   * 적힌 값을 읽어 와, 이미 보관함에 있던 줄은 그 시각을 그대로 둔다.
+   */
+  const already = new Map(
+    (
+      await prisma.cartItem.findMany({
+        where: { userId, savedAt: { not: null } },
+        select: { variantId: true, savedAt: true },
+      })
+    ).map((row) => [row.variantId, row.savedAt]),
+  );
+  const savedAtOf = (line: CartLineState): Date | null =>
+    line.saved === true ? (already.get(line.variantId) ?? new Date()) : null;
+
   /**
    * 지우고 다시 넣지 않고 **줄 단위로 맞춘다.**
    *
@@ -126,8 +147,11 @@ export async function replaceServerCart(
       ...usable.map((l) =>
         prisma.cartItem.upsert({
           where: { userId_variantId: { userId, variantId: l.variantId } },
-          update: { quantity: l.quantity, selected: l.selected },
-          create: { userId, variantId: l.variantId, quantity: l.quantity, selected: l.selected },
+          update: { quantity: l.quantity, selected: l.selected, savedAt: savedAtOf(l) },
+          create: {
+            userId, variantId: l.variantId,
+            quantity: l.quantity, selected: l.selected, savedAt: savedAtOf(l),
+          },
         }),
       ),
     ]);
