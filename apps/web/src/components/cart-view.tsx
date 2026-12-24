@@ -11,6 +11,7 @@ import { track } from '~/lib/analytics/client';
 import { useCartQuote } from '~/lib/use-cart-quote';
 import { useRemovalFocus } from '~/lib/a11y/use-removal-focus';
 import { useCartStore, type CartItem } from '~/stores/cart';
+import { useSavedStock } from '~/lib/use-saved-stock';
 import { useLocale, useT } from '~/lib/i18n/client';
 import { CART_ISSUE_KEY } from '~/lib/i18n/cart-issue';
 import { CartOptionChange } from '~/components/cart-option-change';
@@ -37,6 +38,18 @@ export function CartView() {
    */
   const active = useMemo(() => items.filter((i) => i.saved !== true), [items]);
   const saved = useMemo(() => items.filter((i) => i.saved === true), [items]);
+
+  /*
+   * **보관함 줄도 살 수 있는지 말해야 한다.** 금액에 안 들어가서 견적을 타지 않으니 재고를 따로
+   * 묻는다 — 품절 알림을 받고 들어온 사람이 보는 첫 화면이 여기인데, 아무 말도 없으면 알림과
+   * 화면이 어긋난다.
+   */
+  const savedIds = useMemo(() => saved.map((i) => i.variantId), [saved]);
+  const savedStock = useSavedStock(savedIds);
+  const savedIssue = useMemo(
+    () => new Map((savedStock.data?.variants ?? []).map((v) => [v.variantId, v.issue])),
+    [savedStock.data],
+  );
   const selected = useMemo(() => active.filter((i) => i.selected), [active]);
   const allSelected = active.length > 0 && selected.length === active.length;
 
@@ -147,6 +160,16 @@ export function CartView() {
                   <span className="tnum text-[13px] font-semibold">
                     {formatMoney(locale, item.salePrice * item.quantity)}
                   </span>
+                  {/*
+                    담긴 줄과 **같은 표**로 말한다 — 같은 줄이 옮기기 전후로 다른 말을 하면 안 된다.
+                    여기서 할 수 있는 일은 담긴 줄로 되돌리는 것뿐이고, 되돌리면 옵션을 바꾸는 길이
+                    그 줄 안에 있다.
+                  */}
+                  {savedIssue.get(item.variantId) != null && (
+                    <p role="status" className="w-fit pt-0.5">
+                      <Badge tone="danger">{t(CART_ISSUE_KEY[savedIssue.get(item.variantId)!])}</Badge>
+                    </p>
+                  )}
                 </div>
 
                 <button

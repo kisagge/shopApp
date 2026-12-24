@@ -6,6 +6,8 @@ import type { CartQuoteResponse } from '@shop/contract';
 
 const useCartQuote = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
 vi.mock('~/lib/use-cart-quote', () => ({ useCartQuote }));
+const useSavedStock = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
+vi.mock('~/lib/use-saved-stock', () => ({ useSavedStock }));
 
 const track = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
 vi.mock('~/lib/analytics/client', () => ({ track }));
@@ -48,6 +50,8 @@ beforeEach(() => {
   useCartStore.setState({ items: [] });
   localStorage.clear();
   useCartQuote.mockReset();
+  // 기본은 "아직 모른다" — 묻는 검사만 답을 준다
+  useSavedStock.mockReturnValue({ data: undefined, isPending: false, isError: false });
   track.mockClear();
 });
 
@@ -440,6 +444,49 @@ describe('나중에 살 것', () => {
     await user.click(screen.getByRole('button', { name: '장바구니로' }));
 
     expect(useCartStore.getState().items[0]).toMatchObject({ saved: false, selected: true });
+  });
+
+  /**
+   * **보관함 줄도 살 수 있는지 말해야 한다.**
+   *
+   * 품절 알림을 받고 들어온 사람이 보는 첫 화면이 여기인데, 보관함 줄은 아무 말도 하지 않았다 —
+   * 그 목록은 금액에 안 들어가서 견적을 타지 않고, 그래서 재고를 몰랐다. 알림은 "품절됐습니다"
+   * 라고 하는데 장바구니는 멀쩡한 줄을 그렸다.
+   */
+  it('품절이면 보관함 줄도 말한다', () => {
+    useCartQuote.mockReturnValue(ok(quote({ lines: [] })));
+    useCartStore.setState({ items: [item({ saved: true, selected: false })] });
+    useSavedStock.mockReturnValue({
+      data: { variants: [{ variantId: item().variantId, stock: 0, issue: 'SOLD_OUT' }] },
+      isPending: false, isError: false,
+    });
+    render(<CartView />);
+
+    const saved = screen.getByRole('region', { name: /나중에 살 것/ });
+    expect(within(saved).getByRole('status')).toHaveTextContent('품절');
+  });
+
+  it('살 수 있으면 아무 말도 붙이지 않는다', () => {
+    useCartQuote.mockReturnValue(ok(quote({ lines: [] })));
+    useCartStore.setState({ items: [item({ saved: true, selected: false })] });
+    useSavedStock.mockReturnValue({
+      data: { variants: [{ variantId: item().variantId, stock: 4, issue: null }] },
+      isPending: false, isError: false,
+    });
+    render(<CartView />);
+
+    const saved = screen.getByRole('region', { name: /나중에 살 것/ });
+    expect(within(saved).queryByRole('status'), '멀쩡한 줄에 경고를 붙였다').toBeNull();
+  });
+
+  it('보관함 줄만 묻는다 — 담긴 줄은 견적이 이미 말한다', () => {
+    useCartQuote.mockReturnValue(ok(quote()));
+    useCartStore.setState({
+      items: [item(), item({ variantId: 'v-saved', saved: true, selected: false })],
+    });
+    render(<CartView />);
+
+    expect(useSavedStock.mock.calls.at(-1)?.[0]).toEqual(['v-saved']);
   });
 
   it('보관함이 비면 그 구역을 그리지 않는다 — 빈 칸은 묻게 만든다', () => {

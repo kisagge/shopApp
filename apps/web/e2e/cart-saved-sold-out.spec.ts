@@ -80,6 +80,20 @@ test('보관함에 둔 것이 품절되면 알림이 온다', async ({ page, bro
     await expect(page.getByText(new RegExp(`${productName}.*품절`))).toBeVisible();
 
     /*
+     * ── **알림을 받고 들어오면 장바구니가 그 말을 한다.**
+     *
+     * 알림은 "품절됐습니다" 라고 하는데 보관함 줄은 멀쩡해 보였다 — 그 목록은 금액에 안 들어가
+     * 견적을 타지 않아 재고를 몰랐다. 재고를 따로 묻는 길이 진짜로 이어졌는지는 여기서만 보인다.
+     */
+    await page.goto('/cart');
+    await ready(page);
+    const saved = page.getByRole('region', { name: /나중에 살 것/ });
+    await expect(
+      saved.getByRole('status'),
+      '알림은 품절이라는데 보관함 줄은 아무 말도 안 한다',
+    ).toHaveText(/품절/);
+
+    /*
      * ── **두 번 돌아도 한 통이다.** 표시를 안 보면 매일 같은 품절을 다시 알린다 — 그 표시가
      * 진짜로 DB 에 남는지는 여기서만 확인된다(단위 검사는 흉내의 답을 본다).
      */

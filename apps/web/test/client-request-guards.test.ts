@@ -302,6 +302,12 @@ const NO_CATCH_EXEMPT: Readonly<
       '화면은 실패를 영원히 "계산 중" 으로 그린다. 대신 쓰는 화면이 isError 를 그려야 하고, 그것을 아래에서 증명한다.',
     shownBy: ['/components/cart-view.tsx', '/components/checkout-form.tsx'],
   },
+  '/lib/use-saved-stock.ts': {
+    why:
+      '같은 까닭 — react-query 의 queryFn 이라 **던지는 것이 계약이다.** 여기서 받아 내면 ' +
+      '보관함 줄이 "아직 모른다" 에서 영영 안 움직이고, 품절인데도 멀쩡한 줄로 남는다.',
+    shownBy: ['/components/cart-view.tsx'],
+  },
   '/components/order-address-edit.tsx': {
     why: '보내는 것은 여기가 하지만 **받아 내는 것은 주소 폼이다** — submit 콜백으로 넘기고 그쪽이 try 로 감싼다.',
     caughtBy: '/components/address-form.tsx',

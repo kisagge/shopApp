@@ -37,6 +37,28 @@ export const cartQuoteRequestSchema = z.object({
 });
 export type CartQuoteRequest = z.infer<typeof cartQuoteRequestSchema>;
 
+/**
+ * **보관함 줄이 아직 살 수 있는 것인가** — 재고만 묻는다.
+ *
+ * 견적에 실을 수 없어서 따로 둔다. 견적은 줄이 하나 이상이어야 하고(`lines.min(1)`) 받은 줄을
+ * **금액에 넣는다** — 보관함은 금액에 들어가지 않는 목록이라, 거기 실으면 담지도 않은 것을 계산에
+ * 넣게 된다. 전부 보관된 장바구니는 견적 자체가 돌지 않는다.
+ */
+export const cartStockQuerySchema = z.object({
+  /** 같은 상한을 본다 — 저장하는 창구가 막는 줄 수보다 많이 물을 일이 없다 */
+  variantIds: z.array(cuidSchema).min(1, 'valid.noItems').max(MAX_CART_LINES, 'valid.tooManyItems'),
+});
+
+export const cartStockResponseSchema = z.object({
+  variants: z.array(z.object({
+    variantId: cuidSchema,
+    stock: z.number().int(),
+    /** 살 수 없으면 그 까닭. 살 수 있으면 null — 문구는 화면이 고른다 */
+    issue: z.enum(['NOT_FOUND', 'INACTIVE', 'SOLD_OUT']).nullable(),
+  })),
+});
+export type CartStockResponse = z.infer<typeof cartStockResponseSchema>;
+
 /** 담아 둔 사이에 생긴 문제. 화면이 사용자에게 알려 줘야 한다. */
 // 값 목록은 core 가 갖고, 계약은 그것으로 스키마를 만든다.
 export { LINE_ISSUE, type LineIssue } from '@shop/core';
