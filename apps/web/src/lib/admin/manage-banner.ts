@@ -1,7 +1,7 @@
 import 'server-only';
 import { prisma } from '@shop/db';
 import { ctaPaired } from '@shop/contract';
-import { windowOrdered } from '@shop/core';
+import { hasValidWindow } from '@shop/core';
 import { withScopeLock } from '~/lib/db/scope-lock';
 import { cachedRead, TAG, TTL } from '~/lib/cache';
 import {
@@ -152,7 +152,7 @@ export async function updateBanner(
     ctaLabel: input.ctaLabel !== undefined ? input.ctaLabel : before.ctaLabel,
     href: input.href !== undefined ? input.href : before.href,
   };
-  if (!windowOrdered(merged)) throw new BannerError('WINDOW_INVALID', 400);
+  if (!hasValidWindow(merged)) throw new BannerError('WINDOW_INVALID', 400);
   if (!ctaPaired(merged)) throw new BannerError('CTA_NEEDS_HREF', 400);
 
   // 보내지 않은 필드는 키 자체를 빼서 넘긴다. exactOptionalPropertyTypes 아래에서

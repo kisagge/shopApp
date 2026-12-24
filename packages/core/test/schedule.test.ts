@@ -33,6 +33,25 @@ describe('게시 기간', () => {
     expect(hasValidWindow({ startsAt: at('2026-03-02'), endsAt: at('2026-03-01') })).toBe(false);
     expect(hasValidWindow({ startsAt: at('2026-03-01'), endsAt: at('2026-03-02') })).toBe(true);
     expect(hasValidWindow({ startsAt: null, endsAt: at('2026-03-01') })).toBe(true);
+
+    /*
+     * **계약과 쓰기 경로가 같은 것을 부른다.** 계약은 아직 안 바뀐 **글자**를 들고 있고(상품의
+     * 세일 창), 쓰기 경로는 DB 에서 온 `Date` 를 들고 있다. 부분 수정은 안 보낸 칸을
+     * `undefined` 로 준다 — 그것도 "없음" 과 같게 본다.
+     */
+    expect(hasValidWindow({ startsAt: '2026-03-02', endsAt: '2026-03-01' }), '글자도 재야 한다')
+      .toBe(false);
+    /*
+     * **거꾸로도 재야 한다.** "뒤집힌 것을 거절한다" 만 보면, 글자를 아예 못 읽어 둘 다 0 이 되는
+     * 고장이 숨는다 — 그때도 `0 < 0` 은 거짓이라 똑같이 거절한다. 바른 순서가 통과하는지까지 봐야
+     * 그 고장이 드러난다(돌연변이가 그 자리를 짚어 줬다).
+     */
+    expect(hasValidWindow({ startsAt: '2026-03-01', endsAt: '2026-03-02' }), '글자를 못 읽고 있다')
+      .toBe(true);
+    expect(hasValidWindow({ startsAt: '2026-03-01', endsAt: at('2026-03-02') }), '섞여 와도 잰다')
+      .toBe(true);
+    expect(hasValidWindow({ endsAt: at('2026-03-01') }), '안 보낸 칸은 없음과 같다').toBe(true);
+    expect(hasValidWindow({}), '둘 다 없으면 따질 것이 없다').toBe(true);
   });
 });
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BANNER_TONE, windowOrdered } from '@shop/core';
+import { BANNER_TONE, hasValidWindow } from '@shop/core';
 
 /**
  * 홈 배너 계약.
@@ -71,7 +71,7 @@ export const createBannerSchema = z
     endsAt: bannerShape.endsAt.default(null),
   })
   .refine(ctaPaired, { message: 'valid.ctaNeedsHref', path: ['href'] })
-  .refine((v) => windowOrdered(v), { message: 'valid.endBeforeStart', path: ['endsAt'] });
+  .refine((v) => hasValidWindow(v), { message: 'valid.endBeforeStart', path: ['endsAt'] });
 export type CreateBannerInput = z.infer<typeof createBannerSchema>;
 
 /** 기본값을 붙이지 않는다 — .partial() 은 .default() 를 걷어내지 않는다. */
@@ -79,7 +79,7 @@ export const updateBannerSchema = z
   .object(bannerShape)
   .partial()
   .refine(ctaPaired, { message: 'valid.ctaNeedsHref', path: ['href'] })
-  .refine((v) => windowOrdered(v), { message: 'valid.endBeforeStart', path: ['endsAt'] });
+  .refine((v) => hasValidWindow(v), { message: 'valid.endBeforeStart', path: ['endsAt'] });
 export type UpdateBannerInput = z.infer<typeof updateBannerSchema>;
 
 export const reorderBannerSchema = z.object({

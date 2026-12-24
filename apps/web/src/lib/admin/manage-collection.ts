@@ -1,6 +1,6 @@
 import 'server-only';
 import { prisma } from '@shop/db';
-import { windowOrdered } from '@shop/core';
+import { hasValidWindow } from '@shop/core';
 import { withScopeLock } from '~/lib/db/scope-lock';
 import {
   assertPermission, resequence, imageObjectKey,
@@ -215,7 +215,7 @@ export async function updateCollection(
    * (배너·상품의 세일 창이 같은 함정이었다). 규칙은 한 곳에 있다 — 계약과 여기가 같은 것을 본다.
    */
   if (
-    !windowOrdered({
+    !hasValidWindow({
       startsAt: input.startsAt !== undefined ? input.startsAt : before.startsAt,
       endsAt: input.endsAt !== undefined ? input.endsAt : before.endsAt,
     })

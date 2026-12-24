@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BANNER_TONE, COLLECTION_SLUG_PATTERN, MAX_COLLECTION_ITEMS, windowOrdered } from '@shop/core';
+import { BANNER_TONE, COLLECTION_SLUG_PATTERN, MAX_COLLECTION_ITEMS, hasValidWindow } from '@shop/core';
 
 /**
  * 기획전 계약.
@@ -49,13 +49,13 @@ export const createCollectionSchema = z
     startsAt: collectionShape.startsAt.default(null),
     endsAt: collectionShape.endsAt.default(null),
   })
-  .refine((v) => windowOrdered(v), { message: 'valid.endBeforeStart', path: ['endsAt'] });
+  .refine((v) => hasValidWindow(v), { message: 'valid.endBeforeStart', path: ['endsAt'] });
 export type CreateCollectionInput = z.infer<typeof createCollectionSchema>;
 
 export const updateCollectionSchema = z
   .object(collectionShape)
   .partial()
-  .refine((v) => windowOrdered(v), { message: 'valid.endBeforeStart', path: ['endsAt'] });
+  .refine((v) => hasValidWindow(v), { message: 'valid.endBeforeStart', path: ['endsAt'] });
 export type UpdateCollectionInput = z.infer<typeof updateCollectionSchema>;
 
 /**

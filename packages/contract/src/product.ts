@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hasValidWindow } from '@shop/core';
 import {
   ARCHIVE_ACTION, PRODUCT_NAME_MAX, PRODUCT_SLUG_MAX, PRODUCT_STATUS as CORE_PRODUCT_STATUS, PRODUCT_STATUS_LABEL as CORE_PRODUCT_STATUS_LABEL, PUBLISH_ERROR, STOCK_MAX, VARIANT_SKU_MAX, type ProductStatus as CoreProductStatus,
 } from '@shop/core';
@@ -97,8 +98,12 @@ const windowNeedsPrice = {
 };
 
 const windowOrder = {
+  /*
+   * **규칙은 한 곳에 있다.** 배너·기획전이 쓰는 그 규칙이다(`hasValidWindow`) — 세 군데에 따로
+   * 적혀 있던 것을 모았다. 칸 이름만 여기서 맞춰 준다.
+   */
   check: (v: { saleStartsAt?: string | null | undefined; saleEndsAt?: string | null | undefined }) =>
-    v.saleStartsAt == null || v.saleEndsAt == null || Date.parse(v.saleEndsAt) > Date.parse(v.saleStartsAt),
+    hasValidWindow({ startsAt: v.saleStartsAt, endsAt: v.saleEndsAt }),
   message: 'valid.saleWindowOrder',
   path: ['saleEndsAt'] as const,
 };

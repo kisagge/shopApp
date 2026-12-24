@@ -314,25 +314,6 @@ export function saleStateOf(input: SalePricing, now: Date): SaleState {
  * **기준이 없으면 알리지 않는다.** 이 기능이 생기기 전에 찜한 줄에는 적어 둔 값이 없다 — 본 적
  * 없는 값을 두고 "내렸습니다" 라고 할 수는 없다. 그런 줄은 부르는 쪽이 조용히 기준만 잡는다.
  */
-/**
- * **끝이 시작보다 뒤여야 한다.** 둘 중 하나가 없으면 따질 것이 없다.
- *
- * 같은 규칙이 세 군데에 따로 적혀 있었다(상품의 세일 창·배너·기획전). 뒤집힌 창은 오류를 내지
- * 않고 **조용히 사라진다** — 배너는 영영 안 뜨고 기획전은 안 열리며 세일은 안 걸린다. 한 곳에
- * 두면 셋이 같은 답을 하고, **쓰기 경로도 같은 것을 본다**(계약은 보낸 것만 보므로 부분 수정은
- * 저장된 짝을 모른다).
- *
- * 글자와 `Date` 를 함께 받는다 — 계약은 글자로, 쓰기 경로는 `Date` 로 들고 있다.
- */
-export function windowOrdered(input: {
-  // `exactOptionalPropertySettings` 아래에서는 "안 보낸 칸" 도 받아야 한다 — 부르는 쪽이 부분 입력이다
-  readonly startsAt?: Date | string | null | undefined;
-  readonly endsAt?: Date | string | null | undefined;
-}): boolean {
-  if (input.startsAt == null || input.endsAt == null) return true;
-  return msOf(input.endsAt) > msOf(input.startsAt);
-}
-
 export const PRICE_DROP_PERCENT = 5;
 
 export function shouldNoticePriceDrop(input: {
