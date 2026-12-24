@@ -104,6 +104,14 @@ export const SEED_ACCOUNT = {
    */
   cartSaver: 'cart-saver@plain.test',
 
+  /**
+   * 보관함에 둔 것이 품절되면 알림을 받는다 — cart-saved-sold-out. 자기 장바구니를 쥔다.
+   *
+   * cartSaver 와 나누는 까닭: 둘 다 자기 장바구니를 통째로 비우고 시작하므로, 한 계정을 나눠
+   * 쓰면 다른 파일이 그 사이에 비워 버린다(명세 파일끼리는 나란히 돈다).
+   */
+  savedStockWatcher: 'saved-stock-watcher@plain.test',
+
   /** 두 줄을 받고 한 줄만 반품한다 */
   partialReturner: 'partial-return@plain.test',
 
@@ -184,4 +192,5 @@ export const CART_ACCOUNTS = [
   'purchaseConfirmer', 'reviewEditor', 'reorderer', 'orderPrivacy', 'orderAddressEditor',
   'limitBuyer',
   'cartSaver',
+  'savedStockWatcher',
 ] as const satisfies readonly (keyof typeof SEED_ACCOUNT)[];

@@ -1468,6 +1468,7 @@ export const ko = {
   'notif.COUPON_EXPIRING': '쿠폰 {count}장의 사용 기한이 곧 끝납니다. 가장 빠른 날은 {date}입니다.',
   'notif.WISHLIST_SALE_ENDING': '찜한 {productName}의 할인이 {date}에 끝납니다.',
   'notif.WISHLIST_PRICE_DROP': '찜한 {productName} 이(가) {percent}% 내려 {price}원이 되었습니다',
+  'notif.CART_SAVED_SOLD_OUT': '나중에 살 것에 담아 둔 {productName} {optionLabel} 이(가) 품절되었습니다',
   'notif.POINTS_EXPIRING': '적립금 {points}P가 곧 사라집니다. 가장 빠른 날은 {date}입니다.',
   'mail.couponExpiring.subject': '[PLAIN] 쿠폰 {count}장의 사용 기한이 곧 끝납니다',
   'mail.couponExpiring.heading': '곧 사라지는 쿠폰이 있습니다',

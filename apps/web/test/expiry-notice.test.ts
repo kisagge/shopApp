@@ -13,6 +13,11 @@ const db = vi.hoisted(() => ({
   wishlistItem: { findMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])), updateMany: vi.fn<(...a: any[]) => any>() },
   /** 다 산 사람은 부르지 않는다 — 셈은 장바구니·재입고와 같은 함수가 한다 */
   orderItem: { findMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])) },
+  /** 보관함 줄의 품절을 알린다 — 기본은 "알릴 것 없음" 이고, 그 검사만 줄을 돌려준다 */
+  cartItem: {
+    findMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])),
+    updateMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve({ count: 1 })),
+  },
   /**
    * **인하 후보는 생 SQL 이 좁힌다.** 찜의 기준값과 상품의 파는 값을 견주는 일이라 Prisma 의
    * `where` 로는 못 적는다 — 흉내도 그 질의를 알아야 한다. 기본은 "후보 없음" 이고, 인하를 보는
@@ -152,6 +157,36 @@ describe('GET /api/cron/expiry-notices', () => {
     db.userCoupon.findMany.mockResolvedValue([coupon('c-1', 'u-1', 2)]);
     await call();
     expect(recordAudit.mock.calls[0]![0]).toMatchObject({ action: 'notices.expiry' });
+    vi.unstubAllEnvs();
+  });
+
+  /**
+   * **보낸 종류를 다 세는가.**
+   *
+   * 가격 인하를 붙이면서 합계에 안 넣었더니, 인하만 나간 날은 감사 기록이 통째로 안 남았다 —
+   * 알림은 갔는데 운영이 보는 자리에는 아무 일도 없던 날로 보인다. 쿠폰 한 종류로만 재면 그
+   * 빠짐이 안 보이므로, **쿠폰이 0 인 날**로 잰다.
+   */
+  it('쿠폰이 없어도 보낸 것이 있으면 남긴다', async () => {
+    vi.stubEnv('CRON_SECRET', 's3cret');
+    // 한 판만 — `clearAllMocks` 는 구현을 안 지워서 뒤 검사까지 품절 줄을 물려받는다
+    db.cartItem.findMany.mockResolvedValueOnce([
+      {
+        id: 'c-1', userId: 'u-7',
+        variant: {
+          label: 'M',
+          product: { id: 'p-7', name: '울 코트', slug: 'wool-coat', maxPerUser: null },
+        },
+      },
+    ]);
+
+    await GET(new Request('http://localhost/api/cron/expiry-notices', {
+      headers: { authorization: 'Bearer s3cret' },
+    }));
+
+    expect(recordAudit, '보관함 품절만 나간 날은 기록이 안 남는다').toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'notices.expiry', targetId: '1명' }),
+    );
     vi.unstubAllEnvs();
   });
 });
@@ -564,5 +599,91 @@ describe('찜한 상품의 가격 인하', () => {
     expect(db.wishlistItem.updateMany.mock.calls[0]?.[0].where).toEqual({
       id: 'w-9', noticedPrice: 100_000,
     });
+  });
+});
+
+/**
+ * **보관함에 둔 상품이 품절됐다.**
+ *
+ * 담아 둔 사이에 없어지는 것이 그 목록의 고유한 위험이다 — 사러 돌아왔을 때 이미 없다. 값 인하는
+ * 찜이 맡고 보관함은 품절을 맡는다: 같은 장치를 두 벌로 깔지 않으면서 각 목록이 자기 위험을 말한다.
+ */
+describe('보관함 품절', () => {
+  const saved = (over: Record<string, unknown> = {}) => ({
+    id: 'c-1', userId: 'u-7',
+    variant: {
+      label: '오트밀 / M',
+      product: { id: 'p-7', name: '울 코트', slug: 'wool-coat', maxPerUser: null },
+    },
+    ...over,
+  });
+
+  it('품절이면 알리고 표시를 건다', async () => {
+    db.cartItem.findMany.mockResolvedValue([saved()]);
+
+    const result = await sendExpiryNotices(NOW);
+
+    expect(result.cartSoldOut).toBe(1);
+    expect(recordNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u-7',
+        kind: 'CART_SAVED_SOLD_OUT',
+        params: { productName: '울 코트', optionLabel: '오트밀 / M' },
+        linkPath: '/product/wool-coat',
+      }),
+    );
+  });
+
+  it('보관함 줄만, 품절만, 아직 안 알린 것만 거른다 — 장바구니를 통째로 읽지 않는다', async () => {
+    await sendExpiryNotices(NOW);
+
+    const where = db.cartItem.findMany.mock.calls[0]?.[0].where;
+    expect(where.savedAt, '담긴 줄까지 알린다').toEqual({ not: null });
+    expect(where.stockNoticedAt, '매일 같은 품절을 다시 알린다').toBeNull();
+    expect(where.variant.stock, '품절이 아닌 줄까지 부른다').toEqual({ lte: 0 });
+  });
+
+  it('표시를 먼저 걸고 보낸다 — 겹쳐 돌아도 한 번만 간다', async () => {
+    db.cartItem.findMany.mockResolvedValue([saved()]);
+    /*
+     * **한 판만 거짓말한다.** `clearAllMocks` 는 구현을 안 지우므로 `mockResolvedValue` 로 두면
+     * 뒤 검사까지 "표시 못 걸었다" 를 물려받는다 — 그 검사는 무엇을 넣어도 통과하는,
+     * 아무것도 안 재는 검사가 된다(돌연변이가 그 자리를 짚었다). 비우는 UPDATE 가 먼저 한 번
+     * 도므로 둘을 준다.
+     */
+    db.cartItem.updateMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 0 });
+
+    const result = await sendExpiryNotices(NOW);
+
+    expect(result.cartSoldOut, '다른 실행이 먼저 표시했는데 또 보냈다').toBe(0);
+
+    // 표시를 **조건부로** 건다 — 조건이 없으면 겹쳐 도는 둘이 나란히 보낸다
+    const marking = db.cartItem.updateMany.mock.calls
+      .map((c: any[]) => c[0])
+      .find((arg: any) => arg.data.stockNoticedAt === NOW);
+    expect(marking.where, '이미 표시된 줄까지 다시 표시한다').toMatchObject({
+      id: 'c-1', stockNoticedAt: null,
+    });
+  });
+
+  it('재입고된 줄의 표시는 비운다 — 안 비우면 다시 품절돼도 영영 안 알린다', async () => {
+    await sendExpiryNotices(NOW);
+
+    const clearing = db.cartItem.updateMany.mock.calls
+      .map((c: any[]) => c[0])
+      .find((arg: any) => arg.data.stockNoticedAt === null);
+    expect(clearing, '되돌아온 줄의 표시를 지우지 않는다').toBeDefined();
+    expect(clearing.where.variant.stock).toEqual({ gt: 0 });
+  });
+
+  it('다 산 사람에게는 보내지 않는다', async () => {
+    db.cartItem.findMany.mockResolvedValue([
+      saved({ variant: { ...saved().variant, product: { ...saved().variant.product, maxPerUser: 1 } } }),
+    ]);
+    db.orderItem.findMany.mockResolvedValue([
+      { quantity: 1, order: { userId: 'u-7' }, variant: { productId: 'p-7' } },
+    ]);
+
+    expect((await sendExpiryNotices(NOW)).cartSoldOut).toBe(0);
   });
 });

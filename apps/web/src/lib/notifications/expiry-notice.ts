@@ -79,6 +79,8 @@ export interface ExpiryNoticeResult {
   readonly saleEnding: number;
   /** 찜한 상품의 값이 내렸다고 알린 찜의 수 */
   readonly priceDrop: number;
+  /** 보관함에 둔 상품이 품절됐다고 알린 줄의 수 */
+  readonly cartSoldOut: number;
 }
 
 /**
@@ -101,11 +103,13 @@ export async function sendExpiryNotices(now: Date = new Date()): Promise<ExpiryN
    * 값을 들었다).
    */
   const priceDrop = await noticePriceDrops(now, saleEnding.noticedIds);
+  const cartSoldOut = await noticeSavedSoldOut(now);
   return {
     couponUsers: coupons.users, coupons: coupons.items,
     pointUsers: points.users, points: points.amount,
     saleEnding: saleEnding.notified,
     priceDrop,
+    cartSoldOut,
   };
 }
 
@@ -298,6 +302,99 @@ async function noticePriceDrops(now: Date, alreadyNoticed: ReadonlySet<string>):
           percent: String(priceDropPercent(item.noticedPrice!, price)),
         },
         linkPath: `/product/${item.product.slug}`,
+      },
+    });
+    notified += 1;
+  }
+  return notified;
+}
+
+/**
+ * **보관함("나중에 살 것")에 둔 상품이 품절됐다**고 알린다.
+ *
+ * 담아 둔 사이에 없어지는 것이 그 목록의 고유한 위험이다 — 사러 돌아왔을 때 이미 없다. 값 인하는
+ * 찜이 맡고 보관함은 품절을 맡는다: 같은 장치를 두 벌로 깔지 않으면서 각 목록이 자기 위험을 말한다.
+ *
+ * **거르개가 DB 에 있다.** 보관함 줄만, 그중 재고가 0 인 옵션만, 아직 안 알린 것만 — 장바구니를
+ * 통째로 받아 와 TS 에서 거르면 한 판 상한에 잘린 몫만 보게 된다(가격 인하에서 겪었다).
+ *
+ * **재입고되면 표시를 비운다.** 안 비우면 다시 품절돼도 영영 안 알린다 — 그래서 알리는 줄과 같은
+ * 판에서 되돌아온 줄의 표시를 지운다.
+ */
+async function noticeSavedSoldOut(now: Date): Promise<number> {
+  /*
+   * 보관함에 들어 있고, 그 옵션이 품절이고(`stock <= 0`), 아직 안 알린 줄. 상품이 내려간 것은
+   * 품절이 아니라 다른 일이라 여기서 말하지 않는다(매대에 서 있는 것만 본다).
+   */
+  const due = await prisma.cartItem.findMany({
+    where: {
+      savedAt: { not: null },
+      stockNoticedAt: null,
+      variant: { stock: { lte: 0 }, isActive: true, product: { ...onDisplay() } },
+      user: { deletedAt: null },
+    },
+    take: BATCH,
+    select: {
+      id: true, userId: true,
+      variant: {
+        select: {
+          label: true,
+          product: { select: { id: true, name: true, slug: true, maxPerUser: true } },
+        },
+      },
+    },
+  });
+
+  /*
+   * **재입고된 줄의 표시를 비운다.** 알릴 것이 없는 판에도 돈다 — 품절 알림을 받은 뒤 물건이
+   * 돌아오고 또 품절되면 그때 다시 알려야 한다.
+   */
+  await prisma.cartItem.updateMany({
+    where: { savedAt: { not: null }, stockNoticedAt: { not: null }, variant: { stock: { gt: 0 } } },
+    data: { stockNoticedAt: null },
+  });
+
+  if (due.length === 0) return 0;
+
+  // 다 산 사람에게는 보내지 않는다 — 재입고·세일 예고와 같은 규칙이다
+  const limited = due.filter((row) => row.variant.product.maxPerUser != null);
+  const purchased = await purchasedQuantities(
+    [...new Set(limited.map((row) => row.userId))],
+    [...new Set(limited.map((row) => row.variant.product.id))],
+  );
+
+  let notified = 0;
+  for (const row of due) {
+    const product = row.variant.product;
+    if (
+      purchaseHeadroom({
+        maxPerUser: product.maxPerUser,
+        purchased: purchased.get(purchasedKey(row.userId, product.id)) ?? 0,
+      }) <= 0
+    ) {
+      continue;
+    }
+
+    /*
+     * **표시를 먼저 건다.** 겹쳐 돌아도 한 번만 간다(조건부 UPDATE). 재입고 알림·세일 예고와 같은
+     * 판단이다 — 못 받는 쪽이 매일 받는 쪽보다 낫다.
+     */
+    const { count } = await prisma.cartItem.updateMany({
+      where: { id: row.id, stockNoticedAt: null },
+      data: { stockNoticedAt: now },
+    });
+    if (count === 0) continue;
+
+    await deliverNotice({
+      tag: 'cart:saved-sold-out',
+      ref: row.id,
+      // 메일은 보내지 않는다 — 알림함이 그 상품으로 데려간다
+      mail: null,
+      notification: {
+        userId: row.userId,
+        kind: 'CART_SAVED_SOLD_OUT',
+        params: { productName: product.name, optionLabel: row.variant.label },
+        linkPath: `/product/${product.slug}`,
       },
     });
     notified += 1;

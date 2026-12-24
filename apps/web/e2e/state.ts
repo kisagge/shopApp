@@ -47,6 +47,9 @@ export const STATE_FILE = {
   /** 담은 것을 보관함으로 옮겼다 되돌린다 — cart-saved */
   cartSaver: 'test-results/.auth/cart-saved.json',
 
+  /** 보관함에 둔 것이 품절되면 알림을 받는다 — cart-saved-sold-out */
+  savedStockWatcher: 'test-results/.auth/saved-stock-watcher.json',
+
   /** 자기 리뷰를 쓰고 고친다 — review-edit */
   reviewEditor: 'test-results/.auth/review-edit.json',
 
@@ -142,6 +145,8 @@ export const RACE_PRODUCT = {
   orderAddress: 'cotton-cable-crewneck',
   /** 담았다가 보관함으로 옮긴다 — cart-saved. 금액에서 빠지는지 보므로 값이 있는 상품이면 된다 */
   cartSaved: 'hooded-duffle-coat',
+  /** 보관함에 두고 재고를 0 으로 내린다 — cart-saved-sold-out. 재고를 만지므로 자기 상품이어야 한다 */
+  cartSavedSoldOut: 'linen-blend-blazer',
   /**
    * 찜해 두고 값을 내려 알림과 목록 표시를 본다 — price-drop. 운영이 값을 고쳤다 되돌리므로
    * **다른 명세가 값을 보는 상품이면 안 된다**(할인율·정렬·세일 뱃지가 흔들린다).

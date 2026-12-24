@@ -40,6 +40,7 @@ const KIND_LABEL: Record<NotificationKind, string> = {
   COUPON_EXPIRING: '쿠폰 기한 임박',
   WISHLIST_SALE_ENDING: '찜한 상품 세일 종료 임박',
   WISHLIST_PRICE_DROP: '찜한 상품 가격 인하',
+  CART_SAVED_SOLD_OUT: '보관함 상품 품절',
   POINTS_EXPIRING: '적립금 소멸 임박',
   SETTLEMENT_CLOSED: '정산 확정',
   SETTLEMENT_PAID: '정산 지급',

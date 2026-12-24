@@ -43,6 +43,8 @@ export const NOTIFICATION_PARAMS = {
   WISHLIST_SALE_ENDING: ['productName', 'date'],
   /** 얼마가 됐는지와 얼마나 내렸는지 — 둘 중 하나만으로는 누를지 말지 못 정한다 */
   WISHLIST_PRICE_DROP: ['productName', 'price', 'percent'],
+  /** 무엇이 품절인지 — 옵션까지 적는다. 같은 상품의 다른 옵션은 아직 살 수 있다 */
+  CART_SAVED_SOLD_OUT: ['productName', 'optionLabel'],
   POINTS_EXPIRING: ['points', 'date'],
   /** 금액까지 싣는다 — 기간만 알리면 얼마인지 보러 결국 화면을 열게 된다 */
   SETTLEMENT_CLOSED: ['period', 'amount'],

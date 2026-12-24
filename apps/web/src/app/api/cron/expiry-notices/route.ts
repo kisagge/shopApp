@@ -9,7 +9,13 @@ import { sendExpiryNotices } from '~/lib/notifications/expiry-notice';
  */
 export const GET = cronRoute('notices.expiry', async () => {
   const result = await sendExpiryNotices();
-  const notified = result.couponUsers + result.pointUsers + result.saleEnding;
+  /*
+   * **보낸 것을 다 센다.** 가격 인하를 붙이면서 이 합계에 안 넣었더니, 인하만 나간 날은 감사
+   * 기록이 통째로 안 남았다 — 알림은 갔는데 운영이 보는 자리에는 아무 일도 없던 날로 보인다.
+   * 한 줄을 늘릴 때마다 여기도 늘려야 한다(그래서 검사가 종류 수를 센다).
+   */
+  const notified =
+    result.couponUsers + result.pointUsers + result.saleEnding + result.priceDrop + result.cartSoldOut;
 
   return {
     body: result,

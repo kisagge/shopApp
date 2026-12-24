@@ -811,6 +811,15 @@ model CartItem {
   /// 줄 수 상한(MAX_CART_LINES)은 **함께** 센다 — 한 표이고, 따로 두면 50 + 50 이 된다.
   savedAt   DateTime?
 
+  /// **품절을 알린 시각.** 보관함의 줄에만 쓴다.
+  ///
+  /// 담아 둔 사이에 없어지는 것이 이 목록의 고유한 위험이다 — 찜이 값 인하를 맡고, 보관함은
+  /// 품절을 맡는다(알림 기계를 양쪽에 두 벌로 깔지 않는다).
+  ///
+  /// 표시가 없으면 **매일 같은 품절을 다시 알린다.** 다시 들어왔다가 또 품절되면 그때 다시
+  /// 알려야 하므로, 재입고될 때 이 칸을 비운다.
+  stockNoticedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2086,6 +2095,8 @@ enum NotificationKind {
   WISHLIST_SALE_ENDING
   /// 찜한 상품의 값이 **지난번 알려 준 값보다** 내렸다. 세일 종료만 알리고 시작은 안 알렸다.
   WISHLIST_PRICE_DROP
+  /// 보관함("나중에 살 것")에 둔 상품이 품절됐다. 사러 돌아왔을 때 이미 없는 일을 막는다.
+  CART_SAVED_SOLD_OUT
   /// 지난달 정산이 확정됐다 / 지급이 나갔다 — 둘 다 운영 알림함에만 뜬다
   SETTLEMENT_CLOSED
   SETTLEMENT_PAID
