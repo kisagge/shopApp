@@ -67,6 +67,16 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.collection.findMany.mockResolvedValue([]);
   db.collection.findUnique.mockResolvedValue(null);
+  /*
+   * **쓰고 난 뒤 다시 읽는 줄의 기본값.** 없이 두었더니, 쓰기를 하는 검사들은 저마다 이것을
+   * 걸었고 **안 건 검사는 앞 검사가 남긴 값에 얹혀** 통과했다(끈끈한 흉내는 다음 판까지 산다).
+   * 차례를 섞어 돌리자 "상한까지는 받는다" 가 읽을 것이 없어 터졌다 — 그 검사는 제 힘으로
+   * 통과한 적이 없었다.
+   */
+  db.collection.findUniqueOrThrow.mockResolvedValue(row());
+  // 만들고 나서 돌려주는 줄도 같다 — 없으면 앞 검사가 남긴 구현에 얹힌다
+  db.collection.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+    Promise.resolve(row({ ...data })));
   db.collection.count.mockResolvedValue(0);
   db.collectionItem.findMany.mockResolvedValue([]);
   db.product.count.mockResolvedValue(0);

@@ -609,6 +609,11 @@ describe('찜한 상품의 가격 인하', () => {
  * 찜이 맡고 보관함은 품절을 맡는다: 같은 장치를 두 벌로 깔지 않으면서 각 목록이 자기 위험을 말한다.
  */
 describe('보관함 품절', () => {
+  /*
+   * **품절 줄은 한 판만 준다.** `clearAllMocks` 는 구현을 안 지워서, 끈끈하게 걸면 다른 검사가
+   * 도는 판에도 이 배치가 알림을 하나 보낸다 — "안 부른다" 를 보는 검사들이(쿠폰·적립·찜) 전부
+   * 쓰러진다. 파일 순서로는 뒤라 평소엔 안 보이고, **차례를 섞어 돌리자 드러났다.**
+   */
   const saved = (over: Record<string, unknown> = {}) => ({
     id: 'c-1', userId: 'u-7',
     variant: {
@@ -619,7 +624,7 @@ describe('보관함 품절', () => {
   });
 
   it('품절이면 알리고 표시를 건다', async () => {
-    db.cartItem.findMany.mockResolvedValue([saved()]);
+    db.cartItem.findMany.mockResolvedValueOnce([saved()]);
 
     const result = await sendExpiryNotices(NOW);
 
@@ -644,7 +649,7 @@ describe('보관함 품절', () => {
   });
 
   it('표시를 먼저 걸고 보낸다 — 겹쳐 돌아도 한 번만 간다', async () => {
-    db.cartItem.findMany.mockResolvedValue([saved()]);
+    db.cartItem.findMany.mockResolvedValueOnce([saved()]);
     /*
      * **한 판만 거짓말한다.** `clearAllMocks` 는 구현을 안 지우므로 `mockResolvedValue` 로 두면
      * 뒤 검사까지 "표시 못 걸었다" 를 물려받는다 — 그 검사는 무엇을 넣어도 통과하는,
@@ -677,7 +682,7 @@ describe('보관함 품절', () => {
   });
 
   it('다 산 사람에게는 보내지 않는다', async () => {
-    db.cartItem.findMany.mockResolvedValue([
+    db.cartItem.findMany.mockResolvedValueOnce([
       saved({ variant: { ...saved().variant, product: { ...saved().variant.product, maxPerUser: 1 } } }),
     ]);
     db.orderItem.findMany.mockResolvedValue([

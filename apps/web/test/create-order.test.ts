@@ -103,6 +103,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   quoteCart.mockResolvedValue(quote());
   db.$transaction.mockImplementation((fn: (t: typeof tx) => unknown) => fn(tx));
+  // 주소 조회의 기본값 — 없으면 앞 검사가 남긴 것을 물려받는다(섞어 돌리자 드러났다)
+  db.address.findFirst.mockResolvedValue(null);
   db.productVariant.findMany.mockResolvedValue([
     { id: 'v-coat-m', product: { brand: { merchantId: 'm-1' }, images: [{ url: '/coat.jpg' }] } },
   ]);
@@ -702,7 +704,8 @@ describe('재고 부족 알림', () => {
      * 가면 **일어나지 않은 일로** 알림이 간다.
      */
     tx.productVariant.findUnique.mockResolvedValue({ stock: 5 });
-    tx.order.create.mockRejectedValue(new Error('DB 가 흔들렸다'));
+    // 한 판만 — 끈끈하게 걸면 뒤 검사들이 이 거절 위에서 돈다(차례를 섞자 드러났다)
+    tx.order.create.mockRejectedValueOnce(new Error('DB 가 흔들렸다'));
 
     await expect(createOrder(request(), user)).rejects.toThrow();
     expect(notifyLowStock, '만들어지지 않은 주문으로 알림이 갔다').not.toHaveBeenCalled();
@@ -777,7 +780,15 @@ describe('함께 보낸 조회가 깨지면', () => {
     db.order.findFirst.mockResolvedValue({
       orderNo: '20260831-1234567', payable: 289_000, status: 'PENDING',
     });
-    db.address.findFirst.mockRejectedValueOnce(broken);
+    /*
+     * **여기서 주소 조회는 안 불린다** — 이미 만든 주문을 찾으면 그 앞에서 끝난다. 그래서
+     * `…Once` 로 걸어 두면 **쓰이지 않은 채 큐에 남아 다음 검사가 그것을 먹는다**:
+     * `clearAllMocks` 는 호출 기록만 지우고 그 줄은 안 비운다. 차례를 섞자 "남의 배송지" 검사가
+     * 그 거절을 받아 졌다 — 안 쓰인 한 판짜리도 새는 것이다.
+     *
+     * 끈끈하게 걸고 beforeEach 가 기본값으로 되돌린다(이 파일의 다른 조회들과 같은 모양).
+     */
+    db.address.findFirst.mockRejectedValue(broken);
     db.productVariant.findMany.mockRejectedValue(broken);
 
     expect(await createOrder(withKey(), user))

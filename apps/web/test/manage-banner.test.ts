@@ -63,6 +63,13 @@ beforeEach(() => {
   storage.remove.mockImplementation(async () => {});
   setStorage(storage);
   db.banner.count.mockResolvedValue(0);
+  /*
+   * 만들고 나서 돌려주는 줄도 기본값을 둔다. "등록" 구역이 이것을 걸었는데 구역이 끝나도 안
+   * 지워져서, **안 건 검사가 그 구현에 얹혀** 통과했다(차례를 섞자 "자물쇠를 걸고 센다" 가
+   * 읽을 것이 없어 터졌다 — 제 힘으로 통과한 적이 없는 검사였다).
+   */
+  db.banner.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+    Promise.resolve(banner(data)));
 });
 afterEach(() => setStorage(undefined));
 

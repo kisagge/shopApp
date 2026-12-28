@@ -67,6 +67,12 @@ const noticed = () => db.notification.createMany.mock.calls[0]?.[0]?.data as
 beforeEach(() => {
   vi.clearAllMocks();
   db.order.findFirst.mockResolvedValue(order());
+  /*
+   * **고친 문구는 없는 것이 기본이다.** 만들 때 그렇게 두었는데(`vi.fn(() => null)`)
+   * `clearAllMocks` 는 구현을 안 지워서, 아래 "고친 메일 문구" 구역이 건 한국어 제목이 그 뒤
+   * 검사들로 샌다 — 영어 주문에 한국어 제목이 나가는데도 통과했다(차례를 섞자 드러났다).
+   */
+  db.mailTemplate.findUnique.mockResolvedValue(null);
   db.$transaction.mockImplementation((fn: (t: typeof tx) => unknown) => fn(tx));
   tx.order.updateMany.mockResolvedValue({ count: 1 });
 });

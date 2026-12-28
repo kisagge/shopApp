@@ -103,10 +103,17 @@ describe('고치는 화면이 읽는 정책', () => {
   });
 
   it('캐시를 지나지 않는다 — 태그를 달지 않고 바로 읽는다', async () => {
-    caught.options = null;
+    /*
+     * **그릇을 비우지 않는다.** 전에는 `caught.options = null` 로 지우고 "그대로 null 인가" 를
+     * 봤는데, 그 그릇은 **모듈을 처음 읽을 때 한 번** 채워지는 것이라 다시 안 채워진다 — 그
+     * 뒤로 태그를 보는 검사는 들여다볼 것이 없다(차례를 섞자 그 검사가 졌다).
+     *
+     * 묻는 것은 같다: 이 길에서 **새로 씌운 것이 없는가**. 지우는 대신 전후를 견준다.
+     */
+    const before = caught.options;
     await getShippingPolicyFresh();
 
-    expect(caught.options, '캐시를 씌우면 방금 쓴 값이 안 보일 수 있다').toBeNull();
+    expect(caught.options, '캐시를 씌우면 방금 쓴 값이 안 보일 수 있다').toBe(before);
   });
 
   it('같은 세 칸만 읽는다 — 두 경로가 다른 모양을 주면 화면이 갈린다', async () => {

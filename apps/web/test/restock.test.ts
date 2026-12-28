@@ -270,7 +270,12 @@ describe('발송', () => {
   });
 
   it('보낼 내용에 상품·옵션·주소가 담긴다', async () => {
-    db.restockNotification.findMany.mockResolvedValue(pending);
+    /*
+     * **도우미로 세운다.** 조회만 손으로 걸면 표시 쿼리가 보는 쪽(`lastPending`)은 앞 검사가
+     * 남긴 것으로 남는다 — 그러면 "이긴 줄" 이 없어 아무도 못 받는다. 파일 차례로는 앞에서
+     * 누군가 같은 줄을 세워 두어 통과했고, **차례를 섞자 드러났다.**
+     */
+    readsPending(pending);
 
     await notifyRestocked(['v-1']);
 
@@ -281,7 +286,7 @@ describe('발송', () => {
   });
 
   it('발송이 실패해도 표시는 남는다', async () => {
-    db.restockNotification.findMany.mockResolvedValue(pending);
+    readsPending(pending);
     setRestockNotifiers([
       { name: 'broken', send: () => Promise.reject(new Error('메일 서버 장애')) },
     ]);

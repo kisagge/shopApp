@@ -70,6 +70,13 @@ beforeEach(() => {
   // 잠근 뒤 다시 읽은 주문. 달리 보이게 할 때만 검사에서 바꾼다
   tx.$queryRaw.mockResolvedValue([{ status: 'PENDING' }]);
   tx.order.updateMany.mockResolvedValue({ count: 1 });
+  /*
+   * **그 자리에서 돌려주는 것이 기본이다.** 아래 "응답을 막지 않는다" 구역이 이것을 미루게
+   * 바꾸는데, 구역이 끝나도 그 구현은 안 지워진다(`clearAllMocks` 는 호출 기록만 지운다) —
+   * 그 뒤 검사들은 뒷일이 영영 안 도는 판에서 돈다. 파일 차례로는 그 구역이 끝이라 안 보였고,
+   * **차례를 섞어 돌리자 드러났다**(매출 기록을 보는 검사 셋이 쓰러졌다).
+   */
+  afterResponse.mockImplementation((w) => w());
 });
 
 describe('금액 검증 — 여기가 뚫리면 1원으로 물건을 산다', () => {
