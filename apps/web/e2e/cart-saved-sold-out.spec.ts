@@ -101,6 +101,43 @@ test('보관함에 둔 것이 품절되면 알림이 온다', async ({ page, bro
       headers: { authorization: `Bearer ${E2E_CRON_SECRET}` },
     });
     expect(((await again.json()) as { cartSoldOut?: number }).cartSoldOut, '또 알렸다').toBe(0);
+
+    /*
+     * ── **그 자리에서 다른 옵션으로 바꾼다.**
+     *
+     * 되돌렸다 바꾸고 다시 보관하는 세 걸음을 걷지 않는다. 규칙(바꿔도 보관함에 남는다)은 코어
+     * 검사가 보지만, **스토어에서 서버까지 한 바퀴 도는지**는 여기서만 보인다 — 보내는 자리가
+     * 보관 상태를 빠뜨리면 저장은 성공하고 새로 고쳤을 때 담긴 줄로 돌아온다(한 번 겪었다).
+     */
+    const savedAfterSwap = page.waitForResponse(
+      (r) => r.url().includes('/api/cart') && r.request().method() === 'PUT' && r.ok(),
+    );
+    await saved.getByRole('button', { name: /옵션 변경/ }).click();
+
+    /*
+     * 고를 수 있는 것만 고른다 — 품절인 옵션은 막혀 있다.
+     *
+     * **지금 옵션은 막혀 있지 않다**(품절이어도 "무엇에서 바꾸는지" 를 보여야 하니까). 그것을
+     * 집으면 바꾸기 단추가 꺼진 채라 아무 일도 안 일어나고, 저장을 기다리다 멈춘다 — 옵션 차례가
+     * 달라지면 지는 자리다. 지금 옵션을 빼고 고른다.
+     */
+    const choice = saved.locator(`option:not([disabled]):not([value="${variantId}"])`).first();
+    await expect(choice, '바꿀 수 있는 옵션이 없다 — 상품을 다시 고른다').toBeAttached();
+    await saved.getByRole('combobox', { name: '바꿀 옵션' }).selectOption(
+      await choice.getAttribute('value'),
+    );
+    await saved.getByRole('button', { name: '바꾸기' }).click();
+    await savedAfterSwap;
+
+    // ── 바뀐 줄은 **보관함에 남는다.** 장바구니로 돌아가면 금액이 말없이 바뀐다
+    await page.reload();
+    await ready(page);
+    await expect(page.getByRole('region', { name: /나중에 살 것/ })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: '나중에 사기' }),
+      '바꿨더니 담긴 목록으로 돌아갔다 — 금액이 말없이 바뀐다',
+    ).toHaveCount(0);
+
   } finally {
     if (productId !== '' && variantId !== null) {
       await admin.request.patch(`/api/admin/products/${productId}/stock`, {
