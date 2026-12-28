@@ -160,15 +160,19 @@ export function CartView() {
                   <span className="tnum text-[13px] font-semibold">
                     {formatMoney(locale, item.salePrice * item.quantity)}
                   </span>
-                  {/*
-                    담긴 줄과 **같은 표**로 말한다 — 같은 줄이 옮기기 전후로 다른 말을 하면 안 된다.
-                    여기서 할 수 있는 일은 담긴 줄로 되돌리는 것뿐이고, 되돌리면 옵션을 바꾸는 길이
-                    그 줄 안에 있다.
-                  */}
+                  {/* 담긴 줄과 **같은 표**로 말한다 — 같은 줄이 옮기기 전후로 다른 말을 하면 안 된다 */}
                   {savedIssue.get(item.variantId) != null && (
-                    <p role="status" className="w-fit pt-0.5">
-                      <Badge tone="danger">{t(CART_ISSUE_KEY[savedIssue.get(item.variantId)!])}</Badge>
-                    </p>
+                    <>
+                      <p role="status" className="w-fit pt-0.5">
+                        <Badge tone="danger">{t(CART_ISSUE_KEY[savedIssue.get(item.variantId)!])}</Badge>
+                      </p>
+                      {/*
+                        **여기서 고칠 수 있어야 한다.** 품절인 줄을 되돌리면 담긴 목록에서 또
+                        막힌다 — 되돌렸다가 바꾸고 다시 보관하는 세 걸음이 된다. 담긴 줄과 같은
+                        조각을 쓰고, 바꿔도 **보관함에 남는다**(규칙은 core 의 swapLineVariant).
+                      */}
+                      <CartOptionChange item={item} prominent onChanged={setAnnouncement} />
+                    </>
                   )}
                 </div>
 

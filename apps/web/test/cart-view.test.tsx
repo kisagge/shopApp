@@ -489,6 +489,37 @@ describe('나중에 살 것', () => {
     expect(useSavedStock.mock.calls.at(-1)?.[0]).toEqual(['v-saved']);
   });
 
+  /**
+   * **품절인 보관함 줄은 여기서 고칠 수 있어야 한다.**
+   *
+   * 되돌리면 담긴 목록에서 또 막힌다 — 되돌렸다가 바꾸고 다시 보관하는 세 걸음이 된다.
+   */
+  it('품절이면 옵션 바꾸기를 함께 준다', () => {
+    useCartQuote.mockReturnValue(ok(quote({ lines: [] })));
+    useCartStore.setState({ items: [item({ saved: true, selected: false })] });
+    useSavedStock.mockReturnValue({
+      data: { variants: [{ variantId: item().variantId, stock: 0, issue: 'SOLD_OUT' }] },
+      isPending: false, isError: false,
+    });
+    render(<CartView />);
+
+    const saved = screen.getByRole('region', { name: /나중에 살 것/ });
+    expect(within(saved).getByRole('button', { name: /옵션 변경/ })).toBeTruthy();
+  });
+
+  it('살 수 있는 줄에는 바꾸기를 붙이지 않는다 — 고칠 것이 없다', () => {
+    useCartQuote.mockReturnValue(ok(quote({ lines: [] })));
+    useCartStore.setState({ items: [item({ saved: true, selected: false })] });
+    useSavedStock.mockReturnValue({
+      data: { variants: [{ variantId: item().variantId, stock: 4, issue: null }] },
+      isPending: false, isError: false,
+    });
+    render(<CartView />);
+
+    const saved = screen.getByRole('region', { name: /나중에 살 것/ });
+    expect(within(saved).queryByRole('button', { name: /옵션 변경/ })).toBeNull();
+  });
+
   it('보관함이 비면 그 구역을 그리지 않는다 — 빈 칸은 묻게 만든다', () => {
     useCartQuote.mockReturnValue(ok(quote()));
     useCartStore.setState({ items: [item()] });

@@ -79,7 +79,7 @@ describe('옵션 바꾸기', () => {
   it('수량과 선택을 그대로 옮긴다', () => {
     const next = swapLineVariant([line('l', 3, false)], 'l', { variantId: 'm', label: 'M' });
 
-    expect(next[0]).toEqual({ variantId: 'm', label: 'M', quantity: 3, selected: false });
+    expect(next[0]).toEqual({ variantId: 'm', label: 'M', quantity: 3, selected: false, saved: false });
   });
 
   it('새 옵션의 값으로 줄을 다시 적는다', () => {
@@ -102,6 +102,39 @@ describe('옵션 바꾸기', () => {
   it('합쳐도 상한을 넘지 않는다', () => {
     const next = swapLineVariant([line('m', 90), line('l', 20)], 'l', { variantId: 'm', label: 'M' });
     expect(next[0]!.quantity).toBe(MAX_QUANTITY);
+  });
+
+  /**
+   * **보관함에서 바꿔도 보관함에 남는다.**
+   *
+   * 안 실으면 고친 줄이 말없이 장바구니로 돌아가 금액이 바뀐다 — 바꾸는 것은 "이 줄을 고치는"
+   * 일이지 "지금 사겠다" 가 아니다.
+   */
+  it('보관 상태를 들고 간다', () => {
+    const saved = { ...line('l', 2, false), saved: true };
+
+    const next = swapLineVariant([saved], 'l', { variantId: 'm', label: 'M' });
+
+    expect(next[0]).toMatchObject({ variantId: 'm', saved: true, selected: false });
+  });
+
+  it('합쳐질 때는 담긴 쪽이 이긴다 — 사려는 뜻이 한쪽에라도 있으면 그쪽을 따른다', () => {
+    const lines = [line('m', 1, true), { ...line('l', 2, false), saved: true }];
+
+    const next = swapLineVariant(lines, 'l', { variantId: 'm', label: 'M' });
+
+    expect(next[0]).toMatchObject({ variantId: 'm', quantity: 3, saved: false, selected: true });
+  });
+
+  it('둘 다 보관함이면 보관함에 남고, 고름은 풀린 채다', () => {
+    const lines = [
+      { ...line('m', 1, false), saved: true },
+      { ...line('l', 2, false), saved: true },
+    ];
+
+    const next = swapLineVariant(lines, 'l', { variantId: 'm', label: 'M' });
+
+    expect(next[0]).toMatchObject({ variantId: 'm', quantity: 3, saved: true, selected: false });
   });
 
   it('둘 중 하나라도 골라 둔 것이면 고른 채로 둔다', () => {

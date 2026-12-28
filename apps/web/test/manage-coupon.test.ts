@@ -64,6 +64,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.coupon.create.mockImplementation(({ data }: any) => Promise.resolve({ ...coupon(), ...data }));
   db.coupon.findUnique.mockResolvedValue(coupon());
+  /*
+   * 고치고 나서 **다시 읽는 줄**의 기본값. 없이 두었더니 고치는 검사들이 저마다 걸었고, 안 건
+   * 검사는 앞 검사가 남긴 값에 얹혀 통과했다(`clearAllMocks` 는 구현을 안 지운다). 차례를 섞자
+   * "줄일 때는 조건을 함께 건다" 가 읽을 것이 없어 터졌다 — 제 힘으로 통과한 적이 없었다.
+   */
+  db.coupon.update.mockResolvedValue({ ...coupon(), _count: { issued: 0 } });
   db.userCoupon.findUnique.mockResolvedValue(null);
   db.userCoupon.create.mockResolvedValue({ id: 'uc-1' });
   db.$executeRaw.mockResolvedValue(1);

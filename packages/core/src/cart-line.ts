@@ -65,17 +65,33 @@ export function variantUnavailable(v: VariantState | null): Extract<LineIssue, '
 export function swapLineVariant<T extends CartLineState>(
   lines: readonly T[],
   fromVariantId: string,
-  to: Omit<T, 'quantity' | 'selected'>,
+  /** 보관 여부는 **여기서 정한다** — 부르는 쪽이 넘기는 값이 아니다(아래 규칙을 보라) */
+  to: Omit<T, 'quantity' | 'selected' | 'saved'>,
 ): T[] {
   const from = lines.find((l) => l.variantId === fromVariantId);
   if (!from || from.variantId === to.variantId) return [...lines];
 
   const existing = lines.find((l) => l.variantId === to.variantId);
+  /*
+   * **보관 상태를 들고 간다.** 안 실으면 보관함에서 옵션을 바꾼 줄이 말없이 장바구니로 돌아가
+   * 금액이 바뀐다 — 바꾸는 것은 "이 줄을 고치는" 일이지 "지금 사겠다" 가 아니다.
+   *
+   * 합쳐지는 경우에는 **담긴 쪽이 이긴다**(둘 다 보관함일 때만 보관함에 남는다). 고름을 OR 로
+   * 두는 것과 같은 결이다 — 사려는 뜻이 한쪽에라도 있으면 그쪽을 따른다.
+   */
+  const saved = from.saved === true && (existing === undefined || existing.saved === true);
   const next = {
     ...to,
     quantity: Math.min(MAX_QUANTITY, from.quantity + (existing?.quantity ?? 0)),
-    // 둘 중 하나라도 사려고 골라 둔 것이면 고른 채로 둔다
+    /*
+     * 둘 중 하나라도 사려고 골라 둔 것이면 고른 채로 둔다.
+     *
+     * **보관함이면 고름을 푸는 가지는 두지 않는다** — 보관함으로 옮기는 규칙이 고름을 함께
+     * 뒤집으므로(`setLineSaved`) 보관된 줄은 이미 고름이 없다. 적어 두면 닿지 않는 가지가 되고,
+     * 돌연변이로 재면 "지워도 아무도 안 진다" 로 나온다.
+     */
     selected: from.selected || (existing?.selected ?? false),
+    saved,
   } as unknown as T;
 
   return lines
