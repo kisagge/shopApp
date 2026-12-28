@@ -371,6 +371,10 @@ export const en: Dictionary = {
 
   'my.wishlistHeading': 'Saved items',
   'my.wishlistDropped': 'Down {percent}% since you saved it',
+  'my.wishlistFilter': 'Filter wishlist',
+  'my.wishlistAll': 'All',
+  'my.wishlistOnlyDropped': 'Price dropped {count}',
+  'my.wishlistNoDropped': 'No prices have dropped yet',
   'my.wishlistEmpty': 'Nothing saved yet',
   'my.wishlistEmptyHint': 'Tap the heart on anything you like and it will show up here.',
   'my.wishlistGo': 'Browse products',

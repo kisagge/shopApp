@@ -18,11 +18,33 @@ export const dynamic = 'force-dynamic';
 
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeZone: 'Asia/Seoul' });
 
-export default async function WishlistPage() {
+export default async function WishlistPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ dropped?: string }>;
+}) {
   const user = await getViewer();
   if (!user) redirect('/login?next=/mypage/wishlist');
 
-  const [items, locale, t] = await Promise.all([getWishlist(user.id), getLocale(), getT()]);
+  const [{ dropped }, all, locale, t] = await Promise.all([
+    searchParams, getWishlist(user.id), getLocale(), getT(),
+  ]);
+
+  /*
+   * **값이 내린 것만 본다.**
+   *
+   * 알림은 한 번 가고 지나간다. 그 알림을 받고 들어온 사람이 쉰 줄 가운데에서 어느 것이
+   * 내렸는지 눈으로 찾아야 했다 — 목록이 표시는 하는데 **모아 주지는 않았다.**
+   *
+   * **거르기는 여기서 한다.** 찜은 상한(MAX_WISHLIST_ITEMS)까지만 담기고 조회가 그만큼을
+   * 통째로 읽으므로, 여기서 걸러도 보는 것이 전부다 — 한 판 상한에 잘린 몫만 보게 되는
+   * 함정(배치에서 겪었다)이 여기에는 없다. DB 로 내리면 전체 수를 세려고 한 번 더 읽어야 한다.
+   *
+   * 알 수 없는 값이 오면 거르지 않는다. 주소를 만져 본 사람에게 오류 화면을 띄우는 것은 과하다.
+   */
+  const onlyDropped = dropped === '1';
+  const droppedCount = all.filter((i) => i.droppedPercent > 0).length;
+  const items = onlyDropped ? all.filter((i) => i.droppedPercent > 0) : all;
 
   return (
     <div className="mx-auto w-full max-w-[900px] px-4 pb-24 md:px-10">
@@ -40,7 +62,54 @@ export default async function WishlistPage() {
         </div>
       </header>
 
-      {items.length === 0 ? (
+      {/*
+        **내린 것이 있을 때만 고를 거리가 된다.** 하나도 없는데 탭을 두면 눌러도 빈 목록이다.
+        주소를 손으로 적어 들어온 사람에게는(지금 거르는 중이면) 돌아갈 길이 있어야 하므로 그때도 둔다.
+      */}
+      {(droppedCount > 0 || onlyDropped) && (
+        <nav aria-label={t('my.wishlistFilter')} className="-mt-2 mb-2">
+          <ul className="flex items-center gap-1">
+            <li>
+              <Link
+                href="/mypage/wishlist"
+                {...(onlyDropped ? {} : { 'aria-current': 'page' as const })}
+                className={`inline-flex h-11 items-center px-3 text-[13px] no-underline ${
+                  onlyDropped
+                    ? 'text-[var(--fg-muted)]'
+                    : 'font-semibold text-[var(--fg)] shadow-[inset_0_-2px_0_var(--fg)]'
+                }`}
+              >
+                {t('my.wishlistAll')}
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/mypage/wishlist?dropped=1"
+                {...(onlyDropped ? { 'aria-current': 'page' as const } : {})}
+                className={`inline-flex h-11 items-center px-3 text-[13px] no-underline ${
+                  onlyDropped
+                    ? 'font-semibold text-[var(--fg)] shadow-[inset_0_-2px_0_var(--fg)]'
+                    : 'text-[var(--fg-muted)]'
+                }`}
+              >
+                {t('my.wishlistOnlyDropped', { count: droppedCount })}
+              </Link>
+            </li>
+          </ul>
+        </nav>
+      )}
+
+      {items.length === 0 && onlyDropped ? (
+        <div className="flex flex-col items-center gap-3 py-24">
+          <p className="text-[15px] font-medium">{t('my.wishlistNoDropped')}</p>
+          <Link
+            href="/mypage/wishlist"
+            className="mt-2 inline-flex h-11 items-center rounded-sm border border-[var(--border-strong)] px-5 text-[13px] text-[var(--fg)] no-underline hover:bg-[var(--surface-2)]"
+          >
+            {t('my.wishlistAll')}
+          </Link>
+        </div>
+      ) : items.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-24">
           <p className="text-[15px] font-medium">{t('my.wishlistEmpty')}</p>
           <p className="text-[13px] text-[var(--fg-muted)]">

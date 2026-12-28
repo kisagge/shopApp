@@ -80,6 +80,14 @@ test('찜한 상품 값이 내리면 알림이 오고 목록이 말한다', asyn
     await page.goto('/mypage/wishlist');
     await ready(page);
     await expect(page.getByText(/찜한 뒤 \d+% 내렸어요/)).toBeVisible();
+
+    /*
+     * ── **내린 것만 모아 본다.** 알림을 받고 들어온 사람이 쉰 줄 가운데서 눈으로 찾지 않게
+     * 하는 자리다. 탭이 붙었는지만이 아니라 **걸러도 그 줄이 남는지**를 본다.
+     */
+    await page.getByRole('navigation', { name: '찜 거르기' }).getByRole('link', { name: /내린 것/ }).click();
+    await ready(page);
+    await expect(page.getByText(name)).toBeVisible();
   } finally {
     if (productId !== '') {
       await admin.request.patch(`/api/admin/products/${productId}`, { data: { salePrice: null } });

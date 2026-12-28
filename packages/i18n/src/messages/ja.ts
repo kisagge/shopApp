@@ -366,6 +366,10 @@ export const ja: Dictionary = {
 
   'my.wishlistHeading': 'お気に入り',
   'my.wishlistDropped': 'お気に入り登録後{percent}%下がりました',
+  'my.wishlistFilter': 'お気に入りの絞り込み',
+  'my.wishlistAll': 'すべて',
+  'my.wishlistOnlyDropped': '値下げ {count}',
+  'my.wishlistNoDropped': '値下がりした商品はありません',
   'my.wishlistEmpty': 'お気に入りがありません',
   'my.wishlistEmptyHint': '気になる商品のハートを押しておくと、ここに集まります。',
   'my.wishlistGo': '商品を見る',
