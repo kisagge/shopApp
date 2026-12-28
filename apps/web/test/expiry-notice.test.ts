@@ -59,6 +59,15 @@ beforeEach(() => {
   db.user.findUnique.mockResolvedValue(KIM);
   db.mailTemplate.findUnique.mockResolvedValue(null);
   send.mockResolvedValue(undefined);
+  /*
+   * **배치의 다른 걸음들은 "알릴 것 없음" 이 기본이다.** 만들 때 그렇게 두었지만
+   * (`vi.fn(() => [])`) `clearAllMocks` 는 구현을 안 지운다 — 찜 걸음에 세운 줄이 끈끈하게
+   * 남아, 쿠폰·적립을 보는 검사들이 **자기가 세우지 않은 알림**을 받는다("안 부른다" 가 깨진다).
+   * 걸음이 늘 때마다 여기도 늘어야 한다.
+   */
+  db.wishlistItem.findMany.mockResolvedValue([]);
+  db.cartItem.findMany.mockResolvedValue([]);
+  db.cartItem.updateMany.mockResolvedValue({ count: 1 });
 });
 
 describe('쿠폰', () => {

@@ -216,7 +216,8 @@ describe('계정을 고치기 전', () => {
    * 바뀌지 않고** 이 검사가 먼저 말한다.
    */
   it('판정이 막으면 저장되지 않는다 — 부르는 줄에서 던진다', () => {
-    profile.assertProfileUpdate.mockImplementation(() => { throw new Error('이름이 너무 깁니다'); });
+    // 한 판만 — 끈끈하게 걸면 뒤 검사들이 "판정이 늘 막는" 판에서 돈다(차례를 섞자 드러났다)
+    profile.assertProfileUpdate.mockImplementationOnce(() => { throw new Error('이름이 너무 깁니다'); });
 
     expect(() => options.databaseHooks.user.update.before({ name: 'x'.repeat(200) }))
       .toThrow('이름이 너무 깁니다');
