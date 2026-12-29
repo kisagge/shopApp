@@ -396,6 +396,8 @@ export const ko = {
   'my.wishlistAll': '전체',
   'my.wishlistOnlyDropped': '내린 것 {count}',
   'my.wishlistNoDropped': '값이 내린 상품이 없습니다',
+  'my.wishlistOnlyUnbuyable': '못 사는 것 {count}',
+  'my.wishlistNoUnbuyable': '지금 못 사는 상품이 없습니다',
   'my.wishlistEmpty': '찜한 상품이 없습니다',
   'my.wishlistEmptyHint': '마음에 드는 상품의 하트를 눌러 두면 여기 모입니다.',
   'my.wishlistGo': '상품 보러 가기',

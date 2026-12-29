@@ -8,7 +8,7 @@ import { WishlistButton } from '~/components/wishlist-button';
 import { AppLink } from '~/components/app-link';
 import { getT } from '~/lib/i18n/server';
 import { NO_INDEX } from '~/lib/no-index';
-import { formatMoney } from '@shop/i18n';
+import { formatMoney, type MessageKey } from '@shop/i18n';
 import { getLocale } from '~/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,15 +18,33 @@ export const dynamic = 'force-dynamic';
 
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeZone: 'Asia/Seoul' });
 
+/** 거르는 칸의 이름과, 걸렀는데 아무것도 없을 때의 말 */
+const TAB_KEY = {
+  dropped: 'my.wishlistOnlyDropped',
+  unbuyable: 'my.wishlistOnlyUnbuyable',
+} as const satisfies Record<string, MessageKey>;
+const EMPTY_KEY = {
+  dropped: 'my.wishlistNoDropped',
+  unbuyable: 'my.wishlistNoUnbuyable',
+} as const satisfies Record<string, MessageKey>;
+
+/** 지금 보고 있는 칸은 굵게만이 아니라 밑줄로도 말한다 — 색만으로는 못 읽는 사람이 있다 */
+const tabClass = (here: boolean) =>
+  `inline-flex h-11 items-center px-3 text-[13px] no-underline ${
+    here
+      ? 'font-semibold text-[var(--fg)] shadow-[inset_0_-2px_0_var(--fg)]'
+      : 'text-[var(--fg-muted)]'
+  }`;
+
 export default async function WishlistPage({
   searchParams,
 }: {
-  searchParams: Promise<{ dropped?: string }>;
+  searchParams: Promise<{ filter?: string }>;
 }) {
   const user = await getViewer();
   if (!user) redirect('/login?next=/mypage/wishlist');
 
-  const [{ dropped }, all, locale, t] = await Promise.all([
+  const [{ filter }, all, locale, t] = await Promise.all([
     searchParams, getWishlist(user.id), getLocale(), getT(),
   ]);
 
@@ -42,9 +60,20 @@ export default async function WishlistPage({
    *
    * 알 수 없는 값이 오면 거르지 않는다. 주소를 만져 본 사람에게 오류 화면을 띄우는 것은 과하다.
    */
-  const onlyDropped = dropped === '1';
-  const droppedCount = all.filter((i) => i.droppedPercent > 0).length;
-  const items = onlyDropped ? all.filter((i) => i.droppedPercent > 0) : all;
+  /*
+   * 거를 수 있는 것들. **"품절" 이 아니라 "못 사는 것" 이다** — 줄은 품절과 판매중지를 나눠
+   * 적지만(둘은 기다리면 풀리는지가 다르다) 거를 때의 질문은 "지금 못 사는 게 뭐지" 하나다.
+   */
+  const VIEW = {
+    dropped: (i: (typeof all)[number]) => i.droppedPercent > 0,
+    unbuyable: (i: (typeof all)[number]) => i.soldOut || i.unavailable,
+  } as const;
+  const view = filter === 'dropped' || filter === 'unbuyable' ? filter : null;
+  const counts = {
+    dropped: all.filter(VIEW.dropped).length,
+    unbuyable: all.filter(VIEW.unbuyable).length,
+  };
+  const items = view === null ? all : all.filter(VIEW[view]);
 
   return (
     <div className="mx-auto w-full max-w-[900px] px-4 pb-24 md:px-10">
@@ -63,45 +92,43 @@ export default async function WishlistPage({
       </header>
 
       {/*
-        **내린 것이 있을 때만 고를 거리가 된다.** 하나도 없는데 탭을 두면 눌러도 빈 목록이다.
-        주소를 손으로 적어 들어온 사람에게는(지금 거르는 중이면) 돌아갈 길이 있어야 하므로 그때도 둔다.
+        **거를 것이 있을 때만 고를 거리가 된다.** 하나도 없는데 탭을 두면 눌러도 빈 목록이고,
+        늘 서 있는 칸은 읽히지 않는다 — 탭이 셋으로 느는 것이 쓸모보다 큰지 묻다가 정한 규칙이다.
+        주소를 손으로 적어 들어왔으면(지금 거르는 중이면) 돌아갈 길이 있어야 하므로 그때도 둔다.
       */}
-      {(droppedCount > 0 || onlyDropped) && (
+      {(counts.dropped > 0 || counts.unbuyable > 0 || view !== null) && (
         <nav aria-label={t('my.wishlistFilter')} className="-mt-2 mb-2">
           <ul className="flex items-center gap-1">
             <li>
               <Link
                 href="/mypage/wishlist"
-                {...(onlyDropped ? {} : { 'aria-current': 'page' as const })}
-                className={`inline-flex h-11 items-center px-3 text-[13px] no-underline ${
-                  onlyDropped
-                    ? 'text-[var(--fg-muted)]'
-                    : 'font-semibold text-[var(--fg)] shadow-[inset_0_-2px_0_var(--fg)]'
-                }`}
+                {...(view === null ? { 'aria-current': 'page' as const } : {})}
+                className={tabClass(view === null)}
               >
                 {t('my.wishlistAll')}
               </Link>
             </li>
-            <li>
-              <Link
-                href="/mypage/wishlist?dropped=1"
-                {...(onlyDropped ? { 'aria-current': 'page' as const } : {})}
-                className={`inline-flex h-11 items-center px-3 text-[13px] no-underline ${
-                  onlyDropped
-                    ? 'font-semibold text-[var(--fg)] shadow-[inset_0_-2px_0_var(--fg)]'
-                    : 'text-[var(--fg-muted)]'
-                }`}
-              >
-                {t('my.wishlistOnlyDropped', { count: droppedCount })}
-              </Link>
-            </li>
+            {(['dropped', 'unbuyable'] as const)
+              // 지금 보고 있는 칸은 비어도 남긴다 — 사라지면 어디에 서 있는지 알 수 없다
+              .filter((key) => counts[key] > 0 || view === key)
+              .map((key) => (
+                <li key={key}>
+                  <Link
+                    href={`/mypage/wishlist?filter=${key}`}
+                    {...(view === key ? { 'aria-current': 'page' as const } : {})}
+                    className={tabClass(view === key)}
+                  >
+                    {t(TAB_KEY[key], { count: counts[key] })}
+                  </Link>
+                </li>
+              ))}
           </ul>
         </nav>
       )}
 
-      {items.length === 0 && onlyDropped ? (
+      {items.length === 0 && view !== null ? (
         <div className="flex flex-col items-center gap-3 py-24">
-          <p className="text-[15px] font-medium">{t('my.wishlistNoDropped')}</p>
+          <p className="text-[15px] font-medium">{t(EMPTY_KEY[view])}</p>
           <Link
             href="/mypage/wishlist"
             className="mt-2 inline-flex h-11 items-center rounded-sm border border-[var(--border-strong)] px-5 text-[13px] text-[var(--fg)] no-underline hover:bg-[var(--surface-2)]"
