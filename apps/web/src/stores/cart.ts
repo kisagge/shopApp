@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { MAX_QUANTITY, setLineSaved, swapLineVariant } from '@shop/core';
+import { MAX_QUANTITY, hasRoomForLine, setLineSaved, swapLineVariant } from '@shop/core';
 
 export interface CartItem {
   readonly variantId: string;
@@ -38,7 +38,13 @@ export { MAX_QUANTITY };
 
 interface CartState {
   items: CartItem[];
-  add: (item: Omit<CartItem, 'quantity' | 'selected'>, quantity?: number) => void;
+  /**
+   * 담는다. **담았으면 true**, 자리가 없으면 false 다(규칙은 core 의 hasRoomForLine).
+   *
+   * 부르는 쪽이 그 답을 써야 한다 — 거절을 삼키면 사람은 눌렀는데 아무 일도 안 일어난 것으로
+   * 본다. 이 저장소가 가장 싫어하는 모양이다.
+   */
+  add: (item: Omit<CartItem, 'quantity' | 'selected'>, quantity?: number) => boolean;
   remove: (variantId: string) => void;
   removeSelected: () => void;
   setQuantity: (variantId: string, quantity: number) => void;
@@ -61,10 +67,13 @@ interface CartState {
  */
 export const useCartStore = create<CartState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       items: [],
 
-      add: (item, quantity = 1) =>
+      add: (item, quantity = 1) => {
+        // 자리가 없으면 아무것도 바꾸지 않고 그 사실을 돌려준다. 보관함 줄도 같은 50 을 쓴다
+        if (!hasRoomForLine(get().items, item.variantId)) return false;
+
         set((s) => {
           const existing = s.items.find((i) => i.variantId === item.variantId);
           if (existing) {
@@ -83,7 +92,9 @@ export const useCartStore = create<CartState>()(
               { ...item, quantity: Math.min(MAX_QUANTITY, Math.max(1, quantity)), selected: true },
             ],
           };
-        }),
+        });
+        return true;
+      },
 
       remove: (variantId) =>
         set((s) => ({ items: s.items.filter((i) => i.variantId !== variantId) })),

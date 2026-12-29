@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  activeLines, mergeCartLines, sameCart, savedLines, setLineSaved,
+  activeLines, hasRoomForLine, mergeCartLines, sameCart, savedLines, setLineSaved,
   MAX_CART_LINES, MAX_QUANTITY, type CartLineState,
 } from '../src/cart-sync';
 
@@ -148,5 +148,58 @@ describe('나중에 살 것', () => {
      * 잡아 준다 — 그러면 이 검사는 보관 상태를 본 적이 없는 셈이다(돌연변이가 그 자리를 짚었다).
      */
     expect(sameCart([line('a', 1, false, false)], [line('a', 1, false, true)])).toBe(false);
+  });
+});
+
+/**
+ * **담을 자리가 남았는가 — 보관함 줄도 같은 수를 쓴다.**
+ *
+ * 담는 쪽에는 상한이 아예 없었다. 50줄을 넘기면 견적도 저장도 창구에서 거절되는데, 저장 실패는
+ * 조용히 넘어가므로 장바구니가 **이 브라우저에만** 남고 서버와 갈라진다 — 다른 기기에서 열면 없다.
+ */
+describe('담을 자리', () => {
+  const lines = (n: number, saved = false): CartLineState[] =>
+    Array.from({ length: n }, (_, i) => ({ variantId: `v-${i}`, quantity: 1, selected: true, saved }));
+
+  it('비어 있으면 담는다', () => {
+    expect(hasRoomForLine([], 'v-new')).toBe(true);
+  });
+
+  it('가득 차면 새 줄은 못 담는다', () => {
+    expect(hasRoomForLine(lines(MAX_CART_LINES), 'v-new')).toBe(false);
+  });
+
+  it('가득 차도 이미 있는 줄은 담는다 — 자리를 더 쓰지 않고 수량만 오른다', () => {
+    expect(hasRoomForLine(lines(MAX_CART_LINES), 'v-3')).toBe(true);
+  });
+
+  it('보관함에 둔 것도 그 수에 든다 — 쌓아 두면 담을 자리가 준다', () => {
+    expect(
+      hasRoomForLine(lines(MAX_CART_LINES, true), 'v-new'),
+      '보관함만 따로 세면 창구가 거절하는 줄을 담게 된다',
+    ).toBe(false);
+  });
+
+  /**
+   * **넘치면 보관함 줄부터 버린다.**
+   *
+   * 둘은 급한 정도가 다르다 — 담은 줄은 지금 사려는 것이고 보관함은 "언젠가" 다. 자리 순서대로
+   * 자르면 보관함에 쌓아 둔 것이 지금 사려던 줄을 밀어낸다.
+   */
+  it('병합이 넘칠 때 담은 줄이 보관함 줄보다 먼저 남는다', () => {
+    const server: CartLineState[] = [
+      ...Array.from({ length: MAX_CART_LINES }, (_, i) => ({
+        variantId: `s-${i}`, quantity: 1, selected: false, saved: true,
+      })),
+    ];
+    const local: CartLineState[] = [{ variantId: 'l-1', quantity: 1, selected: true }];
+
+    const merged = mergeCartLines(local, server);
+
+    expect(merged).toHaveLength(MAX_CART_LINES);
+    expect(
+      merged.map((l) => l.variantId),
+      '지금 사려던 줄이 보관함에 밀려났다',
+    ).toContain('l-1');
   });
 });

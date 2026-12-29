@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { stockLevel } from '@shop/core';
+import { MAX_CART_LINES, stockLevel } from '@shop/core';
 import { Button, Price } from '@shop/ui';
 import { RestockButton } from '~/components/restock-button';
 import { track } from '~/lib/analytics/client';
@@ -40,6 +40,8 @@ export function ProductOptions({
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  // 자리가 없어 못 담았다 — 보관함에 둔 것도 같은 50 을 쓴다
+  const [full, setFull] = useState(false);
   const add = useCartStore((s) => s.add);
   const setBuyNow = useBuyNowStore((s) => s.set);
 
@@ -241,7 +243,17 @@ export function ProductOptions({
              * 그래도 두는 까닭은 옆의 구매하기와 같은 모양을 지키기 위해서다.
              */
             if (!canAdd || !selected) return;
-            add(lineOf(selected), shownQuantity);
+            /*
+             * **거절을 삼키지 않는다.** 장바구니는 50줄에서 막히는데(보관함에 둔 것도 그 수에
+             * 든다) 담는 쪽에는 상한이 아예 없었다 — 넘기면 견적과 저장이 창구에서 거절되고,
+             * 저장 실패는 조용히 넘어가 **이 브라우저에만 남은 장바구니**가 된다. 누른 사람은
+             * 아무 일도 안 일어난 것으로 본다.
+             */
+            if (!add(lineOf(selected), shownQuantity)) {
+              setFull(true);
+              return;
+            }
+            setFull(false);
             track('add_to_cart', {
               productId: product.id,
               variantId: selected.id,
@@ -286,6 +298,13 @@ export function ProductOptions({
       <p role="status" aria-live="polite" className="text-center text-xs text-success">
         {added ? t('opt.added') : ''}
       </p>
+
+      {/* 자리가 없어 못 담았으면 그렇게 말한다 — 조용한 실패가 가장 나쁘다 */}
+      {full && (
+        <p role="alert" className="text-center text-xs text-accent">
+          {t('cart.full', { max: MAX_CART_LINES })}
+        </p>
+      )}
       </>
       )}
     </div>

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, it, expect } from 'vitest';
 import { useCartStore, MAX_QUANTITY, selectSelectedItems, selectAllSelected } from '~/stores/cart';
+import { MAX_CART_LINES } from '@shop/core';
 
 const coat = {
   variantId: 'v-coat-m', productId: 'p-coat', productName: '오버사이즈 울 블렌드 코트',
@@ -163,5 +164,53 @@ describe('옵션 바꾸기', () => {
 
     const saved = JSON.parse(localStorage.getItem('shop.cart') ?? '{}') as { state?: { items?: { variantId: string }[] } };
     expect(saved.state?.items?.map((i) => i.variantId)).toEqual(['v-coat-l']);
+  });
+});
+
+/**
+ * **자리가 없으면 담지 않고, 그 사실을 돌려준다.**
+ *
+ * 담는 쪽에는 상한이 아예 없었다. 50줄을 넘기면 견적도 저장도 창구에서 거절되는데(둘 다
+ * `MAX_CART_LINES` 로 막는다), 저장 실패는 조용히 넘어간다 — 장바구니가 **이 브라우저에만**
+ * 남고 서버와 갈라진다. 누른 사람은 아무 일도 안 일어난 것으로 본다.
+ */
+describe('담을 자리가 없을 때', () => {
+  const fill = (n: number, saved = false) => {
+    useCartStore.setState({
+      items: Array.from({ length: n }, (_, i) => ({
+        ...coat, variantId: `v-${i}`, quantity: 1, selected: true, saved,
+      })),
+    });
+  };
+
+  it('가득 차면 담지 않고 false 를 돌려준다', () => {
+    fill(MAX_CART_LINES);
+
+    expect(useCartStore.getState().add(knit)).toBe(false);
+    expect(useCartStore.getState().items).toHaveLength(MAX_CART_LINES);
+    expect(
+      useCartStore.getState().items.some((i) => i.variantId === knit.variantId),
+      '자리가 없는데 담겼다 — 저장이 창구에서 거절된다',
+    ).toBe(false);
+  });
+
+  it('가득 차도 이미 있는 줄은 수량이 오른다', () => {
+    fill(MAX_CART_LINES);
+
+    expect(useCartStore.getState().add({ ...coat, variantId: 'v-0' }, 2)).toBe(true);
+    expect(useCartStore.getState().items.find((i) => i.variantId === 'v-0')?.quantity).toBe(3);
+  });
+
+  it('보관함에 쌓아 둔 것도 자리를 쓴다', () => {
+    fill(MAX_CART_LINES, true);
+
+    expect(useCartStore.getState().add(knit), '보관함만 따로 세면 창구가 거절할 줄을 담는다').toBe(false);
+  });
+
+  it('자리가 남으면 담고 true 를 돌려준다', () => {
+    fill(MAX_CART_LINES - 1);
+
+    expect(useCartStore.getState().add(knit)).toBe(true);
+    expect(useCartStore.getState().items).toHaveLength(MAX_CART_LINES);
   });
 });

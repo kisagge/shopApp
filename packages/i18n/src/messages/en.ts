@@ -1292,6 +1292,7 @@ export const en: Dictionary = {
   'cart.itemImage': 'Photo of {name}',
   'cart.removeItem': 'Remove {name} from the cart',
   'cart.saveForLater': 'Save for later',
+  'cart.full': 'Your cart is full ({max} lines max). Items saved for later count toward this.',
   'cart.savedHeading': 'Saved for later',
   'cart.moveToCart': 'Move to cart',
   'cart.savedCount': '{count}',

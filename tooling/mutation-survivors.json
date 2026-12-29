@@ -25,8 +25,8 @@
   {
     "name": "담기의 canAdd(둘째 잠금)",
     "file": "src/components/product-options.tsx",
-    "from": "if (!canAdd || !selected) return;\n            add(lineOf(selected), shownQuantity);",
-    "to": "if (!selected) return;\n            add(lineOf(selected), shownQuantity);",
+    "from": "if (!canAdd || !selected) return;\n            /*",
+    "to": "if (!selected) return;\n            /*",
     "first": [],
     "because": "이 단추는 고른 것이 없거나 재고가 있을 때만 그려지고(품절이면 위에서 재입고 알림이 그 자리를 대신한다), 그러면 같은 줄의 `!selected` 가 먼저 잡는다.",
     "why": "옆의 구매하기와 같은 모양을 지킨다. `!selected` 쪽은 **닿는다** — 떼면 `lineOf(null)` 이 터지고, 그 예외는 손잡이 안에서 나므로 검사 실패로도 안 보인다(product-options-keyboard 가 터진 것을 세어 단정한다).",

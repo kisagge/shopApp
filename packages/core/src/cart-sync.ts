@@ -6,7 +6,13 @@
  */
 
 export const MAX_QUANTITY = 99;
-/** 한 장바구니가 가질 수 있는 줄 수. 이보다 많으면 담은 게 아니라 쌓아 둔 것이다. */
+/**
+ * 한 장바구니가 가질 수 있는 줄 수. 이보다 많으면 담은 게 아니라 쌓아 둔 것이다.
+ *
+ * **보관함 줄도 이 수에 든다.** 저장하는 창구와 견적이 줄을 통째로 세기 때문이다 — 보관함만
+ * 따로 세려면 그 둘과 병합까지 두 벌로 갈라야 하고, 그러면 한쪽만 고쳐지는 날이 온다.
+ * 대신 **쌓아 두면 담을 자리가 준다**는 사실을 화면이 말해야 한다(`cart.full`).
+ */
 export const MAX_CART_LINES = 50;
 
 export interface CartLineState {
@@ -83,9 +89,18 @@ export function mergeCartLines(
     );
   }
 
-  // 넘치면 **서버에 있던 것부터 남긴다.** 로컬은 방금 담은 것이라
-  // 다시 담기 쉽지만, 서버 것은 다른 기기에서 담아 둔 것이라 되찾기 어렵다.
-  return [...merged.values()].slice(0, MAX_CART_LINES);
+  /*
+   * 넘치면 **담은 것부터 남기고, 보관함 줄을 먼저 버린다.**
+   *
+   * 둘은 급한 정도가 다르다 — 담은 줄은 지금 사려는 것이고 보관함은 "언젠가" 다. 자리 순서대로
+   * 자르면 보관함에 쌓아 둔 것이 **지금 사려던 줄을 밀어낸다.**
+   *
+   * 같은 쪽끼리는 **서버에 있던 것부터 남긴다**(위에서 서버를 먼저 넣었다). 로컬은 방금 담은
+   * 것이라 다시 담기 쉽지만, 서버 것은 다른 기기에서 담아 둔 것이라 되찾기 어렵다.
+   */
+  const all = [...merged.values()];
+  return [...all.filter((l) => l.saved !== true), ...all.filter((l) => l.saved === true)]
+    .slice(0, MAX_CART_LINES);
 }
 
 function clampLine(line: CartLineState): CartLineState {
@@ -98,6 +113,23 @@ function clampLine(line: CartLineState): CartLineState {
 }
 
 /** 두 장바구니가 같은 내용인가 — 불필요한 저장 요청을 막는 데 쓴다. */
+/**
+ * 이 옵션을 담을 자리가 남았는가.
+ *
+ * **담는 쪽에는 상한이 아예 없었다.** 50줄을 넘기면 견적도 저장도 창구에서 거절되는데(둘 다
+ * `MAX_CART_LINES` 로 막는다), 저장 실패는 조용히 넘어가므로 장바구니가 **이 브라우저에만**
+ * 남고 서버와 갈라진다 — 다른 기기에서 열면 없다.
+ *
+ * 이미 있는 줄은 자리를 더 쓰지 않는다. 수량만 올라간다.
+ */
+export function hasRoomForLine(
+  lines: readonly CartLineState[],
+  variantId: string,
+): boolean {
+  if (lines.some((l) => l.variantId === variantId)) return true;
+  return lines.length < MAX_CART_LINES;
+}
+
 export function sameCart(a: readonly CartLineState[], b: readonly CartLineState[]): boolean {
   if (a.length !== b.length) return false;
   const byId = new Map(b.map((l) => [l.variantId, l]));

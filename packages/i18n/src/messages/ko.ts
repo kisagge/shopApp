@@ -1331,6 +1331,7 @@ export const ko = {
   'cart.itemImage': '{name} 상품 이미지',
   'cart.removeItem': '{name} 장바구니에서 삭제',
   'cart.saveForLater': '나중에 사기',
+  'cart.full': '장바구니가 가득 찼습니다 (최대 {max}줄). 나중에 살 것에 둔 것도 함께 셉니다.',
   'cart.savedHeading': '나중에 살 것',
   'cart.moveToCart': '장바구니로',
   'cart.savedCount': '{count}개',

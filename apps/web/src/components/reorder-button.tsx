@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@shop/ui';
 import type { MessageKey } from '@shop/i18n';
-import type { ReorderSkip } from '@shop/core';
+import { MAX_CART_LINES, type ReorderSkip } from '@shop/core';
 import type { ReorderResponse } from '@shop/contract';
 import { TrackedLink as Link } from '~/components/tracked-link';
 import { track } from '~/lib/analytics/client';
@@ -36,6 +36,9 @@ export function ReorderButton({ orderNo }: { orderNo: string }) {
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<ReorderResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** 실제로 담긴 줄 수. 계획의 수와 다를 수 있다 — 장바구니가 차면 담기는 거절된다 */
+  const [added, setAdded] = useState(0);
+  const [full, setFull] = useState(false);
 
   async function reorder() {
     setPending(true);
@@ -55,8 +58,13 @@ export function ReorderButton({ orderNo }: { orderNo: string }) {
         return;
       }
       const plan = (await response.json()) as ReorderResponse;
+      /*
+       * **담긴 것만 센다.** 계획의 줄 수를 그대로 적었는데, 장바구니가 50줄에서 차면 담기는
+       * 거절된다 — "다섯 개를 담았습니다" 라고 말해 놓고 장바구니에는 둘만 있는 일이 된다.
+       */
+      let addedCount = 0;
       for (const line of plan.add) {
-        add({
+        const put = add({
           variantId: line.variantId,
           productId: line.productId,
           productName: line.productName,
@@ -68,10 +76,14 @@ export function ReorderButton({ orderNo }: { orderNo: string }) {
           imageUrl: line.imageUrl,
           blurDataUrl: line.blurDataUrl,
         }, line.quantity);
+        if (!put) continue;
+        addedCount += 1;
         // 다시 담기도 담기다 — 퍼널에서 빠지면 재구매가 많은 달의 전환이 낮게 보인다
         track('add_to_cart', { productId: line.productId, variantId: line.variantId, quantity: line.quantity });
       }
       setResult(plan);
+      setFull(addedCount < plan.add.length);
+      setAdded(addedCount);
     } catch {
       setError(t('common.networkError'));
     } finally {
@@ -96,10 +108,12 @@ export function ReorderButton({ orderNo }: { orderNo: string }) {
         {result && (
           <>
             <p className="text-[13px] font-medium">
-              {result.add.length > 0
-                ? t('reorder.added', { count: result.add.length })
-                : t('reorder.none')}
+              {added > 0 ? t('reorder.added', { count: added }) : t('reorder.none')}
             </p>
+            {/* 자리가 모자라 못 담은 것이 있다 — 보관함에 둔 것도 같은 50 을 쓴다 */}
+            {full && (
+              <p className="text-[13px] text-accent">{t('cart.full', { max: MAX_CART_LINES })}</p>
+            )}
             {(reduced.length > 0 || result.skipped.length > 0) && (
               <ul className="flex flex-col gap-1 text-[12px] text-[var(--fg-secondary)]">
                 {reduced.map((l) => (
@@ -114,7 +128,7 @@ export function ReorderButton({ orderNo }: { orderNo: string }) {
                 ))}
               </ul>
             )}
-            {result.add.length > 0 && (
+            {added > 0 && (
               <Link href="/cart" className="w-fit text-[13px] underline">{t('reorder.goCart')}</Link>
             )}
           </>

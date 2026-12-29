@@ -1287,6 +1287,7 @@ export const ja: Dictionary = {
   'cart.itemImage': '{name} の商品画像',
   'cart.removeItem': '{name} をカートから削除',
   'cart.saveForLater': 'あとで買う',
+  'cart.full': 'カートがいっぱいです（最大{max}行）。あとで買うものも含めて数えます。',
   'cart.savedHeading': 'あとで買うもの',
   'cart.moveToCart': 'カートへ',
   'cart.savedCount': '{count}点',

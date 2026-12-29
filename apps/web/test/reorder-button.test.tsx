@@ -3,6 +3,7 @@ import { render, screen } from './render';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useCartStore } from '~/stores/cart';
+import { MAX_CART_LINES } from '@shop/core';
 
 const track = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
 vi.mock('~/lib/analytics/client', () => ({ track }));
@@ -111,5 +112,47 @@ describe('다시 담기', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('주문을 찾을 수 없습니다.');
     expect(cart()).toEqual([]);
+  });
+});
+
+/**
+ * **담긴 것만 센다.**
+ *
+ * 계획의 줄 수를 그대로 적었는데, 장바구니가 50줄에서 차면 담기는 거절된다 — "다섯 개를
+ * 담았습니다" 라고 말해 놓고 장바구니에는 둘만 있는 일이 된다.
+ */
+describe('장바구니가 가득 찼을 때', () => {
+  const fill = (n: number) => {
+    useCartStore.setState({
+      items: Array.from({ length: n }, (_, i) => ({
+        ...line(`v-full-${i}`), quantity: 1, selected: true,
+      })),
+    });
+  };
+
+  it('자리가 없으면 담지 않았다고 말한다', async () => {
+    const user = userEvent.setup();
+    fill(MAX_CART_LINES);
+    render(<ReorderButton orderNo="20260915-1234567" />);
+
+    await user.click(screen.getByRole('button', { name: '이 주문 다시 담기' }));
+
+    expect(await screen.findByText(/가득 찼습니다/)).toBeTruthy();
+    expect(
+      screen.queryByText(/1개 상품을 장바구니에 담았습니다/),
+      '못 담았는데 담았다고 말한다',
+    ).toBeNull();
+    expect(cart()).toHaveLength(MAX_CART_LINES);
+  });
+
+  it('담긴 것이 하나도 없으면 장바구니로 가는 링크를 주지 않는다', async () => {
+    const user = userEvent.setup();
+    fill(MAX_CART_LINES);
+    render(<ReorderButton orderNo="20260915-1234567" />);
+
+    await user.click(screen.getByRole('button', { name: '이 주문 다시 담기' }));
+    await screen.findByText(/가득 찼습니다/);
+
+    expect(screen.queryByRole('link', { name: /장바구니/ })).toBeNull();
   });
 });
