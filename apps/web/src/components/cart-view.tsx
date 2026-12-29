@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { TrackedLink as Link } from '~/components/tracked-link';
 import Image from 'next/image';
 import { Badge, Button, Price } from '@shop/ui';
-import { won, isBlurDataUrl } from '@shop/core';
+import { won, isBlurDataUrl, MAX_CART_LINES } from '@shop/core';
 import type { CartQuoteLine } from '@shop/contract';
 import { formatMoney, formatNumber } from '@shop/i18n';
 import { track } from '~/lib/analytics/client';
@@ -107,6 +107,20 @@ export function CartView() {
       </div>
 
       <p role="status" className="sr-only">{announcement}</p>
+
+      {/*
+        **자리가 없다는 것은 여기서 말해야 한다.** 상품 화면은 "못 담았다" 고 알려 주지만, 왜
+        그런지는 이 목록을 봐야 안다 — 보관함에 쌓아 둔 줄도 같은 수를 쓴다(그 목록이 바로 아래
+        있다). 누르고 나서가 아니라 **들어왔을 때 서 있는 상태**라 alert 가 아니라 status 다.
+      */}
+      {items.length >= MAX_CART_LINES && (
+        <p
+          role="status"
+          className="mx-4 mt-3 rounded-sm bg-[var(--surface-2)] px-3 py-2 text-[12px] text-[var(--fg-secondary)] md:mx-0"
+        >
+          {t('cart.full', { max: MAX_CART_LINES })}
+        </p>
+      )}
 
       <ul ref={listRef as React.RefObject<HTMLUListElement>} className="flex flex-col">
         {active.map((item, index) => (

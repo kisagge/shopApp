@@ -3,6 +3,7 @@ import { render, screen, within } from './render';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { CartQuoteResponse } from '@shop/contract';
+import { MAX_CART_LINES } from '@shop/core';
 
 const useCartQuote = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
 vi.mock('~/lib/use-cart-quote', () => ({ useCartQuote }));
@@ -549,6 +550,32 @@ describe('나중에 살 것', () => {
 
     const asked = useCartQuote.mock.calls.at(-1)?.[0] as { items: { variantId: string }[] };
     expect(asked.items, '보관함 줄이 견적에 실렸다').toEqual([]);
+  });
+
+  /**
+   * **자리가 없다는 것은 여기서 말해야 한다.**
+   *
+   * 상품 화면은 "못 담았다" 고 알려 주지만 왜 그런지는 이 목록을 봐야 안다 — 보관함에 쌓아 둔
+   * 줄도 같은 수를 쓰고, 그 목록이 바로 아래 있다.
+   */
+  it('가득 차면 그렇게 말한다', () => {
+    useCartQuote.mockReturnValue(ok(quote()));
+    useCartStore.setState({
+      items: Array.from({ length: MAX_CART_LINES }, (_, i) => item({ variantId: `v-${i}` })),
+    });
+    render(<CartView />);
+
+    expect(screen.getByText(/가득 찼습니다/)).toBeTruthy();
+  });
+
+  it('자리가 남으면 아무 말도 하지 않는다 — 늘 서 있는 경고는 읽히지 않는다', () => {
+    useCartQuote.mockReturnValue(ok(quote()));
+    useCartStore.setState({
+      items: Array.from({ length: MAX_CART_LINES - 1 }, (_, i) => item({ variantId: `v-${i}` })),
+    });
+    render(<CartView />);
+
+    expect(screen.queryByText(/가득 찼습니다/)).toBeNull();
   });
 
   it('보관함이 비면 그 구역을 그리지 않는다 — 빈 칸은 묻게 만든다', () => {
