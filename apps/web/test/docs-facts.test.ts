@@ -20,6 +20,33 @@ const README = readFileSync(join(ROOT, 'README.md'), 'utf8');
 const DEPLOY = readFileSync(join(ROOT, 'docs/DEPLOY.md'), 'utf8');
 
 describe('README 가 코드와 같은 말을 한다', () => {
+  /**
+   * **손으로 부르는 자는 적어 두지 않으면 없는 것과 같다.**
+   *
+   * 문지기 밖에 두는 도구는 아무도 안 부르면 그냥 사라진다 — 돌연변이 묶음이 그랬다(묶음을
+   * 만든 사람의 기억에만 있어서 닻 다섯이 썩는 동안 아무도 몰랐다). 그래서 **그 목록을 README
+   * 한 자리에 두고**, 뿌리 package.json 의 자들과 어긋나면 여기서 진다.
+   *
+   * 보는 것은 `tooling/` 을 부르는 자들뿐이다 — 꾸러미를 옮겨 주는 자(db:*, mobile:* 같은
+   * 것들)까지 적게 하면 목록이 설명이 아니라 사본이 된다.
+   */
+  it('tooling 을 부르는 자는 README 에 적혀 있다', () => {
+    const scripts = (
+      JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+        scripts: Record<string, string>;
+      }
+    ).scripts;
+    const tools = Object.entries(scripts)
+      .filter(([, command]) => command.includes('tooling/'))
+      .map(([name]) => name);
+
+    expect(tools.length, '뿌리에서 tooling 을 부르는 자를 하나도 못 찾았다').toBeGreaterThan(5);
+    expect(
+      tools.filter((name) => !README.includes(`pnpm ${name}`)),
+      'README 에 없는 자가 있다 — 손으로 부르는 자는 적어 두지 않으면 없는 것과 같다:',
+    ).toEqual([]);
+  });
+
   it('README 를 실제로 읽었다 — 못 읽으면 아래가 전부 헛돈다', () => {
     expect(README.length).toBeGreaterThan(5_000);
     expect(README).toContain('## 배포');
