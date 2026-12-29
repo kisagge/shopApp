@@ -30,6 +30,21 @@ describe('README 가 코드와 같은 말을 한다', () => {
    * 보는 것은 `tooling/` 을 부르는 자들뿐이다 — 꾸러미를 옮겨 주는 자(db:*, mobile:* 같은
    * 것들)까지 적게 하면 목록이 설명이 아니라 사본이 된다.
    */
+  /**
+   * **상한을 글로도 적어 두었다.** 그 수를 바꾸면 README 가 거짓말을 한다 — "50줄에서 막는다"
+   * 는 문장은 코드에서 그대로 뽑아낼 수 있는 사실이라 여기서 건다.
+   */
+  it('장바구니 줄 상한이 core 와 같은 수로 적혀 있다', () => {
+    const source = readFileSync(join(ROOT, 'packages/core/src/cart-sync.ts'), 'utf8');
+    const max = /export const MAX_CART_LINES = (\d+);/.exec(source)?.[1];
+    expect(max, 'core 에서 MAX_CART_LINES 를 못 찾았다 — 이 검사가 헛돈다').toBeDefined();
+
+    expect(
+      README.includes(`**${max}줄**`),
+      `README 가 ${max}줄이라고 말하지 않는다 — 상한을 바꿨으면 글도 고친다`,
+    ).toBe(true);
+  });
+
   it('tooling 을 부르는 자는 README 에 적혀 있다', () => {
     const scripts = (
       JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
