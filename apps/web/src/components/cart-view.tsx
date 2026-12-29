@@ -176,6 +176,17 @@ export function CartView() {
                   )}
                 </div>
 
+                {/*
+                  **수도 여기서 고친다.** 둘 살 것을 하나로 줄이려고 되돌렸다 고치고 다시
+                  보관하지 않는다 — 옵션 바꾸기와 같은 자리다. 금액에는 여전히 안 들어가고,
+                  위의 값이 그 수로 다시 적힌다.
+                */}
+                <QuantityStepper
+                  count={item.quantity}
+                  onIncrement={() => increment(item.variantId)}
+                  onDecrement={() => decrement(item.variantId)}
+                />
+
                 <button
                   type="button"
                   onClick={() => setSaved(item.variantId, false)}
@@ -233,6 +244,45 @@ function Check({ on }: { on: boolean }) {
     >
       {on ? '✓' : ''}
     </span>
+  );
+}
+
+/**
+ * 수를 고치는 칸.
+ *
+ * **담긴 줄과 보관함 줄이 같은 것을 쓴다.** 보관함에는 이 칸이 없어서, 둘 살 것을 하나로
+ * 고치려면 되돌렸다 고치고 다시 보관하는 세 걸음이었다 — 옵션 바꾸기와 같은 자리다.
+ * 두 벌로 두면 한쪽만 고쳐지고, 그 어긋남은 "여기서는 왜 안 되지" 로 나타난다.
+ */
+function QuantityStepper({
+  count, onIncrement, onDecrement,
+}: {
+  count: number;
+  onIncrement: () => void;
+  onDecrement: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="flex items-center rounded-sm border border-[var(--border)]">
+      <button
+        type="button" aria-label={t('cart.decrease')} onClick={onDecrement}
+        className="flex h-8 w-8 items-center justify-center text-[var(--fg-secondary)]"
+      >
+        −
+      </button>
+      <span
+        aria-label={t('cart.quantityOf', { count })}
+        className="tnum w-7 text-center text-[13px] font-semibold"
+      >
+        {count}
+      </span>
+      <button
+        type="button" aria-label={t('cart.increase')} onClick={onIncrement}
+        className="flex h-8 w-8 items-center justify-center"
+      >
+        ＋
+      </button>
+    </div>
   );
 }
 
@@ -370,23 +420,7 @@ function CartRow({
         )}
 
         <div className="flex items-end justify-between gap-2 pt-0.5">
-          <div className="flex items-center rounded-sm border border-[var(--border)]">
-            <button
-              type="button" aria-label={t('cart.decrease')} onClick={onDecrement}
-              className="flex h-8 w-8 items-center justify-center text-[var(--fg-secondary)]"
-            >
-              −
-            </button>
-            <span aria-label={t('cart.quantityOf', { count: item.quantity })} className="tnum w-7 text-center text-[13px] font-semibold">
-              {item.quantity}
-            </span>
-            <button
-              type="button" aria-label={t('cart.increase')} onClick={onIncrement}
-              className="flex h-8 w-8 items-center justify-center"
-            >
-              ＋
-            </button>
-          </div>
+          <QuantityStepper count={item.quantity} onIncrement={onIncrement} onDecrement={onDecrement} />
 
           {loading ? (
             <span className="text-xs text-[var(--fg-muted)]">{t('cart.calculating')}</span>

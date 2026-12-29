@@ -56,6 +56,27 @@ test('보관함으로 옮기면 금액에서 빠지고, 새로 고쳐도 그대�
   await ready(page);
   await expect(page.getByRole('region', { name: /나중에 살 것/ })).toBeVisible();
 
+  /*
+   * ── **수도 보관함에서 고친다.** 되돌렸다 고치고 다시 보관하는 세 걸음을 걷지 않는다.
+   *
+   * 고친 수가 **서버까지 가는지**는 여기서만 보인다 — 보관함 줄은 금액에 안 들어가서 견적을
+   * 타지 않으니, 저장이 끊겨도 화면은 멀쩡해 보인다.
+   */
+  const savedAfterCount = page.waitForResponse(
+    (r) => r.url().includes('/api/cart') && r.request().method() === 'PUT' && r.ok(),
+  );
+  const region = page.getByRole('region', { name: /나중에 살 것/ });
+  await region.getByRole('button', { name: '수량 늘리기' }).click();
+  await expect(region.getByLabel('수량 2개')).toBeVisible();
+  await savedAfterCount;
+
+  await page.reload();
+  await ready(page);
+  await expect(
+    page.getByRole('region', { name: /나중에 살 것/ }).getByLabel('수량 2개'),
+    '고친 수가 서버에 안 남았다',
+  ).toBeVisible();
+
   // ── 되돌리면 다시 담긴다
   await page.getByRole('button', { name: '장바구니로' }).click();
   await expect(page.getByRole('region', { name: /나중에 살 것/ })).toHaveCount(0);

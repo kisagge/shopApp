@@ -520,6 +520,37 @@ describe('나중에 살 것', () => {
     expect(within(saved).queryByRole('button', { name: /옵션 변경/ })).toBeNull();
   });
 
+  /**
+   * **수도 보관함에서 고친다.**
+   *
+   * 둘 살 것을 하나로 줄이려면 되돌렸다 고치고 다시 보관하는 세 걸음이었다 — 옵션 바꾸기와
+   * 같은 자리다. 금액에는 여전히 안 들어간다.
+   */
+  it('보관함 줄의 수를 고친다', async () => {
+    const user = userEvent.setup();
+    useCartQuote.mockReturnValue(ok(quote({ lines: [] })));
+    useCartStore.setState({ items: [item({ saved: true, selected: false, quantity: 2 })] });
+    render(<CartView />);
+
+    const saved = screen.getByRole('region', { name: /나중에 살 것/ });
+    await user.click(within(saved).getByRole('button', { name: '수량 줄이기' }));
+
+    expect(useCartStore.getState().items[0]).toMatchObject({ quantity: 1, saved: true });
+  });
+
+  it('수를 고쳐도 금액에는 안 들어간다 — 보관함은 계산 밖이다', async () => {
+    const user = userEvent.setup();
+    useCartQuote.mockReturnValue(ok(quote({ lines: [] })));
+    useCartStore.setState({ items: [item({ saved: true, selected: false, quantity: 1 })] });
+    render(<CartView />);
+
+    const saved = screen.getByRole('region', { name: /나중에 살 것/ });
+    await user.click(within(saved).getByRole('button', { name: '수량 늘리기' }));
+
+    const asked = useCartQuote.mock.calls.at(-1)?.[0] as { items: { variantId: string }[] };
+    expect(asked.items, '보관함 줄이 견적에 실렸다').toEqual([]);
+  });
+
   it('보관함이 비면 그 구역을 그리지 않는다 — 빈 칸은 묻게 만든다', () => {
     useCartQuote.mockReturnValue(ok(quote()));
     useCartStore.setState({ items: [item()] });
