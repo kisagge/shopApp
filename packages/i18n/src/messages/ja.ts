@@ -1292,6 +1292,8 @@ export const ja: Dictionary = {
   'cart.full': 'カートがいっぱいです（最大{max}行）。あとで買うものも含めて数えます。',
   'cart.savedHeading': 'あとで買うもの',
   'cart.moveToCart': 'カートへ',
+  'cart.moveToWishlist': 'お気に入りへ',
+  'cart.movedToWishlist': '{name}をお気に入りに移しました',
   'cart.savedCount': '{count}点',
   'cart.decrease': '数量を減らす',
   'cart.increase': '数量を増やす',

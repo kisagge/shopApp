@@ -1336,6 +1336,8 @@ export const ko = {
   'cart.full': '장바구니가 가득 찼습니다 (최대 {max}줄). 나중에 살 것에 둔 것도 함께 셉니다.',
   'cart.savedHeading': '나중에 살 것',
   'cart.moveToCart': '장바구니로',
+  'cart.moveToWishlist': '찜으로',
+  'cart.movedToWishlist': '{name} 을(를) 찜으로 옮겼습니다',
   'cart.savedCount': '{count}개',
   'cart.decrease': '수량 줄이기',
   'cart.increase': '수량 늘리기',

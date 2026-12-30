@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { TrackedLink as Link } from '~/components/tracked-link';
 import Image from 'next/image';
 import { Badge, Button, Price } from '@shop/ui';
@@ -12,6 +12,9 @@ import { useCartQuote } from '~/lib/use-cart-quote';
 import { useRemovalFocus } from '~/lib/a11y/use-removal-focus';
 import { useCartStore, type CartItem } from '~/stores/cart';
 import { useSavedStock } from '~/lib/use-saved-stock';
+import { useRouter } from 'next/navigation';
+// 502 가 HTML 을 주면 json() 이 던진다 — 서버가 답했는데 "네트워크 오류" 로 보이지 않게
+import { failureMessage } from '~/lib/client/failure-message';
 import { useLocale, useT } from '~/lib/i18n/client';
 import { CART_ISSUE_KEY } from '~/lib/i18n/cart-issue';
 import { CartOptionChange } from '~/components/cart-option-change';
@@ -22,6 +25,7 @@ export function CartView() {
   const items = useCartStore((s) => s.items);
   const { toggleSelected, setAllSelected, removeSelected, remove, increment, decrement, setSaved } =
     useCartStore.getState();
+  const router = useRouter();
 
   /**
    * 파생값은 셀렉터가 아니라 여기서 만든다.
@@ -74,6 +78,49 @@ export function CartView() {
   const { listRef, emptyRef, rememberRemoval } = useRemovalFocus(items.length);
   // 옵션을 바꾼 결과. 바꾼 줄은 새로 그려지므로 알림은 줄 바깥에 둔다
   const [announcement, setAnnouncement] = useState('');
+
+  /*
+   * **보관함에서 찜으로.** 담을 자리는 쉰 줄뿐이고 보관함도 그 수를 쓴다 — "쌓아 두면 담을
+   * 자리가 준다" 고 말해 놓고 **옮길 데가 없으면** 손님이 할 수 있는 일은 지우는 것뿐이다.
+   *
+   * 둘은 다른 목록이다. 보관함은 **고른 옵션**을 든 채 "곧 살 것" 이고, 찜은 상품 단위로 "언젠가"
+   * 다 — 그래서 옮기면 옵션은 버려진다. 대신 자리를 돌려받고 값이 내리면 알림이 온다.
+   *
+   * **비회원은 로그인으로 보낸다.** 찜은 계정에 매이는 기능이라 그것이 자연스러운 다음 걸음이다
+   * (상품 화면의 찜 단추와 같은 판단). 막아 두면 왜 안 되는지 알 수 없다.
+   */
+  /*
+   * **보내는 중인지는 ref 로 쥔다.** state 로 두면 빠른 두 번 누름이 다시 그리기 전에 둘 다 옛
+   * 값을 읽어 둘 다 나간다 — 찜은 몇 번을 넣어도 같지만(upsert), 두 번째 답이 오기 전에 줄을
+   * 지우면 무엇을 지웠는지 꼬인다.
+   */
+  const sendingRef = useRef(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
+
+  async function moveToWishlist(item: CartItem) {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    setMoveError(null);
+    try {
+      const response = await fetch(`/api/wishlist/${item.productId}`, { method: 'PUT' });
+      if (response.status === 401) {
+        router.push(`/login?next=${encodeURIComponent('/cart')}`);
+        return;
+      }
+      if (!response.ok) {
+        // 찜도 상한이 있다(200). 그 말을 그대로 옮긴다 — 자리가 없다는 것은 손님이 알아야 한다
+        setMoveError(await failureMessage(response, t('common.failed')));
+        return;
+      }
+      // 서버가 받은 뒤에 지운다. 먼저 지우면 실패한 날 양쪽 목록에서 다 사라진다
+      remove(item.variantId);
+      setAnnouncement(t('cart.movedToWishlist', { name: item.productName }));
+    } catch {
+      setMoveError(t('common.networkError'));
+    } finally {
+      sendingRef.current = false;
+    }
+  }
 
   if (items.length === 0) return <EmptyCart headingRef={emptyRef} />;
 
@@ -162,6 +209,11 @@ export function CartView() {
             </span>
           </h2>
 
+          {/* 옮기지 못한 까닭은 그 목록 옆에 둔다 — 찜도 상한이 있다 */}
+          {moveError !== null && (
+            <p role="alert" className="px-4 pt-2 text-[12px] text-accent md:px-0">{moveError}</p>
+          )}
+
           <ul className="flex flex-col">
             {saved.map((item) => (
               <li
@@ -207,6 +259,13 @@ export function CartView() {
                   className="h-8 shrink-0 rounded-sm border border-[var(--border-strong)] px-3 text-[12px]"
                 >
                   {t('cart.moveToCart')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void moveToWishlist(item)}
+                  className="h-8 shrink-0 rounded-sm border border-[var(--border)] px-3 text-[12px] text-[var(--fg-secondary)]"
+                >
+                  {t('cart.moveToWishlist')}
                 </button>
                 <button
                   type="button"

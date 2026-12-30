@@ -1297,6 +1297,8 @@ export const en: Dictionary = {
   'cart.full': 'Your cart is full ({max} lines max). Items saved for later count toward this.',
   'cart.savedHeading': 'Saved for later',
   'cart.moveToCart': 'Move to cart',
+  'cart.moveToWishlist': 'To wishlist',
+  'cart.movedToWishlist': 'Moved {name} to your wishlist',
   'cart.savedCount': '{count}',
   'cart.decrease': 'Decrease quantity',
   'cart.increase': 'Increase quantity',

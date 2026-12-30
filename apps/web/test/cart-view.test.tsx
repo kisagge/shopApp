@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from './render';
+import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { CartQuoteResponse } from '@shop/contract';
@@ -12,6 +13,8 @@ vi.mock('~/lib/use-saved-stock', () => ({ useSavedStock }));
 
 const track = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
 vi.mock('~/lib/analytics/client', () => ({ track }));
+const push = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
@@ -53,6 +56,8 @@ beforeEach(() => {
   useCartQuote.mockReset();
   // 기본은 "아직 모른다" — 묻는 검사만 답을 준다
   useSavedStock.mockReturnValue({ data: undefined, isPending: false, isError: false });
+  // 찜으로 옮기기가 창구를 부른다 — 기본은 성공
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ wishlisted: true }), { status: 200 })));
   track.mockClear();
 });
 
@@ -584,5 +589,82 @@ describe('나중에 살 것', () => {
     render(<CartView />);
 
     expect(screen.queryByRole('region', { name: /나중에 살 것/ })).toBeNull();
+  });
+});
+
+/**
+ * **보관함에서 찜으로.**
+ *
+ * 담을 자리는 쉰 줄뿐이고 보관함도 그 수를 쓴다 — "쌓아 두면 담을 자리가 준다" 고 말해 놓고
+ * 옮길 데가 없으면 손님이 할 수 있는 일은 지우는 것뿐이다.
+ */
+describe('보관함에서 찜으로', () => {
+  const saved = () => {
+    useCartQuote.mockReturnValue(ok(quote({ lines: [] })));
+    useCartStore.setState({ items: [item({ saved: true, selected: false })] });
+  };
+
+  it('찜에 넣고 그 줄을 지운다', async () => {
+    const user = userEvent.setup();
+    saved();
+    render(<CartView />);
+
+    await user.click(screen.getByRole('button', { name: '찜으로' }));
+
+    expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe(`/api/wishlist/${item().productId}`);
+    expect(vi.mocked(fetch).mock.calls[0]?.[1]).toMatchObject({ method: 'PUT' });
+    expect(useCartStore.getState().items, '옮겼는데 보관함에 남았다').toHaveLength(0);
+  });
+
+  it('창구가 거절하면 줄을 지우지 않고 까닭을 말한다 — 찜도 상한이 있다', async () => {
+    const user = userEvent.setup();
+    saved();
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ message: '찜은 200개까지 담을 수 있습니다' }), { status: 409 }),
+    );
+    render(<CartView />);
+
+    await user.click(screen.getByRole('button', { name: '찜으로' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/200개/);
+    expect(useCartStore.getState().items, '못 옮겼는데 지웠다 — 양쪽에서 사라진다').toHaveLength(1);
+  });
+
+  /**
+   * **연타는 한 번만 나간다.**
+   *
+   * state 로 쥐면 다시 그리기 전에 둘 다 옛 값을 읽어 둘 다 나간다 — 찜은 몇 번을 넣어도
+   * 같지만(upsert), 두 번째 답이 오기 전에 줄을 지우면 무엇을 지웠는지 꼬인다. 첫 요청을 손에
+   * 쥔 채 한 번 더 눌러야 그 자리가 보인다.
+   */
+  it('보내는 중에 또 눌러도 한 번만 보낸다', async () => {
+    const user = userEvent.setup();
+    saved();
+    let finish!: (r: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    render(<CartView />);
+
+    const button = screen.getByRole('button', { name: '찜으로' });
+    await user.click(button);
+    await user.click(button);
+
+    expect(fetch, '다시 그리기 전에 둘 다 나갔다').toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finish(new Response(JSON.stringify({ wishlisted: true }), { status: 200 }));
+    });
+    expect(useCartStore.getState().items).toHaveLength(0);
+  });
+
+  it('비회원은 로그인으로 보낸다 — 막아 두면 왜 안 되는지 알 수 없다', async () => {
+    const user = userEvent.setup();
+    saved();
+    vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 401 }));
+    render(<CartView />);
+
+    await user.click(screen.getByRole('button', { name: '찜으로' }));
+
+    expect(push).toHaveBeenCalledWith('/login?next=%2Fcart');
+    expect(useCartStore.getState().items).toHaveLength(1);
   });
 });
