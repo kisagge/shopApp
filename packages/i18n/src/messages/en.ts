@@ -376,6 +376,7 @@ export const en: Dictionary = {
   'my.wishlistOnlyDropped': 'Price dropped {count}',
   'my.wishlistNoDropped': 'No prices have dropped yet',
   'my.wishlistOnlyUnbuyable': 'Unavailable {count}',
+  'my.wishlistUnbuyableBadge': '{count} unavailable',
   'my.wishlistNoUnbuyable': 'Everything here is available',
   'my.wishlistEmpty': 'Nothing saved yet',
   'my.wishlistEmptyHint': 'Tap the heart on anything you like and it will show up here.',

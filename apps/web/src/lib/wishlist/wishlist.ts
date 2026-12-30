@@ -1,6 +1,9 @@
 import 'server-only';
 import { prisma } from '@shop/db';
-import { isOnDisplay, priceDropPercent, sellingPriceOf } from '@shop/core';
+import {
+  isOnDisplay, priceDropPercent, sellingPriceOf,
+  type MerchantStatus, type ProductStatus,
+} from '@shop/core';
 
 /**
  * 찜.
@@ -44,6 +47,71 @@ export class WishlistError extends Error {
     super(code === 'TOO_MANY' ? 'err.wishlist.tooMany' : 'err.product.notFound');
     this.name = 'WishlistError';
   }
+}
+
+/**
+ * **지금 못 사는가** — 품절이거나 매대에서 내려갔다.
+ *
+ * 줄은 둘을 나눠 적는다(기다리면 풀리는지가 다르다). 하나로 묶는 것은 **거를 때와 셀 때**다:
+ * 손님의 질문이 "지금 못 사는 게 뭐지" 하나이기 때문이다.
+ *
+ * **판정을 두 벌로 두지 않는다.** 목록이 거르는 것과 마이페이지 뱃지가 세는 것이 다른 답을 내면,
+ * 뱃지에 3 이 떠서 들어갔는데 아무것도 없는 화면을 만난다 — 리뷰 뱃지에서 이미 겪어 그쪽은
+ * 조건을 목록에서 가져오게 해 두었다.
+ */
+export const isUnbuyable = (item: { readonly soldOut: boolean; readonly unavailable: boolean }): boolean =>
+  item.soldOut || item.unavailable;
+
+/** 상품 한 줄에서 "살 수 있는가" 에 필요한 칸만 */
+const BUYABLE_SELECT = {
+  status: true, deletedAt: true, publishedAt: true,
+  brand: { select: { merchant: { select: { status: true } } } },
+  variants: { where: { isActive: true }, select: { stock: true } },
+} as const;
+
+type BuyableRow = {
+  status: ProductStatus;
+  deletedAt: Date | null;
+  publishedAt: Date | null;
+  brand: { merchant: { status: MerchantStatus } | null };
+  variants: { stock: number }[];
+};
+
+/** 그 칸들로 두 표시를 낸다 — 목록과 셈이 같은 함수를 쓴다 */
+function buyabilityOf(p: BuyableRow): { soldOut: boolean; unavailable: boolean } {
+  return {
+    /*
+     * **살 수 있는 옵션이 하나도 없으면 품절이다.**
+     *
+     * 전에는 `variants.length > 0` 을 앞에 두어, 파는 옵션이 **아예 없는** 상품은 품절로도
+     * 판매중지로도 안 셌다 — 목록에서 멀쩡해 보이는데 눌러 들어가면 담을 것이 없다. 돌연변이가
+     * 그 가지를 짚었고(아무 검사도 안 졌다), 비어 있는 것을 "다 품절" 로 읽는 쪽이 참이다.
+     */
+    soldOut: p.variants.every((v) => v.stock <= 0),
+    unavailable: !isOnDisplay({
+      deletedAt: p.deletedAt,
+      publishedAt: p.publishedAt,
+      status: p.status,
+      // 자사 브랜드면 승인을 물을 상대가 없다
+      merchantStatus: p.brand.merchant?.status ?? null,
+    }),
+  };
+}
+
+/**
+ * **지금 못 사는 찜이 몇인가** — 마이페이지 뱃지가 쓴다.
+ *
+ * 목록과 같은 판정을 쓰고(`buyabilityOf`), 같은 상한까지만 센다. 셈을 SQL 로 내리면 매대 판정을
+ * 두 벌로 적게 된다 — core 의 `isOnDisplay` 가 가맹점 상태까지 보는데 그 조건을 SQL 에 옮겨
+ * 적으면 한쪽만 고쳐지는 날이 온다.
+ */
+export async function countUnbuyableWishlist(userId: string): Promise<number> {
+  const rows = await prisma.wishlistItem.findMany({
+    where: { userId },
+    take: MAX_WISHLIST_ITEMS,
+    select: { product: { select: BUYABLE_SELECT } },
+  });
+  return rows.filter((row) => isUnbuyable(buyabilityOf(row.product))).length;
 }
 
 /** 찜에 넣는다. 이미 있으면 아무 일도 없다. */
@@ -141,14 +209,7 @@ export async function getWishlist(userId: string): Promise<WishlistProduct[]> {
       listPrice: p.listPrice,
       imageUrl: image?.url ?? null,
       imageAlt: image?.alt ?? null,
-      soldOut: p.variants.length > 0 && p.variants.every((v) => v.stock <= 0),
-      unavailable: !isOnDisplay({
-        deletedAt: p.deletedAt,
-        publishedAt: p.publishedAt,
-        status: p.status,
-        // 자사 브랜드면 승인을 물을 상대가 없다
-        merchantStatus: p.brand.merchant?.status ?? null,
-      }),
+      ...buyabilityOf(p),
       addedAt: row.createdAt,
     };
   });

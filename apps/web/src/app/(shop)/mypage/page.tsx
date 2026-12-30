@@ -195,15 +195,29 @@ export default async function MyPage() {
         <ul>
           {(
             [
-              { href: '/mypage/orders', label: t('order.heading') },
-              { href: '/mypage/wishlist', label: t('my.wishlistHeading') },
-              { href: '/mypage/points', label: t('my.pointsHeading') },
-              { href: '/mypage/addresses', label: t('my.addressesHeading') },
-              { href: '/mypage/coupons', label: t('my.couponsHeading') },
-              { href: '/mypage/restock', label: t('my.restockHeading') },
-              { href: '/mypage/inquiries', label: t('support.myInquiries') },
-              { href: '/mypage/notifications', label: t('notif.heading') },
-              { href: '/mypage/account', label: t('acct.menu') },
+              { href: '/mypage/orders', label: t('order.heading'), badge: null },
+              {
+                /*
+                  **들어가 보기 전에는 알 수 없던 수다.** 찜해 둔 사이에 품절되거나 내려간 것이
+                  생기는데 목록을 열어야만 보였다 — 알림은 값이 내릴 때만 간다.
+                  셈은 거르는 칸과 **같은 판정**을 쓰므로, 눌러 들어가면 그 수만큼 있다.
+                  그래서 뱃지가 있는 날은 그 칸으로 바로 간다(돌아갈 칸은 거기 있다).
+                */
+                href: summary.unbuyableWishlistCount > 0
+                  ? '/mypage/wishlist?filter=unbuyable'
+                  : '/mypage/wishlist',
+                label: t('my.wishlistHeading'),
+                badge: summary.unbuyableWishlistCount > 0
+                  ? t('my.wishlistUnbuyableBadge', { count: summary.unbuyableWishlistCount })
+                  : null,
+              },
+              { href: '/mypage/points', label: t('my.pointsHeading'), badge: null },
+              { href: '/mypage/addresses', label: t('my.addressesHeading'), badge: null },
+              { href: '/mypage/coupons', label: t('my.couponsHeading'), badge: null },
+              { href: '/mypage/restock', label: t('my.restockHeading'), badge: null },
+              { href: '/mypage/inquiries', label: t('support.myInquiries'), badge: null },
+              { href: '/mypage/notifications', label: t('notif.heading'), badge: null },
+              { href: '/mypage/account', label: t('acct.menu'), badge: null },
             ] as const
           ).map((m) => (
             <li key={m.href} className="border-b border-[var(--border)]">
@@ -212,7 +226,13 @@ export default async function MyPage() {
                 className="flex min-h-13 items-center justify-between px-1 text-sm no-underline"
               >
                 <span>{m.label}</span>
-                <span aria-hidden="true" className="text-[var(--fg-muted)]">›</span>
+                <span className="flex items-center gap-2">
+                  {/* 뱃지는 리뷰 줄과 같은 모양이다 — 수는 글로 읽히고, 눌러 가면 그것만 걸러져 있다 */}
+                  {m.badge !== null && (
+                    <span className="tnum text-xs font-semibold text-accent">{m.badge}</span>
+                  )}
+                  <span aria-hidden="true" className="text-[var(--fg-muted)]">›</span>
+                </span>
               </Link>
             </li>
           ))}

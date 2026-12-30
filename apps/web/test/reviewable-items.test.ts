@@ -17,7 +17,11 @@ const db = vi.hoisted(() => ({
   user: { findUnique: vi.fn<(...a: any[]) => any>() },
   order: { groupBy: vi.fn<(...a: any[]) => any>() },
   userCoupon: { count: vi.fn<(...a: any[]) => any>() },
-  wishlistItem: { count: vi.fn<(...a: any[]) => any>() },
+  // 뱃지가 '못 사는 찜' 도 센다 — 그 셈은 목록과 같은 판정을 쓰려고 줄을 읽는다
+  wishlistItem: {
+    count: vi.fn<(...a: any[]) => any>(),
+    findMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])),
+  },
 }));
 vi.mock('@shop/db', () => ({ prisma: db }));
 vi.mock('~/lib/grade/effective', () => ({
@@ -49,6 +53,7 @@ beforeEach(() => {
   db.order.groupBy.mockResolvedValue([]);
   db.userCoupon.count.mockResolvedValue(0);
   db.wishlistItem.count.mockResolvedValue(0);
+  db.wishlistItem.findMany.mockResolvedValue([]);
 });
 
 describe('쓸 것 목록', () => {

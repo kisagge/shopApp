@@ -4,6 +4,7 @@ import { getEffectiveGrade } from '~/lib/grade/effective';
 import { clampToLastPage } from './paged';
 // 뱃지와 목록이 같은 조건을 봐야 숫자가 맞는다 — 조건은 목록 쪽이 쥔다
 import { reviewableWhere } from './reviews';
+import { countUnbuyableWishlist } from '~/lib/wishlist/wishlist';
 import {
   gradeProgress, won, ORDER_STATUS, offsetOf, expiringSoonAmount, pointExpirySchedule,
   canWriteReview,
@@ -26,6 +27,13 @@ export interface MyPageSummary {
   readonly pointBalance: Won;
   readonly couponCount: number;
   readonly wishlistCount: number;
+  /**
+   * 그중 **지금 못 사는 것**(품절·판매중지). 들어가 보기 전에는 알 수 없던 수다.
+   *
+   * 목록이 거르는 것과 **같은 판정**을 쓴다 — 조건을 여기서 따로 적으면 뱃지에 3 이 떠서
+   * 들어갔는데 아무것도 없는 화면을 만난다(리뷰 뱃지에서 겪은 그 자리다).
+   */
+  readonly unbuyableWishlistCount: number;
   readonly reviewableCount: number;
   readonly statusCounts: Readonly<Record<(typeof TRACKED_STATUSES)[number], number>>;
   /** 마케팅 정보 수신에 동의한 상태인가. 철회 토글이 처음 그릴 값이다 */
@@ -49,7 +57,9 @@ export async function getMyPageSummary(actor: Actor): Promise<MyPageSummary | nu
     },
   });
 
-  const [user, effective, counts, couponCount, wishlistCount, reviewableCount] = await Promise.all([
+  const [
+    user, effective, counts, couponCount, wishlistCount, unbuyableWishlistCount, reviewableCount,
+  ] = await Promise.all([
     row,
     /*
      * 등급과 적립률은 **견적이 쓰는 것과 같은 함수**에서 낸다.
@@ -65,6 +75,8 @@ export async function getMyPageSummary(actor: Actor): Promise<MyPageSummary | nu
     }),
     prisma.userCoupon.count({ where: { userId, usedAt: null, expiresAt: { gt: now } } }),
     prisma.wishlistItem.count({ where: { userId } }),
+    // 판정은 목록 쪽에서 가져온다. 같아야 한다고 적어 두는 것으로는 안 된다
+    countUnbuyableWishlist(userId),
     /*
      * 배송완료됐는데 아직 리뷰를 안 쓴 항목.
      *
@@ -96,6 +108,7 @@ export async function getMyPageSummary(actor: Actor): Promise<MyPageSummary | nu
     pointBalance: won(user.pointBalance),
     couponCount,
     wishlistCount,
+    unbuyableWishlistCount,
     reviewableCount,
     statusCounts,
     marketingOptIn: user.marketingAgreedAt !== null,

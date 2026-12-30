@@ -29,7 +29,11 @@ const db = vi.hoisted(() => ({
   // 마이페이지 요약이 직접 거는 집계들 — 아래 '요약의 집계마다' 가 본다
   user: { findUnique: vi.fn<(...a: any[]) => any>() },
   userCoupon: { count: vi.fn<(...a: any[]) => any>() },
-  wishlistItem: { count: vi.fn<(...a: any[]) => any>() },
+  // 뱃지가 '못 사는 찜' 도 센다 — 그 셈은 목록과 같은 판정을 쓰려고 줄을 읽는다
+  wishlistItem: {
+    count: vi.fn<(...a: any[]) => any>(),
+    findMany: vi.fn<(...a: any[]) => any>(() => Promise.resolve([])),
+  },
   orderItem: { count: vi.fn<(...a: any[]) => any>() },
 }));
 vi.mock('@shop/db', () => ({ prisma: db }));
@@ -66,6 +70,7 @@ beforeEach(() => {
   });
   db.userCoupon.count.mockResolvedValue(0);
   db.wishlistItem.count.mockResolvedValue(0);
+  db.wishlistItem.findMany.mockResolvedValue([]);
   db.orderItem.count.mockResolvedValue(0);
 });
 
@@ -175,6 +180,8 @@ describe('마이페이지 요약의 집계마다 주인을 묻는다', () => {
     await getMyPageSummary(me);
 
     expect(whereOf(db.wishlistItem.count), '남의 찜까지 센다').toMatchObject({ userId: ME });
+    // 못 사는 찜을 세는 쪽은 줄을 읽는다 — 거기도 자기 것만 봐야 한다
+    expect(whereOf(db.wishlistItem.findMany), '남의 찜을 읽는다').toMatchObject({ userId: ME });
   });
 
   /** 후기 쓸 줄은 공용 조건(reviewableWhere)을 쓴다 — 그 조건 안에 주인이 들어 있어야 한다 */

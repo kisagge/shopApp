@@ -14,6 +14,7 @@ vi.mock('@shop/db', () => ({ prisma: db }));
 
 const {
   addToWishlist, removeFromWishlist, getWishlist, getWishlistedIds, MAX_WISHLIST_ITEMS,
+  countUnbuyableWishlist, isUnbuyable,
 } = await import('~/lib/wishlist/wishlist');
 
 const USER = 'u-1';
@@ -279,5 +280,62 @@ describe('찜 목록의 가격 인하 표시', () => {
     await getWishlist('u-1');
 
     expect(db.wishlistItem.findMany.mock.calls[0]?.[0].select.wishedPrice).toBe(true);
+  });
+});
+
+/**
+ * **뱃지가 세는 것과 목록이 거르는 것은 같아야 한다.**
+ *
+ * 마이페이지가 "못 사는 것 3" 이라고 적어 놓고 들어가면 아무것도 없는 화면 — 리뷰 뱃지에서 이미
+ * 겪은 자리라 그쪽은 조건을 목록에서 가져오게 해 두었다. 여기서는 **같은 줄을 주고 두 길의 답이
+ * 같은지**로 본다. "같아야 한다" 고 주석에 적어 두는 것으로는 다음 사람이 못 지킨다.
+ */
+describe('못 사는 찜 세기', () => {
+  // `row` 의 덮어쓰기는 **product 안으로** 들어간다(바깥이 아니다)
+  const soldOut = () => row({ variants: [{ stock: 0 }] });
+  const hidden = () => row({ status: 'HIDDEN' });
+
+  it('품절과 판매중지를 센다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([row(), soldOut(), hidden()]);
+
+    expect(await countUnbuyableWishlist(USER)).toBe(2);
+  });
+
+  it('목록이 거르는 수와 같다 — 뱃지를 누르면 그만큼 있어야 한다', async () => {
+    const rows = [row(), soldOut(), hidden(), soldOut()];
+    db.wishlistItem.findMany.mockResolvedValue(rows);
+
+    const listed = (await getWishlist(USER)).filter(isUnbuyable).length;
+    const counted = await countUnbuyableWishlist(USER);
+
+    expect(counted, '뱃지와 목록이 다른 답을 낸다').toBe(listed);
+    expect(listed, '둘 다 0 이면 아무것도 안 잰 것이다').toBeGreaterThan(0);
+  });
+
+  /**
+   * **파는 옵션이 아예 없는 상품도 품절이다.**
+   *
+   * 전에는 그런 줄을 품절로도 판매중지로도 안 셌다 — 목록에서 멀쩡해 보이는데 눌러 들어가면
+   * 담을 것이 없다. 돌연변이가 그 가지를 짚었고, 아무 검사도 지지 않았다.
+   */
+  it('살 수 있는 옵션이 하나도 없으면 센다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([row({ variants: [] })]);
+
+    expect(await countUnbuyableWishlist(USER)).toBe(1);
+    expect((await getWishlist(USER))[0]?.soldOut, '목록은 멀쩡하다고 말한다').toBe(true);
+  });
+
+  it('살 수 있는 것만 있으면 0 이다 — 뱃지를 안 단다', async () => {
+    db.wishlistItem.findMany.mockResolvedValue([row(), row()]);
+
+    expect(await countUnbuyableWishlist(USER)).toBe(0);
+  });
+
+  it('같은 상한까지만 읽는다 — 목록과 같은 몫을 본다', async () => {
+    await countUnbuyableWishlist(USER);
+
+    expect(db.wishlistItem.findMany.mock.calls.at(-1)?.[0]).toMatchObject({
+      where: { userId: USER }, take: MAX_WISHLIST_ITEMS,
+    });
   });
 });
