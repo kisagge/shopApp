@@ -1335,6 +1335,7 @@ export const ko = {
   'cart.saveForLater': '나중에 사기',
   'cart.full': '장바구니가 가득 찼습니다 (최대 {max}줄). 나중에 살 것에 둔 것도 함께 셉니다.',
   'cart.savedHeading': '나중에 살 것',
+  'cart.savedHint': '금액에 들어가지 않지만 담은 줄과 자리를 나눠 씁니다 — 오래 둘 것은 찜으로 옮기세요.',
   'cart.moveToCart': '장바구니로',
   'cart.moveToWishlist': '찜으로',
   'cart.movedToWishlist': '{name} 을(를) 찜으로 옮겼습니다',

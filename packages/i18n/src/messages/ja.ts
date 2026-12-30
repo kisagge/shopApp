@@ -1291,6 +1291,7 @@ export const ja: Dictionary = {
   'cart.saveForLater': 'あとで買う',
   'cart.full': 'カートがいっぱいです（最大{max}行）。あとで買うものも含めて数えます。',
   'cart.savedHeading': 'あとで買うもの',
+  'cart.savedHint': '金額には入りませんが、カートと同じ行数を分け合います — 長く置くものはお気に入りへ。',
   'cart.moveToCart': 'カートへ',
   'cart.moveToWishlist': 'お気に入りへ',
   'cart.movedToWishlist': '{name}をお気に入りに移しました',

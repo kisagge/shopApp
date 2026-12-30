@@ -1296,6 +1296,7 @@ export const en: Dictionary = {
   'cart.saveForLater': 'Save for later',
   'cart.full': 'Your cart is full ({max} lines max). Items saved for later count toward this.',
   'cart.savedHeading': 'Saved for later',
+  'cart.savedHint': 'Not counted in your total, but it shares the same line limit — move long-term picks to your wishlist.',
   'cart.moveToCart': 'Move to cart',
   'cart.moveToWishlist': 'To wishlist',
   'cart.movedToWishlist': 'Moved {name} to your wishlist',

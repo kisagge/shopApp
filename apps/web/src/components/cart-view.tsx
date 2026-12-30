@@ -208,6 +208,17 @@ export function CartView() {
               {t('cart.savedCount', { count: saved.length })}
             </span>
           </h2>
+          {/*
+            **"나중에" 목록이 둘인데 어느 쪽에 둘지 말해 준 적이 없었다.** 여기 한 줄이 그 답이다 —
+            금액에서 빠진다는 것(눈에만 둔다)과, 자리를 담은 줄과 나눠 쓴다는 것. 옆의 "찜으로"
+            단추가 왜 거기 있는지도 이 줄이 말한다.
+
+            경고가 아니라 이 목록이 무엇인지에 대한 설명이라 늘 둔다 — 가득 찼을 때만 뜨는 말은
+            위에 따로 있다.
+          */}
+          <p className="px-4 pt-1 text-[11px] text-[var(--fg-muted)] md:px-0">
+            {t('cart.savedHint')}
+          </p>
 
           {/* 옮기지 못한 까닭은 그 목록 옆에 둔다 — 찜도 상한이 있다 */}
           {moveError !== null && (

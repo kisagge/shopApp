@@ -583,6 +583,22 @@ describe('나중에 살 것', () => {
     expect(screen.queryByText(/가득 찼습니다/)).toBeNull();
   });
 
+  /**
+   * **"나중에" 목록이 둘인데 어느 쪽에 둘지 말해 준 적이 없었다.**
+   *
+   * 한 줄이 그 답이다 — 금액에서 빠진다는 것과, 자리를 담은 줄과 나눠 쓴다는 것. 옆의 "찜으로"
+   * 단추가 왜 거기 있는지도 그 줄이 말한다.
+   */
+  it('이 목록이 무엇인지 한 줄로 말한다', () => {
+    useCartQuote.mockReturnValue(ok(quote({ lines: [] })));
+    useCartStore.setState({ items: [item({ saved: true, selected: false })] });
+    render(<CartView />);
+
+    const saved = screen.getByRole('region', { name: /나중에 살 것/ });
+    expect(within(saved).getByText(/자리를 나눠 씁니다/)).toBeTruthy();
+    expect(within(saved).getByText(/찜으로 옮기세요/), '옮길 데를 말하지 않는다').toBeTruthy();
+  });
+
   it('보관함이 비면 그 구역을 그리지 않는다 — 빈 칸은 묻게 만든다', () => {
     useCartQuote.mockReturnValue(ok(quote()));
     useCartStore.setState({ items: [item()] });
