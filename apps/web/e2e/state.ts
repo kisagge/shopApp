@@ -145,6 +145,8 @@ export const RACE_PRODUCT = {
   orderAddress: 'cotton-cable-crewneck',
   /** 담았다가 보관함으로 옮긴다 — cart-saved. 금액에서 빠지는지 보므로 값이 있는 상품이면 된다 */
   cartSaved: 'hooded-duffle-coat',
+  /** 가득 찬 장바구니에 더 담아 본다 — cart-full. 재고를 안 건드리지만 칸은 제 것을 쓴다 */
+  cartFull: 'cashmere-blend-balmacaan',
   /** 보관함에 두고 재고를 0 으로 내린다 — cart-saved-sold-out. 재고를 만지므로 자기 상품이어야 한다 */
   cartSavedSoldOut: 'linen-blend-blazer',
   /**

@@ -320,7 +320,7 @@ pnpm db:migrate           # 마이그레이션 생성 + 적용 + 클라이언트
 
 ```
 core 1,818 · web 8,448 · contract 409 · ui 144 · auth 103 · i18n 39 · db 77 · native 31 · mail 7
-e2e 1,014 (Playwright, 101 파일)
+e2e 1,015 (Playwright, 102 파일)
 ```
 
 **그 "기계로 셌다" 는 이름으로 센 것이었다.** 이 저장소는 상수나 함수 이름을 적지 않고 덮는
