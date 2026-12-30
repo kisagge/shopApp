@@ -60,7 +60,8 @@ async function loadReal(databaseUrl: string) {
 beforeAll(async () => {
   await loadReal(DB_URL);
   vi.unstubAllEnvs();
-}, 60_000);
+  // 상한을 올린 까닭은 auth/test/base-url.test.ts 에 적어 두었다(부하 걸린 날 60초도 모자랐다)
+}, 120_000);
 
 afterEach(() => {
   vi.unstubAllEnvs();

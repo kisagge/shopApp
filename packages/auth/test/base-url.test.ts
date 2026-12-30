@@ -21,12 +21,18 @@ async function load(env: Record<string, string | undefined>) {
  * 초과로 진다. `resetModules` 는 등록부만 비우고 변환 결과는 남으므로,
  * 미리 한 번 읽어 두면 뒤의 `load()` 들이 값을 안 치른다.
  */
+  /*
+   * **이 준비는 재는 대상이 아니다.** 꾸러미를 처음 읽는 값이라 기계가 바쁘면 그만큼 늘어난다 —
+   * 기본 10초로 모자라 60초로 올렸는데, 부하 평균 17 인 날(가상머신·파일 복사가 함께 돌았다)
+   * 그 60초도 넘겼다. 세 판이 서로 다른 꾸러미에서 같은 모양으로 졌다.
+   *
+   * **통과하는 검사는 상한을 올려도 느려지지 않는다** — 끝나면 끝난다. 늘어나는 것은 정말 멈춘
+   * 준비가 지기까지의 시간뿐이다(vitest.config 의 검사 상한과 같은 판단이다).
+   */
 beforeAll(async () => {
   await load({});
   vi.unstubAllEnvs();
-  // 이 준비는 재는 대상이 아니다. 훅의 기본 상한 10초로는 부하가 걸린
-  // CI 에서 모자랐다 — 실제로 그렇게 졌다.
-}, 60_000);
+}, 120_000);
 
 beforeEach(() => {
   vi.stubEnv('BETTER_AUTH_SECRET', 'test-secret-value-32-chars-long!!');

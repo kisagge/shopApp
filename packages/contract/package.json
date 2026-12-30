@@ -9,7 +9,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run --testTimeout=20000 --hookTimeout=60000"
+    "test": "vitest run --testTimeout=20000 --hookTimeout=120000"
   },
   "dependencies": {
     "@shop/core": "workspace:*",
