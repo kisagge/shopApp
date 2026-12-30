@@ -148,7 +148,19 @@ describe('면제 목록의 생김새', () => {
             .filter(([key]) => key !== '//')
             .map(([, value]) => value as Record<string, unknown>);
 
-      expect(entries.length, `${file} 에 항목이 없다`).toBeGreaterThan(0);
+      /*
+       * **빈 목록은 정상이다.** "하나는 있다" 를 걸어 두었더니, minimatch 를 갈래로 나눠 올려
+       * 면제를 지운 날 이 그물이 졌다 — `audit-allow.json` 은 스스로 "비어 있는 것이 정상이고,
+       * 면제는 고칠 길이 없을 때만 늘어난다" 고 적어 둔 파일이다. **그물이 목록의 뜻과 반대로
+       * 서 있었다**: 잘 지워 낸 날에 지는 그물은 지우지 말라고 미는 셈이다.
+       *
+       * 헛돎은 다른 것으로 막는다 — 머리말(`//`)이 있어야 한다. 그것이 없으면 파일을 잘못
+       * 읽었거나 모양이 바뀐 것이다.
+       */
+      const head = Array.isArray(raw)
+        ? (raw as Record<string, unknown>[]).some((e) => typeof e['//'] === 'string')
+        : typeof (raw as Record<string, unknown>)['//'] === 'string';
+      expect(head, `${file} 에 머리말이 없다 — 파일을 잘못 읽었는지 본다`).toBe(true);
       for (const entry of entries) {
         const why = entry[field];
         expect(typeof why === 'string' && why.trim() !== '', `${file} 의 어떤 항목에 ${field} 가 없다`).toBe(true);
