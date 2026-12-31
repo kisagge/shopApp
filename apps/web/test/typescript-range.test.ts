@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 /**
@@ -47,14 +48,18 @@ function declaredTypescript(): { dir: string; version: string }[] {
   return out;
 }
 
+/** 설치된 꾸러미의 짝 선언 — 심어 둔 자리가 아니라 **푸는 자리**에서 읽는다 */
+function peersOf(pkg: string): Record<string, string> {
+  const resolve = createRequire(join(ROOT, 'packages/config/package.json'));
+  const manifest = JSON.parse(
+    readFileSync(resolve.resolve(`${pkg}/package.json`), 'utf8'),
+  ) as { peerDependencies?: Record<string, string> };
+  return manifest.peerDependencies ?? {};
+}
+
 /** `typescript-eslint` 가 받는 typescript 범위 — 설치된 것에서 읽는다 */
 function eslintPeerRange(): string {
-  const raw = readFileSync(
-    join(ROOT, 'packages/config/node_modules/typescript-eslint/package.json'),
-    'utf8',
-  );
-  const manifest = JSON.parse(raw) as { peerDependencies?: Record<string, string> };
-  const range = manifest.peerDependencies?.['typescript'];
+  const range = peersOf('typescript-eslint')['typescript'];
   expect(range, 'typescript-eslint 의 typescript 짝 범위를 못 찾았다').toBeTruthy();
   return range!;
 }
@@ -70,6 +75,34 @@ const lt = (a: number[], b: number[]): boolean => {
   }
   return false;
 };
+
+/**
+ * **문이 다른 모양으로 열리고 있다.**
+ *
+ * 위 검사는 `typescript` 짝 범위만 보고, 글에는 "그쪽이 범위를 넓히는 날 저절로 풀린다" 고 적어
+ * 두었다. 그런데 저장소를 보니 그 모양이 아니었다 — 아직 우리가 안 올린 판
+ * (`@typescript-eslint/typescript-estree@8.79.0`)이 **다른 이름의 짝**을 선언하기 시작했다:
+ * `@typescript/native: npm:typescript@>=7.1.2 <7.2.0` 과 `tsrs`(둘 다 optional). 7.1 은 그 이름으로
+ * 받고, `typescript` 쪽은 `<6.1.0` 그대로다.
+ *
+ * 그러면 **범위만 보는 눈으로는 열린 날을 못 듣는다.** 그래서 지금 설치된 것에는 그 이름이
+ * **없다**는 것을 못 박는다 — 올리는 날 여기서 져서 "문이 생겼다, 갈지 말지 정하라" 고 말한다.
+ *
+ * 자동으로 따라가지 않는 까닭: 그 길은 **다른 판의 컴파일러를 다른 이름으로 함께 까는 일**이다.
+ * 타입 기반 lint 가 무엇으로 도는지 둘로 갈리는 거래라 사람이 정한다.
+ */
+describe('lint 가 타입스크립트를 받는 다른 문', () => {
+  it('지금은 typescript 하나뿐이다 — 다른 이름이 생기면 여기서 알려 준다', () => {
+    const peers = peersOf('@typescript-eslint/typescript-estree');
+
+    expect(Object.keys(peers), '짝 선언을 못 읽었다 — 이 검사가 헛돈다').toContain('typescript');
+    expect(
+      Object.keys(peers).filter((name) => name !== 'typescript'),
+      '타입스크립트를 다른 이름으로 받기 시작했다 — 7.1 로 가는 문이 열렸는지 본다:\n' +
+        `  지금: ${JSON.stringify(peers)}`,
+    ).toEqual([]);
+  });
+});
 
 describe('선언한 타입스크립트', () => {
   it('워크스페이스 전체가 한 판을 쓴다', () => {
