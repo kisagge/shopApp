@@ -141,18 +141,39 @@ trap cleanup EXIT
 # 여기는 기계에 이미 깔린 node_modules 로 돈다. 그래서 의존성을 고치고 잠금 파일을 커밋하지 않아도
 # 멀쩡히 통과하는데, CI 와 Vercel 은 `--frozen-lockfile` 로 처음부터 깔기 때문에 거기서야 깨진다 —
 # 이 저장소는 푸시가 곧 배포라 그 자리는 "배포가 깨졌다" 로 나타난다. 바뀐 것이 없으면 몇 초다.
+# **어디서 시간을 쓰는지 적어 둔다.**
+#
+# 한 판이 5분이다가 13분이 된 날이 있었는데, 그때 할 수 있는 말이 "기계가 바빴나 보다" 뿐이었다 —
+# 어느 단계가 길어졌는지 로그를 뒤져도 안 나온다(각 단계는 자기 시간을 안 적는다). 끝에 한 표로
+# 모아 두면 다음에 같은 일이 생겼을 때 **추측 대신 견줄 것**이 있다.
+#
+# 재는 값은 거의 없다(`date` 두 번). 느린 자리를 고치는 것은 다음 일이고, 여기서는 재기만 한다.
+STEP_TIMES=""
+# 이름과 초 사이는 **탭**이다. 띄어쓰기로 갈랐더니 "잠금 파일" 처럼 이름에 공백이 있는 단계가
+# 칸이 밀려 수가 안 찍혔다 — 첫 판에서 바로 드러났다.
+mark() {
+  STEP_TIMES="$STEP_TIMES$1	$(( $(date +%s) - $2 ))
+"
+}
+
 echo "▸ 잠금 파일"
+T0=$(date +%s)
 pnpm install --frozen-lockfile
+mark "잠금 파일" "$T0"
 
 # Prisma 클라이언트는 두 쪽 다 필요하다 — 위에서 지웠고, 타입체크가 그것을 본다.
 echo "▸ Prisma 클라이언트"
+T0=$(date +%s)
 pnpm --filter @shop/db run generate
+mark "Prisma" "$T0"
 
 if [ "$MODE" = full ]; then
   echo "▸ DB 준비"
+  T0=$(date +%s)
   pnpm --filter @shop/db exec prisma migrate deploy
   pnpm --filter @shop/db run seed
   pnpm --filter @shop/auth run seed
+  mark "DB 준비" "$T0"
 fi
 
 # **여기는 문지기다.** 검사 도구들이 "문지기로 돌고 있다" 를 알아야 켜는 것들이 있다.
@@ -173,7 +194,9 @@ fi
 # CI 와 같은 순서다. 의존성 권고를 먼저 보는 이유는 이것만 turbo 밖에
 # 있어서다 — 패키지별 작업이 아니라 잠금 파일 하나를 보는 일이다.
 echo "▸ audit"
+T0=$(date +%s)
 node tooling/audit.mjs
+mark audit "$T0"
 
 # **빌드가 검사보다 먼저다.** client-dictionary 검사는 소스가 아니라 빌드
 # 결과(.next/static/chunks)를 본다 — 소스만 보면 Turbopack 이 청크를 합치는
@@ -182,6 +205,7 @@ node tooling/audit.mjs
 # 함께 test/ci-order.test.ts 가 지킨다.
 for step in $STEPS; do
   echo "▸ $step"
+  T0=$(date +%s)
   if [ "$step" = sync ]; then
     # **네이티브 셸도 문지기가 밟는다.**
     #
@@ -213,6 +237,7 @@ for step in $STEPS; do
   else
     pnpm turbo run "$step"
   fi
+  mark "$step" "$T0"
 done
 
 # **재시도로 통과한 것을 눈에 띄게.** Playwright 는 결국 통과했으면 0 으로 끝난다 —
@@ -221,6 +246,15 @@ FLAKY=""
 if [ -n "$E2E_LOG" ] && [ -f "$E2E_LOG" ]; then
   FLAKY="$(awk '/[0-9]+ flaky/{f=1} f && /[0-9]+ (passed|did not run)/{exit} f{print}' "$E2E_LOG" || true)"
 fi
+
+# **어디에 시간을 썼는지.** 길어진 날 "기계가 바빴나 보다" 말고 견줄 것이 있어야 한다.
+# 실패한 판에서도 찍는다 — 지는 판이야말로 어디서 멈췄는지 알아야 하는 자리다.
+echo
+printf '%b' "$STEP_TIMES" | sort -t"$(printf '\t')" -k2 -nr | awk -F'\t' '
+  NR == 1 { printf "걸린 시간(초, 긴 것부터): " }
+  { printf "%s%s %s", (NR > 1 ? " · " : ""), $1, $2 }
+  END { if (NR) printf "\n" }
+'
 
 echo
 if [ "$MODE" = quick ]; then
