@@ -183,7 +183,7 @@ async function noticeEndingSales(now: Date): Promise<{ notified: number; noticed
     await deliverNotice({
       tag: 'sale:ending',
       ref: item.id,
-      // 메일은 보내지 않는다 — 누르면 바로 담는 자리이고, 알림함이 그 자리로 데려간다
+      // 시장이 움직인 것이라 알림함에만 남긴다(deliverNotice 의 `mail` 주석에 선이 적혀 있다)
       mail: null,
       notification: {
         userId: item.userId,
@@ -291,7 +291,7 @@ async function noticePriceDrops(now: Date, alreadyNoticed: ReadonlySet<string>):
     await deliverNotice({
       tag: 'wishlist:price-drop',
       ref: item.id,
-      // 메일은 보내지 않는다 — 누르면 바로 담는 자리이고, 알림함이 그 자리로 데려간다
+      // 시장이 움직인 것이라 알림함에만 남긴다(deliverNotice 의 `mail` 주석에 선이 적혀 있다)
       mail: null,
       notification: {
         userId: item.userId,
@@ -388,7 +388,7 @@ async function noticeSavedSoldOut(now: Date): Promise<number> {
     await deliverNotice({
       tag: 'cart:saved-sold-out',
       ref: row.id,
-      // 메일은 보내지 않는다 — 알림함이 그 상품으로 데려간다
+      // 시장이 움직인 것이라 알림함에만 남긴다(deliverNotice 의 `mail` 주석에 선이 적혀 있다)
       mail: null,
       notification: {
         userId: row.userId,
