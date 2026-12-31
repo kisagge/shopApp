@@ -46,7 +46,17 @@ export default defineConfig({
   // 쉽게 줄인다. exactOptionalPropertyTypes 라 undefined 를 넘기지 못하므로
   // 아예 키를 빼서 기본값을 쓰게 한다.
   ...(process.env['CI'] ? { workers: 2 } : {}),
-  reporter: process.env['CI'] ? [['github'], ['html', { open: 'never' }]] : [['list']],
+  /*
+   * **json 도 함께 쓴다 — 어디가 느린지 물을 자리.**
+   *
+   * 문지기가 단계마다 시간을 적게 해 보니 한 판의 대부분이 e2e 였다(279초 중 나머지가 절반).
+   * 그 다음 질문은 "그 안에서 어디가 긴가" 인데, github·html 보고서로는 답할 수 없다 — html 은
+   * 사람이 열어 보는 것이고 데이터가 파일에 안 남는다. json 한 줄을 더하면 명세별 시간을
+   * 기계가 읽는다. 쓰는 값은 파일 하나이고, 추측 대신 견줄 것을 남긴다.
+   */
+  reporter: process.env['CI']
+    ? [['github'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/report.json' }]]
+    : [['list']],
 
   /**
    * **상한은 멈춘 검사를 잡는 값이지 기계 속도를 재는 값이 아니다.**
