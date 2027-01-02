@@ -41,6 +41,18 @@ function windowsIn(file: string): { file: string; line: number; text: string }[]
 const files = readdirSync(SEED_DIR).filter((n) => n.startsWith('seed') && n.endsWith('.ts'));
 const windows = files.flatMap(windowsIn);
 
+/**
+ * **예시도 같은 부류다.**
+ *
+ * 메일 미리보기는 운영자가 문구를 고치러 들어오는 화면인데, 예시 날짜를 못 박아 두었더니 해가
+ * 지나며 전부 과거가 됐다 — "입금 기한 2026-09-18", "쿠폰이 2026-09-22 에 사라집니다". 문구가
+ * 틀린 것으로 보이고, 정작 보려던 것(진짜 메일이 어떻게 나가는가)은 그대로 가려진다.
+ *
+ * 여기서는 **글자로 박은 날짜가 아예 없어야** 한다 — 미리보기에는 과거여도 되는 날짜가 없다
+ * (승인일·시행일 같은 "지난 사실" 은 시드 쪽 이야기다).
+ */
+const PREVIEW = join(process.cwd(), 'src', 'lib', 'mail', 'preview.ts');
+
 describe('시드의 창', () => {
   it('창을 적는 자리를 실제로 찾아냈다 — 0 이면 아래가 헛돈다', () => {
     expect(files.length, '시드 파일을 못 읽었다').toBeGreaterThan(3);
@@ -52,6 +64,25 @@ describe('시드의 창', () => {
     expect(
       windows.filter((w) => PINNED.test(w.text)).map((w) => `${w.file}:${w.line} ${w.text.trim()}`),
       '창을 글자로 박았다. 시드 도는 날에서 세세요(`seededAt` 에서 더하고 뺀다):',
+    ).toEqual([]);
+  });
+});
+
+describe('메일 미리보기의 예시 날짜', () => {
+  const source = readFileSync(PREVIEW, 'utf8');
+
+  it('미리보기를 실제로 읽었다', () => {
+    expect(source, '미리보기 파일을 못 읽었다').toContain('previewMail');
+    expect(source.length).toBeGreaterThan(1_000);
+  });
+
+  it('글자로 박은 날짜가 없다 — 해가 지나면 지난 날짜를 보여 준다', () => {
+    const pinned = [...source.matchAll(/(new Date\(\s*['"`]\d{4}-[^)]*\)|['"`]\d{4}-\d{2}-\d{2}['"`])/g)]
+      .map((m) => `${source.slice(0, m.index).split('\n').length}행 ${m[0]}`);
+
+    expect(
+      pinned,
+      '예시 날짜를 못 박았다. 오늘에서 세세요(`inDays`·`dayAfter`):',
     ).toEqual([]);
   });
 });
