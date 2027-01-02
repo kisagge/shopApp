@@ -1045,8 +1045,12 @@ async function main(): Promise<void> {
    * **다시 돌리면 낫는다** — `update` 에도 창을 적는다. 안 적으면 이미 시드된 기계에서는 만료된
    * 줄이 그대로 남아, 새 DB 로 도는 문지기만 초록이고 사람 기계는 빨갛다.
    */
+  // 상품 세일 창과 같은 자를 쓴다(`seededAt`) — 한 판의 시드가 같은 "지금" 을 본다
   const YEAR = 365 * 24 * 60 * 60 * 1000;
-  const couponWindow = { startsAt: new Date(Date.now() - YEAR), endsAt: new Date(Date.now() + YEAR) };
+  const couponWindow = {
+    startsAt: new Date(seededAt.getTime() - YEAR),
+    endsAt: new Date(seededAt.getTime() + YEAR),
+  };
 
   await prisma.coupon.upsert({
     where: { code: 'WELCOME10000' },
