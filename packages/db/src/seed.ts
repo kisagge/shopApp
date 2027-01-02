@@ -1034,27 +1034,38 @@ async function main(): Promise<void> {
     },
   });
 
-  // ── 쿠폰
+  /*
+   * ── 쿠폰
+   *
+   * **창은 시드를 돌리는 날에서 센다.** 못 박은 날짜를 적어 두었더니 해가 바뀌면서 조용히
+   * 만료됐다 — 쿠폰 e2e 둘이 "사용할 수 없는 쿠폰" 으로 졌고, 코드는 멀쩡했다(1월 2일에 겪었다).
+   * 받기 화면에 보이라고 공개해 둔 쪽도 창이 지나 **안 보이고 있었다**: 그 화면은 늘 비어 있었고
+   * 아무도 고장이라고 말해 주지 않았다.
+   *
+   * **다시 돌리면 낫는다** — `update` 에도 창을 적는다. 안 적으면 이미 시드된 기계에서는 만료된
+   * 줄이 그대로 남아, 새 DB 로 도는 문지기만 초록이고 사람 기계는 빨갛다.
+   */
+  const YEAR = 365 * 24 * 60 * 60 * 1000;
+  const couponWindow = { startsAt: new Date(Date.now() - YEAR), endsAt: new Date(Date.now() + YEAR) };
+
   await prisma.coupon.upsert({
     where: { code: 'WELCOME10000' },
-    update: {},
+    update: couponWindow,
     create: {
       code: 'WELCOME10000', name: '신규회원 10,000원 할인', kind: 'AMOUNT',
       value: 10_000, minimumOrder: 30_000,
-      startsAt: new Date('2026-01-01T00:00:00Z'),
-      endsAt: new Date('2026-12-31T23:59:59Z'),
+      ...couponWindow,
     },
   });
   await prisma.coupon.upsert({
     where: { code: 'AUTUMN20' },
     // 쿠폰 받기 화면에 보이게 공개한다 — 코드를 몰라도 받는 길이 비어 있으면 화면이 늘 비어 보인다
-    update: { downloadable: true },
+    update: { downloadable: true, ...couponWindow },
     create: {
       downloadable: true,
-      code: 'AUTUMN20', name: '가을 아우터 20% (최대 3만원)', kind: 'PERCENT',
+      code: 'AUTUMN20', name: '시즌 아우터 20% (최대 3만원)', kind: 'PERCENT',
       percent: 20, maxDiscount: 30_000, minimumOrder: 50_000,
-      startsAt: new Date('2026-08-01T00:00:00Z'),
-      endsAt: new Date('2026-11-30T23:59:59Z'),
+      ...couponWindow,
     },
   });
   console.log('  쿠폰 2개');
