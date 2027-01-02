@@ -175,3 +175,50 @@ describe('돌아온 재고로 재고 부족 알림을 닫으러 간다', () => {
     expect(clearLowStockForVariants).toHaveBeenCalledWith(['v-knit-m']);
   });
 });
+
+/**
+ * **두 번 눌러도 한 번만 — 그 자리가 증명된 적이 없었다.**
+ *
+ * 커버리지가 "실패를 다루는 줄이 안 돌았다" 고 가리켰고, 돌연변이로 재 보니 셋 다 **지워도 아무도
+ * 안 졌다**(3/3 살아남음). 돈은 안 움직여도 **재고는 움직이는** 자리라, 두 번 돌면 돌아온 옵션의
+ * 재고가 두 번 늘고 주문 줄이 두 번 옮겨진다.
+ *
+ * 셋은 막는 자리가 다르다: 신청(위 검사가 본다) · **줄** · **주문**. 가운데와 끝이 비어 있었다.
+ */
+describe('두 번 처리하지 않는다', () => {
+  it('보낼 상품이 없는 신청은 발송으로 닫지 않는다', async () => {
+    db.order.findFirst.mockResolvedValue(order({ exchangeLines: [] }));
+
+    await expect(completeExchange('20260915-0000001', SHIP, admin, NOW))
+      .rejects.toMatchObject({ code: 'NO_ITEMS' });
+    expect(tx.returnRequest.updateMany, '보낼 것이 없는데 신청을 닫았다').not.toHaveBeenCalled();
+  });
+
+  it('줄이 이미 옮겨졌으면 멈춘다 — 재고가 두 번 늘면 안 된다', async () => {
+    tx.orderItem.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(completeExchange('20260915-0000001', SHIP, admin, NOW))
+      .rejects.toMatchObject({ code: 'ALREADY_PROCESSED' });
+  });
+
+  it('주문이 이미 옮겨졌으면 멈춘다', async () => {
+    tx.order.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(completeExchange('20260915-0000001', SHIP, admin, NOW))
+      .rejects.toMatchObject({ code: 'ALREADY_PROCESSED' });
+    expect(tx.orderStatusLog.create, '멈췄는데 기록은 남겼다').not.toHaveBeenCalled();
+  });
+
+  /**
+   * **멈추면 앞의 일도 없던 일이 되어야 한다.** 재고를 늘린 뒤에 줄을 옮기므로, 줄에서 멈추면
+   * 그 증가분은 트랜잭션이 되돌린다 — 그래서 그 자리가 **한 트랜잭션 안**에 있어야 한다.
+   */
+  it('멈추는 일은 한 트랜잭션 안에서 벌어진다', async () => {
+    tx.orderItem.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(completeExchange('20260915-0000001', SHIP, admin, NOW)).rejects.toThrow();
+
+    expect(db.$transaction, '트랜잭션 밖에서 고쳤다 — 되돌릴 것이 없다').toHaveBeenCalledTimes(1);
+    expect(notifyExchangeShipped, '멈췄는데 손님에게 보냈다').not.toHaveBeenCalled();
+  });
+});

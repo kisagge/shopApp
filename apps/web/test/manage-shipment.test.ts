@@ -18,8 +18,11 @@ vi.mock('~/lib/admin/transition-order', () => ({
   TransitionError: FakeTransitionError,
 }));
 
+const recordAudit = vi.hoisted(() => vi.fn<(...a: any[]) => any>());
+vi.mock('~/lib/audit', () => ({ recordAudit }));
+
 const {
-  registerShipment, findUnchangedShipments, findAddressChanged, ShipmentError,
+  registerShipment, registerShipmentAudited, findUnchangedShipments, findAddressChanged, ShipmentError,
 } = await import('~/lib/admin/manage-shipment');
 
 const admin: Actor = { id: 'u-admin', role: 'ADMIN', merchantId: null };
@@ -55,6 +58,27 @@ describe('권한', () => {
     expect(db.order.findFirst.mock.calls[0]?.[0].where).toMatchObject({
       items: { some: { merchantId: 'm-a' } },
     });
+  });
+
+  /**
+   * **범위를 낼 수 없는 사람은 막는다.**
+   *
+   * 커버리지가 "범위 가드가 한 번도 안 돌았다" 고 가리켜 파 보니, **첫 자물쇠가 이미 닫고
+   * 있었다** — `hasPermission` 이 "가맹점인데 소속이 없으면" 을 직접 막는다(core/authz.ts). 그래서
+   * 그 가드는 둘째 잠금이고, 지워도 아무 검사가 안 진다(survivors 에 까닭과 함께 적어 두었다).
+   *
+   * 이 검사가 쥐는 것은 **둘의 합**이다: 소속 없는 가맹점은 403 이고, **조회가 아예 안 간다.**
+   * 막지 못하면 그 조회는 범위 없이 돌아(`{ orderNo }` 하나) 남의 가맹점 주문에 송장을 붙인다 —
+   * 403 보다 조용한 쪽이 더 나쁘다.
+   */
+  it('가맹점인데 범위가 없으면 막는다 — 범위 없는 조회로 남의 주문을 만진다', async () => {
+    const unlinked: Actor = { id: 'u-m2', role: 'MERCHANT', merchantId: null };
+
+    await expect(registerShipment('20260903-0000001', input, unlinked)).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(db.order.findFirst, '범위 없이 주문을 찾았다').not.toHaveBeenCalled();
+    expect(db.shipment.upsert).not.toHaveBeenCalled();
   });
 
   it('남의 주문이면 404', async () => {
@@ -295,5 +319,39 @@ describe('배송지가 바뀐 주문 고르기', () => {
   it('올린 줄이 없으면 묻지 않는다', async () => {
     expect((await findAddressChanged([], admin)).size).toBe(0);
     expect(db.order.findMany).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **감사 기록까지가 한 동작이다.**
+ *
+ * 송장을 넣는 길은 둘로 적혀 있다 — 일하는 함수와, 그것을 부르고 감사 로그를 남기는 겉옷. 겉옷이
+ * 통째로 안 돌고 있었다(커버리지). 여기서 틀리면 **송장은 붙고 기록은 없다**: 남의 택배를 조회하게
+ * 만드는 자리라 "누가 언제 붙였나" 가 사라지면 따질 수 없다.
+ */
+describe('송장 등록은 감사 로그를 남긴다', () => {
+  const request = new Request('http://localhost/api/admin/orders/20260903-0000001/shipment');
+
+  it('무엇을 붙였는지 적는다', async () => {
+    const result = await registerShipmentAudited('20260903-0000001', input, admin, request);
+
+    expect(recordAudit).toHaveBeenCalledTimes(1);
+    expect(recordAudit.mock.calls[0]?.[0]).toMatchObject({
+      actor: admin,
+      action: 'order.ship',
+      targetType: 'order',
+      targetId: '20260903-0000001',
+      after: { carrier: 'CJ', trackingNumber: '123456789012' },
+    });
+    expect(result.orderStatus).toBe('SHIPPED');
+  });
+
+  it('붙이지 못했으면 기록도 남기지 않는다 — 없던 일이다', async () => {
+    db.order.findFirst.mockResolvedValue(null);
+
+    await expect(registerShipmentAudited('20260903-9999999', input, admin, request)).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(recordAudit, '실패했는데 기록이 남았다').not.toHaveBeenCalled();
   });
 });
